@@ -3,38 +3,18 @@ import { db } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: NextRequest) {
+const questionInclude = {
+  topic: { select: { id: true, name: true, color: true, icon: true } },
+  progress: true,
+  notes: { orderBy: { createdAt: 'desc' as const } },
+}
+
+export async function GET() {
   try {
-    const sp = req.nextUrl.searchParams
-    const topicSlug = sp.get('topic')
-    const difficulty = sp.get('difficulty')
-    const search = sp.get('search')?.trim()
-    const status = sp.get('status')
-
-    const where: Record<string, unknown> = {}
-    if (topicSlug && topicSlug !== 'all') where.topic = { slug: topicSlug }
-    if (difficulty && difficulty !== 'all') where.difficulty = difficulty
-    if (search)
-      where.OR = [
-        { question: { contains: search } },
-        { answer: { contains: search } },
-        { hinglish: { contains: search } },
-      ]
-
-    let questions = await db.question.findMany({
-      where,
+    const questions = await db.question.findMany({
       orderBy: { id: 'asc' },
-      include: {
-        topic: { select: { name: true, slug: true, color: true } },
-        progress: true,
-        notes: { orderBy: { createdAt: 'desc' } },
-      },
+      include: questionInclude,
     })
-
-    if (status && status !== 'all') {
-      questions = questions.filter((q) => q.progress?.status === status)
-    }
-
     return NextResponse.json(questions)
   } catch (e) {
     console.error('questions GET error', e)
@@ -45,11 +25,11 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { question, answer, hinglish, codeExample, difficulty, topicId } = body
+    const { question, answer, explanation, codeExample, difficulty, topicId } = body
 
     if (!question?.trim() || !answer?.trim() || !topicId) {
       return NextResponse.json(
-        { error: 'Question, answer and topic are required' },
+        { error: 'Topic, question and answer are required' },
         { status: 400 }
       )
     }
@@ -59,15 +39,14 @@ export async function POST(req: NextRequest) {
 
     const created = await db.question.create({
       data: {
+        topicId: Number(topicId),
         question: question.trim(),
         answer: answer.trim(),
-        hinglish: hinglish?.trim() || null,
+        explanation: explanation?.trim() || null,
         codeExample: codeExample?.trim() || null,
-        difficulty: difficulty || 'EASY',
-        topicId: Number(topicId),
-        isCustom: true,
+        difficulty: difficulty || 'MEDIUM',
       },
-      include: { topic: { select: { name: true, slug: true, color: true } } },
+      include: questionInclude,
     })
 
     return NextResponse.json(created, { status: 201 })

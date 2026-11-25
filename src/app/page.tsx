@@ -1,25 +1,27 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
 import {
   LayoutDashboard,
-  Map,
+  FolderOpen,
   BookOpen,
+  Zap,
   Layers,
   Timer,
   StickyNote,
-  Leaf,
-  Github,
+  Settings,
+  BrainCircuit,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import Dashboard from '@/components/prep/Dashboard'
-import Roadmap from '@/components/prep/Roadmap'
+import TopicsManager from '@/components/prep/TopicsManager'
 import QuestionBank from '@/components/prep/QuestionBank'
+import SmartStudy from '@/components/prep/SmartStudy'
 import Flashcards from '@/components/prep/Flashcards'
-import MockInterview from '@/components/prep/MockInterview'
+import MockTest from '@/components/prep/MockTest'
 import NotesPanel from '@/components/prep/NotesPanel'
+import SettingsPanel from '@/components/prep/SettingsPanel'
 import type { Question, Topic, Stats, Note } from '@/components/prep/types'
 
 export default function Home() {
@@ -30,7 +32,6 @@ export default function Home() {
   const [notes, setNotes] = useState<Note[]>([])
   const [loadingQuestions, setLoadingQuestions] = useState(true)
   const [loadingTopics, setLoadingTopics] = useState(true)
-  const [loadingStats, setLoadingStats] = useState(true)
   const [loadingNotes, setLoadingNotes] = useState(true)
   const [topicFilter, setTopicFilter] = useState('all')
   const { toast } = useToast()
@@ -39,24 +40,21 @@ export default function Home() {
     try {
       const res = await fetch('/api/topics')
       if (!res.ok) throw new Error()
-      const data = await res.json()
-      setTopics(data)
+      setTopics(await res.json())
     } catch {
-      toast({ title: 'Topics load nahi hue', variant: 'destructive' })
+      /* silent */
     } finally {
       setLoadingTopics(false)
     }
-  }, [toast])
+  }, [])
 
   const loadQuestions = useCallback(async () => {
-    setLoadingQuestions(true)
     try {
       const res = await fetch('/api/questions')
       if (!res.ok) throw new Error()
-      const data = await res.json()
-      setQuestions(data)
+      setQuestions(await res.json())
     } catch {
-      toast({ title: 'Questions load nahi hue', variant: 'destructive' })
+      toast({ title: 'Failed to load questions', variant: 'destructive' })
     } finally {
       setLoadingQuestions(false)
     }
@@ -66,12 +64,9 @@ export default function Home() {
     try {
       const res = await fetch('/api/stats')
       if (!res.ok) throw new Error()
-      const data = await res.json()
-      setStats(data)
+      setStats(await res.json())
     } catch {
       /* silent */
-    } finally {
-      setLoadingStats(false)
     }
   }, [])
 
@@ -79,8 +74,7 @@ export default function Home() {
     try {
       const res = await fetch('/api/notes')
       if (!res.ok) throw new Error()
-      const data = await res.json()
-      setNotes(data)
+      setNotes(await res.json())
     } catch {
       /* silent */
     } finally {
@@ -103,7 +97,6 @@ export default function Home() {
   }
 
   const handleProgressUpdate = async (questionId: number, status: string) => {
-    // optimistic update
     setQuestions((qs) =>
       qs.map((q) =>
         q.id === questionId
@@ -114,7 +107,11 @@ export default function Home() {
                   ? null
                   : {
                       status,
+                      box: q.progress?.box ?? 0,
+                      nextReviewAt: q.progress?.nextReviewAt ?? null,
                       revisionCount: (q.progress?.revisionCount ?? 0) + 1,
+                      correctCount: q.progress?.correctCount ?? 0,
+                      wrongCount: q.progress?.wrongCount ?? 0,
                     },
             }
           : q
@@ -129,19 +126,14 @@ export default function Home() {
       if (!res.ok) throw new Error()
       loadStats()
       loadTopics()
-      if (status === 'LEARNED')
-        toast({ title: 'Shabash! ✓', description: 'Learned mark ho gaya' })
-      if (status === 'REVISE') toast({ title: 'Revise list mein add ✓' })
     } catch {
-      toast({ title: 'Progress save nahi hua', variant: 'destructive' })
+      toast({ title: 'Failed to save progress', variant: 'destructive' })
       loadQuestions()
     }
   }
 
   const handleNoteAdded = (q: Question, note: Note) => {
-    setQuestions((qs) =>
-      qs.map((x) => (x.id === q.id ? { ...x, notes: [note, ...x.notes] } : x))
-    )
+    setQuestions((qs) => qs.map((x) => (x.id === q.id ? { ...x, notes: [note, ...x.notes] } : x)))
     setNotes((ns) => [note, ...ns])
     loadStats()
   }
@@ -154,116 +146,95 @@ export default function Home() {
     loadStats()
   }
 
-  const handleQuestionDeleted = (questionId: number) => {
-    setQuestions((qs) => qs.filter((q) => q.id !== questionId))
-    refreshAll()
-  }
-
-  const goToQuestions = (topicSlug?: string) => {
-    setTopicFilter(topicSlug ?? 'all')
+  const goToQuestions = (topicId?: number | string) => {
+    setTopicFilter(topicId !== undefined ? String(topicId) : 'all')
     setActiveTab('questions')
   }
 
+  const goTo = (tab: string, topicId?: number) => {
+    if (tab === 'questions' && topicId !== undefined) setTopicFilter(String(topicId))
+    setActiveTab(tab)
+  }
+
+  const totalQ = stats?.totalQuestions ?? questions.length
+
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      {/* ============ HEADER ============ */}
+      {/* HEADER */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-green-700 text-white shadow-md">
-              <Leaf className="h-5 w-5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
+              <BrainCircuit className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-base sm:text-lg leading-tight truncate">
-                SpringBoot Prep Guru
-              </h1>
+              <h1 className="font-bold text-base sm:text-lg leading-tight">PrepUp</h1>
               <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
-                Interview preparation — Desi style mein
+                Your topics · Your questions · Smart revision
               </p>
             </div>
           </div>
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Github className="h-3.5 w-3.5" />
-            <span>62 Questions · 8 Topics</span>
+          <div className="hidden sm:flex items-center gap-3 text-xs text-muted-foreground">
+            <span>{topics.length} topics</span>
+            <span>·</span>
+            <span>{totalQ} questions</span>
           </div>
         </div>
       </header>
 
-      {/* ============ HERO ============ */}
-      <section className="border-b bg-gradient-to-b from-emerald-50 to-transparent dark:from-emerald-950/40">
-        <div className="max-w-6xl mx-auto px-4 py-8 sm:py-12 text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <h2 className="text-2xl sm:text-4xl font-bold leading-tight mb-3">
-              Spring Boot Interview ka{' '}
-              <span className="bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
-                Full Preparation
-              </span>{' '}
-              — ek jagah
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              Roadmap se shuru karo → questions practice karo → Hinglish explanation se concept
-              pakka karo → flashcards se revise karo → mock interview se test karo.{' '}
-              <b className="text-foreground">Sab kuch ek website mein!</b>
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ============ MAIN TABS ============ */}
+      {/* MAIN */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6">
-            <TabsList className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex h-auto sm:h-10 p-1 gap-0.5 overflow-x-auto">
+            <TabsList className="w-full grid grid-cols-4 sm:inline-flex h-auto p-1 gap-0.5 overflow-x-auto">
               <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <LayoutDashboard className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline">Dashboard</span>
+                <LayoutDashboard className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Dashboard</span>
               </TabsTrigger>
-              <TabsTrigger value="roadmap" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <Map className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline">Roadmap</span>
+              <TabsTrigger value="topics" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <FolderOpen className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Topics</span>
               </TabsTrigger>
               <TabsTrigger value="questions" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <BookOpen className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline">Questions</span>
+                <BookOpen className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Questions</span>
               </TabsTrigger>
-              <TabsTrigger value="flashcards" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <Layers className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline">Flashcards</span>
+              <TabsTrigger value="study" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <Zap className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Smart Study</span>
+              </TabsTrigger>
+              <TabsTrigger value="cards" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <Layers className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Cards</span>
               </TabsTrigger>
               <TabsTrigger value="mock" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <Timer className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline">Mock Interview</span>
+                <Timer className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Mock Test</span>
               </TabsTrigger>
               <TabsTrigger value="notes" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <StickyNote className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline">Notes</span>
+                <StickyNote className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Notes</span>
+              </TabsTrigger>
+              <TabsTrigger value="settings" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <Settings className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Settings</span>
               </TabsTrigger>
             </TabsList>
           </div>
 
           <TabsContent value="dashboard" className="mt-0">
-            {loadingStats ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-28 rounded-xl bg-muted animate-pulse" />
-                ))}
-              </div>
-            ) : (
-              <Dashboard
-                stats={stats}
-                topics={topics}
-                onGoToQuestions={goToQuestions}
-                onGoToQuiz={() => setActiveTab('mock')}
-              />
-            )}
+            <Dashboard stats={stats} onGoTo={goTo} />
           </TabsContent>
 
-          <TabsContent value="roadmap" className="mt-0">
-            <Roadmap topics={topics} onGoToQuestions={goToQuestions} />
+          <TabsContent value="topics" className="mt-0">
+            <TopicsManager
+              topics={topics}
+              onTopicsChanged={() => {
+                loadTopics()
+                loadStats()
+              }}
+              onGoToQuestions={goToQuestions}
+            />
           </TabsContent>
 
           <TabsContent value="questions" className="mt-0">
@@ -271,22 +242,33 @@ export default function Home() {
               topics={topics}
               questions={questions}
               loading={loadingQuestions}
-              initialTopic={topicFilter}
+              initialTopicId={topicFilter}
               onQuestionsChange={setQuestions}
+              onRefresh={refreshAll}
               onProgressUpdate={handleProgressUpdate}
               onNoteAdded={handleNoteAdded}
               onNoteDeleted={handleNoteDeleted}
-              onQuestionDeleted={handleQuestionDeleted}
-              onRefresh={refreshAll}
+              onGoToTopics={() => setActiveTab('topics')}
             />
           </TabsContent>
 
-          <TabsContent value="flashcards" className="mt-0">
+          <TabsContent value="study" className="mt-0">
+            <SmartStudy
+              key={activeTab === 'study' ? 'study-active' : 'study-idle'}
+              onSessionEnd={refreshAll}
+              onGoToQuestions={() => goToQuestions('all')}
+            />
+          </TabsContent>
+
+          <TabsContent value="cards" className="mt-0">
             <Flashcards questions={questions} topics={topics} loading={loadingQuestions} />
           </TabsContent>
 
           <TabsContent value="mock" className="mt-0">
-            <MockInterview topics={topics} onAttemptSaved={loadStats} />
+            <MockTest
+              topics={topics}
+              onAttemptSaved={loadStats}
+            />
           </TabsContent>
 
           <TabsContent value="notes" className="mt-0">
@@ -294,20 +276,24 @@ export default function Home() {
               notes={notes}
               loading={loadingNotes}
               onNoteDeleted={(id) => setNotes((ns) => ns.filter((n) => n.id !== id))}
-              onGoToQuestions={goToQuestions}
+              onGoToQuestions={() => goToQuestions('all')}
             />
+          </TabsContent>
+
+          <TabsContent value="settings" className="mt-0">
+            <SettingsPanel dailyGoal={stats?.dailyGoal ?? 10} onRefresh={refreshAll} />
           </TabsContent>
         </Tabs>
       </main>
 
-      {/* ============ FOOTER ============ */}
+      {/* FOOTER */}
       <footer className="border-t bg-background mt-auto">
         <div className="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm text-muted-foreground">
           <p className="flex items-center gap-1.5">
-            <Leaf className="h-3.5 w-3.5 text-emerald-600" />
-            SpringBoot Prep Guru — Banaya gaya interview prep ko easy banane ke liye
+            <BrainCircuit className="h-3.5 w-3.5 text-emerald-600" />
+            PrepUp — built for interview preparation
           </p>
-          <p>Consistency &gt; Intensity · Roz thoda practice karo 💪</p>
+          <p>Consistency beats intensity — a few cards every day 💪</p>
         </div>
       </footer>
     </div>

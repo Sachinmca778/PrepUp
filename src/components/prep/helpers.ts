@@ -1,0 +1,185 @@
+import type { ElementType } from 'react'
+import {
+  Book,
+  Code2,
+  Database,
+  Globe2,
+  Brain,
+  Briefcase,
+  Beaker,
+  Calculator,
+  Cpu,
+  ShieldCheck,
+  Layers,
+  PenLine,
+  FileText,
+  Wrench,
+} from 'lucide-react'
+
+export const TOPIC_ICONS: Record<string, ElementType> = {
+  book: Book,
+  code: Code2,
+  database: Database,
+  globe: Globe2,
+  brain: Brain,
+  briefcase: Briefcase,
+  beaker: Beaker,
+  calculator: Calculator,
+  cpu: Cpu,
+  shield: ShieldCheck,
+  layers: Layers,
+  pen: PenLine,
+  file: FileText,
+  wrench: Wrench,
+}
+
+export const TOPIC_ICON_OPTIONS = Object.keys(TOPIC_ICONS)
+
+export const TOPIC_COLOR_OPTIONS = [
+  'emerald',
+  'teal',
+  'amber',
+  'orange',
+  'rose',
+  'violet',
+  'cyan',
+  'fuchsia',
+]
+
+type ColorStyle = {
+  chip: string
+  dot: string
+  gradient: string
+  softBorder: string
+}
+
+export const colorMap: Record<string, ColorStyle> = {
+  emerald: {
+    chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
+    dot: 'bg-emerald-500',
+    gradient: 'from-emerald-500 to-teal-600',
+    softBorder: 'border-emerald-200 dark:border-emerald-900',
+  },
+  teal: {
+    chip: 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300',
+    dot: 'bg-teal-500',
+    gradient: 'from-teal-500 to-emerald-600',
+    softBorder: 'border-teal-200 dark:border-teal-900',
+  },
+  amber: {
+    chip: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+    dot: 'bg-amber-500',
+    gradient: 'from-amber-500 to-orange-600',
+    softBorder: 'border-amber-200 dark:border-amber-900',
+  },
+  orange: {
+    chip: 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300',
+    dot: 'bg-orange-500',
+    gradient: 'from-orange-500 to-amber-600',
+    softBorder: 'border-orange-200 dark:border-orange-900',
+  },
+  rose: {
+    chip: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300',
+    dot: 'bg-rose-500',
+    gradient: 'from-rose-500 to-red-600',
+    softBorder: 'border-rose-200 dark:border-rose-900',
+  },
+  violet: {
+    chip: 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300',
+    dot: 'bg-violet-500',
+    gradient: 'from-violet-500 to-purple-600',
+    softBorder: 'border-violet-200 dark:border-violet-900',
+  },
+  cyan: {
+    chip: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300',
+    dot: 'bg-cyan-500',
+    gradient: 'from-cyan-500 to-teal-600',
+    softBorder: 'border-cyan-200 dark:border-cyan-900',
+  },
+  fuchsia: {
+    chip: 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/50 dark:text-fuchsia-300',
+    dot: 'bg-fuchsia-500',
+    gradient: 'from-fuchsia-500 to-pink-600',
+    softBorder: 'border-fuchsia-200 dark:border-fuchsia-900',
+  },
+}
+
+export function colorStyle(color: string): ColorStyle {
+  return colorMap[color] ?? colorMap.emerald
+}
+
+export function topicIcon(icon: string): ElementType {
+  return TOPIC_ICONS[icon] ?? Book
+}
+
+export const difficultyStyle: Record<string, string> = {
+  EASY: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+  MEDIUM: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+  HARD: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+}
+
+// ---- Bulk import text parser (client-side preview; server parses again) ----
+export type ParsedBlock = {
+  question: string
+  answer: string
+  explanation?: string
+  codeExample?: string
+  difficulty?: string
+}
+
+export function parseImportText(text: string): ParsedBlock[] {
+  const blocks = text
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+
+  const out: ParsedBlock[] = []
+  const fieldMap: Record<string, string> = {
+    Q: 'question',
+    A: 'answer',
+    E: 'explanation',
+    C: 'codeExample',
+    D: 'difficulty',
+  }
+
+  for (const block of blocks) {
+    const lines = block.split('\n')
+    let cur: Record<string, string> | null = null
+    let field: string | null = null
+
+    for (const raw of lines) {
+      const m = raw.match(/^([QAECSD])[:.]\s*(.*)$/i)
+      if (m) {
+        const key = m[1].toUpperCase()
+        const f = fieldMap[key]
+        if (!f) continue
+        if (f === 'question') {
+          if (cur && cur.question && cur.answer) out.push(cur as ParsedBlock)
+          cur = { question: m[2] }
+        } else if (cur) {
+          cur[f] = m[2]
+        }
+        field = f
+      } else if (cur && field && raw.trim()) {
+        cur[field] = cur[field] ? cur[field] + '\n' + raw : raw
+      }
+    }
+    if (cur && cur.question && cur.answer) out.push(cur as ParsedBlock)
+  }
+  return out
+}
+
+export const IMPORT_EXAMPLE = `Q: What is polymorphism?
+A: One interface, many forms. Method overloading (compile-time) and overriding (runtime).
+D: EASY
+
+Q: Write a singleton class in Java
+A: A class with a private constructor and a static getInstance method returning the single instance.
+C: public class Singleton {
+  private static Singleton instance;
+  private Singleton() {}
+  public static Singleton getInstance() {
+    if (instance == null) instance = new Singleton();
+    return instance;
+  }
+}`

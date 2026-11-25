@@ -9,7 +9,11 @@ export async function GET() {
       orderBy: { createdAt: 'desc' },
       include: {
         question: {
-          select: { id: true, question: true, topic: { select: { name: true, color: true } } },
+          select: {
+            id: true,
+            question: true,
+            topic: { select: { id: true, name: true, color: true } },
+          },
         },
       },
     })
@@ -30,7 +34,11 @@ export async function POST(req: NextRequest) {
       data: { questionId: Number(questionId), content: content.trim() },
       include: {
         question: {
-          select: { id: true, question: true, topic: { select: { name: true, color: true } } },
+          select: {
+            id: true,
+            question: true,
+            topic: { select: { id: true, name: true, color: true } },
+          },
         },
       },
     })

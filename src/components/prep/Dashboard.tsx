@@ -4,29 +4,27 @@ import { motion } from 'framer-motion'
 import {
   BookCheck,
   RotateCcw,
-  Bookmark,
-  StickyNote,
-  Trophy,
+  Flame,
   Target,
-  Sparkles,
+  Zap,
+  Trophy,
   TrendingUp,
   Clock,
-  GraduationCap,
+  AlertTriangle,
+  Plus,
+  Upload,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Progress } from '@/components/ui/progress'
-import type { Stats, Topic } from './types'
+import { Button } from '@/components/ui/button'
+import { colorStyle, topicIcon } from './helpers'
+import type { Stats } from './types'
 
 export default function Dashboard({
   stats,
-  topics,
-  onGoToQuestions,
-  onGoToQuiz,
+  onGoTo,
 }: {
   stats: Stats | null
-  topics: Topic[]
-  onGoToQuestions: (topicSlug?: string) => void
-  onGoToQuiz: () => void
+  onGoTo: (tab: string, topicId?: number) => void
 }) {
   if (!stats) {
     return (
@@ -38,11 +36,48 @@ export default function Dashboard({
     )
   }
 
-  const pct = stats.totalQuestions > 0 ? Math.round((stats.learned / stats.totalQuestions) * 100) : 0
+  const goalPct = Math.min(100, stats.dailyGoal > 0 ? Math.round((stats.reviewedToday / stats.dailyGoal) * 100) : 0)
+
+  // onboarding for brand new users
+  if (stats.totalQuestions === 0) {
+    return (
+      <div className="max-w-2xl mx-auto rounded-2xl border bg-card p-6 sm:p-10 text-center">
+        <p className="text-5xl mb-4">🚀</p>
+        <h2 className="text-xl font-bold mb-2">Welcome! Let&apos;s set up your prep</h2>
+        <p className="text-sm text-muted-foreground mb-8">
+          3 steps and you are ready — your topics, your questions, smart revision.
+        </p>
+        <div className="grid gap-3 text-left mb-8">
+          {[
+            { n: 1, t: 'Create a topic', d: 'Java, SQL, React, company-specific — anything', tab: 'topics' },
+            { n: 2, t: 'Add questions', d: 'One by one, or bulk paste in minutes', tab: 'questions' },
+            { n: 3, t: 'Study daily', d: 'Smart Study shows only what you need today', tab: 'study' },
+          ].map((s) => (
+            <button
+              key={s.n}
+              onClick={() => onGoTo(s.tab)}
+              className="flex items-center gap-4 rounded-xl border p-4 hover:border-emerald-400 transition-colors text-left"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white font-bold">
+                {s.n}
+              </span>
+              <span>
+                <span className="block font-semibold text-sm">{s.t}</span>
+                <span className="block text-xs text-muted-foreground">{s.d}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <Button onClick={() => onGoTo('topics')} className="bg-emerald-600 hover:bg-emerald-700">
+          <Plus className="h-4 w-4 mr-1.5" /> Create your first topic
+        </Button>
+      </div>
+    )
+  }
 
   const statCards = [
     {
-      label: 'Total Questions',
+      label: 'Questions',
       value: stats.totalQuestions,
       icon: Target,
       cls: 'from-emerald-500 to-green-600',
@@ -54,67 +89,74 @@ export default function Dashboard({
       cls: 'from-emerald-600 to-teal-600',
     },
     {
-      label: 'Need Revision',
-      value: stats.revise,
+      label: 'Due Today',
+      value: stats.dueToday,
       icon: RotateCcw,
       cls: 'from-amber-500 to-orange-600',
+      onClick: () => onGoTo('study'),
     },
     {
-      label: 'Best Quiz Score',
-      value: `${stats.bestScore}%`,
-      icon: Trophy,
+      label: 'Day Streak',
+      value: stats.streak > 0 ? `${stats.streak} 🔥` : '0',
+      icon: Flame,
       cls: 'from-rose-500 to-red-600',
     },
   ]
 
+  const maxActivity = Math.max(1, ...stats.last7.map((d) => d.reviewed))
+
   return (
     <div className="space-y-6">
-      {/* Motivation banner */}
+      {/* Daily goal banner */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-2xl bg-gradient-to-br from-emerald-600 via-green-600 to-teal-700 p-5 sm:p-7 text-white relative overflow-hidden"
+        className="rounded-2xl bg-gradient-to-br from-emerald-600 via-green-600 to-teal-700 p-5 sm:p-6 text-white"
       >
-        <div className="absolute -right-6 -top-6 opacity-10">
-          <GraduationCap className="h-40 w-40" />
-        </div>
-        <h2 className="text-lg sm:text-2xl font-bold mb-1.5">
-          {pct === 0
-            ? 'Preparation shuru karein! 🚀'
-            : pct < 50
-              ? 'Shuruat badhiya hai, continue karo! 💪'
-              : pct < 100
-                ? 'Bahut badhiya! Almost there 🎯'
-                : 'Champion! Sab complete 🏆'}
-        </h2>
-        <p className="text-emerald-50/90 text-sm">
-          Aapne {stats.learned}/{stats.totalQuestions} questions master kiye hain. Roz thoda-thoda
-          karo — interview mein confidence full hoga.
-        </p>
-        <div className="mt-4 max-w-md">
-          <div className="flex justify-between text-xs mb-1.5 font-medium">
-            <span>Overall Progress</span>
-            <span>{pct}%</span>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+          <div className="flex-1">
+            <p className="text-emerald-50/90 text-sm font-medium mb-1">Today&apos;s goal</p>
+            <h2 className="text-xl sm:text-2xl font-bold mb-3">
+              {stats.reviewedToday >= stats.dailyGoal
+                ? 'Daily goal complete! 🎉'
+                : `${stats.dailyGoal - stats.reviewedToday} more to hit today's goal`}
+            </h2>
+            <div className="max-w-md">
+              <div className="flex justify-between text-xs mb-1.5 font-medium">
+                <span>
+                  {stats.reviewedToday} / {stats.dailyGoal} cards
+                </span>
+                <span>{goalPct}%</span>
+              </div>
+              <div className="h-2.5 rounded-full bg-white/20 overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${goalPct}%` }}
+                  transition={{ duration: 0.7 }}
+                  className="h-full rounded-full bg-white"
+                />
+              </div>
+            </div>
           </div>
-          <div className="h-2.5 rounded-full bg-white/20 overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${pct}%` }}
-              transition={{ duration: 0.8 }}
-              className="h-full rounded-full bg-white"
-            />
-          </div>
+          <Button
+            onClick={() => onGoTo('study')}
+            className="bg-white text-emerald-700 hover:bg-emerald-50 h-11 px-6 shrink-0"
+          >
+            <Zap className="h-4 w-4 mr-2" /> Smart Study
+          </Button>
         </div>
       </motion.div>
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {statCards.map((s, i) => (
-          <motion.div
+          <motion.button
             key={s.label}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
+            onClick={s.onClick}
+            className={s.onClick ? 'text-left' : 'text-left cursor-default'}
           >
             <Card className="border-border/80">
               <CardContent className="p-4 sm:p-5">
@@ -125,126 +167,203 @@ export default function Dashboard({
                 <p className="text-xs sm:text-sm text-muted-foreground">{s.label}</p>
               </CardContent>
             </Card>
-          </motion.div>
+          </motion.button>
         ))}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
-        {/* Topic-wise progress */}
+        {/* Topic progress */}
         <Card className="lg:col-span-2">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
-              Topic-wise Progress
+              Topics
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {topics.map((t) => {
-              const tp = t.totalQuestions > 0 ? Math.round((t.learned / t.totalQuestions) * 100) : 0
+            {stats.topics.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4">No topics yet</p>
+            )}
+            {stats.topics.map((t) => {
+              const tp = t.total > 0 ? Math.round((t.learned / t.total) * 100) : 0
               return (
                 <button
-                  key={t.slug}
-                  onClick={() => onGoToQuestions(t.slug)}
+                  key={t.id}
+                  onClick={() => onGoTo('questions', t.id)}
                   className="w-full text-left group"
                 >
                   <div className="flex items-center justify-between text-sm mb-1.5">
-                    <span className="font-medium group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                    <span className="font-medium group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-2">
+                      {(() => {
+                        const I = topicIcon(t.icon)
+                        return <I className="h-3.5 w-3.5" style={{ color: undefined }} />
+                      })()}
                       {t.name}
                     </span>
                     <span className="text-muted-foreground text-xs">
-                      {t.learned}/{t.totalQuestions}
+                      {t.learned}/{t.total}
+                      {t.due > 0 && <span className="text-amber-600 ml-2">· {t.due} due</span>}
                     </span>
                   </div>
-                  <Progress value={tp} className="h-2 [&>div]:bg-emerald-600" />
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${tp}%` }}
+                      className={`h-full rounded-full ${colorStyle(t.color).dot}`}
+                    />
+                  </div>
                 </button>
               )
             })}
           </CardContent>
         </Card>
 
-        {/* Recent quiz attempts */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4 text-amber-500" />
-              Recent Mock Interviews
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {stats.attempts.length === 0 ? (
-              <div className="text-center py-8">
-                <Clock className="h-8 w-8 text-muted-foreground/50 mx-auto mb-3" />
-                <p className="text-sm text-muted-foreground mb-4">
-                  Abhi tak koi mock interview nahi. Try karo!
+        {/* Right column: weak areas + activity */}
+        <div className="space-y-4 sm:space-y-6">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <AlertTriangle className="h-4 w-4 text-amber-500" />
+                Weak Areas
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {stats.weakTopics.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-2">
+                  Nothing weak yet — study more to find out 😄
                 </p>
-                <button
-                  onClick={onGoToQuiz}
-                  className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
-                >
-                  Mock Interview start karo →
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-                {stats.attempts.map((a) => {
-                  const ap = a.totalQuestions > 0 ? Math.round((a.correct / a.totalQuestions) * 100) : 0
-                  return (
-                    <div
-                      key={a.id}
-                      className="flex items-center justify-between rounded-lg border p-3"
+              ) : (
+                <div className="space-y-3">
+                  {stats.weakTopics.map((w) => (
+                    <button
+                      key={w.name}
+                      onClick={() => onGoTo('questions')}
+                      className="w-full flex items-center justify-between rounded-lg border p-3 hover:border-amber-400 transition-colors text-left"
                     >
                       <div>
-                        <p className="text-sm font-semibold">
-                          {a.correct}/{a.totalQuestions} correct
-                        </p>
+                        <p className="text-sm font-semibold">{w.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {Math.floor(a.timeTakenSec / 60)}m {a.timeTakenSec % 60}s ·{' '}
-                          {new Date(a.createdAt).toLocaleDateString('en-IN')}
+                          {w.wrong} wrong · {w.revise} to revise
                         </p>
                       </div>
-                      <span
-                        className={`text-lg font-bold ${
-                          ap >= 80
-                            ? 'text-emerald-600'
-                            : ap >= 50
-                              ? 'text-amber-600'
-                              : 'text-rose-600'
-                        }`}
-                      >
-                        {ap}%
+                      <span className="text-amber-600 font-bold text-lg">
+                        {w.wrong + w.revise}
                       </span>
-                    </div>
-                  )
-                })}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Flame className="h-4 w-4 text-rose-500" />
+                Last 7 Days
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-end justify-between gap-2 h-24">
+                {stats.last7.map((d) => (
+                  <div key={d.date} className="flex-1 flex flex-col items-center gap-1">
+                    <motion.div
+                      initial={{ height: 0 }}
+                      animate={{ height: `${Math.max(4, (d.reviewed / maxActivity) * 100)}%` }}
+                      className={`w-full rounded-t ${
+                        d.reviewed > 0 ? 'bg-gradient-to-t from-emerald-600 to-teal-500' : 'bg-muted'
+                      }`}
+                      style={{ minHeight: 4 }}
+                    />
+                    <span className="text-[10px] text-muted-foreground">{d.date}</span>
+                  </div>
+                ))}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
-      {/* Quick stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="flex items-center gap-3 rounded-xl border p-4">
-          <Bookmark className="h-5 w-5 text-zinc-500" />
-          <div>
-            <p className="font-bold">{stats.bookmark}</p>
-            <p className="text-xs text-muted-foreground">Bookmarked</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-xl border p-4">
-          <StickyNote className="h-5 w-5 text-amber-500" />
-          <div>
-            <p className="font-bold">{stats.notesCount}</p>
-            <p className="text-xs text-muted-foreground">My Notes</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-xl border p-4 col-span-2 sm:col-span-1">
-          <Sparkles className="h-5 w-5 text-violet-500" />
-          <div>
-            <p className="font-bold">{stats.customCount}</p>
-            <p className="text-xs text-muted-foreground">Custom Questions</p>
-          </div>
-        </div>
+      {/* Recent tests */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Trophy className="h-4 w-4 text-amber-500" />
+            Recent Tests
+            {stats.bestScore > 0 && (
+              <span className="text-xs font-normal text-muted-foreground ml-auto">
+                Best: {stats.bestScore}%
+              </span>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {stats.attempts.length === 0 ? (
+            <div className="text-center py-6">
+              <Clock className="h-8 w-8 text-muted-foreground/50 mx-auto mb-3" />
+              <p className="text-sm text-muted-foreground mb-3">No tests yet</p>
+              <Button variant="outline" size="sm" onClick={() => onGoTo('mock')}>
+                Take a mock test
+              </Button>
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-3">
+              {stats.attempts.slice(0, 4).map((a) => {
+                const p = a.totalQuestions > 0 ? Math.round((a.correct / a.totalQuestions) * 100) : 0
+                return (
+                  <div key={a.id} className="flex items-center justify-between rounded-lg border p-3">
+                    <div>
+                      <p className="text-sm font-semibold">
+                        {a.correct}/{a.totalQuestions} correct
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {Math.floor(a.timeTakenSec / 60)}m {a.timeTakenSec % 60}s ·{' '}
+                        {new Date(a.createdAt).toLocaleDateString('en-IN')}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-lg font-bold ${p >= 80 ? 'text-emerald-600' : p >= 50 ? 'text-amber-600' : 'text-rose-600'}`}
+                    >
+                      {p}%
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* quick actions */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button
+          onClick={() => onGoTo('questions')}
+          className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
+        >
+          <Plus className="h-5 w-5 text-emerald-600" />
+          <span className="text-sm font-medium">Add Q&amp;A</span>
+        </button>
+        <button
+          onClick={() => onGoTo('questions')}
+          className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
+        >
+          <Upload className="h-5 w-5 text-teal-600" />
+          <span className="text-sm font-medium">Import</span>
+        </button>
+        <button
+          onClick={() => onGoTo('cards')}
+          className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
+        >
+          <Zap className="h-5 w-5 text-amber-600" />
+          <span className="text-sm font-medium">Flashcards</span>
+        </button>
+        <button
+          onClick={() => onGoTo('mock')}
+          className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
+        >
+          <Clock className="h-5 w-5 text-rose-600" />
+          <span className="text-sm font-medium">Mock Test</span>
+        </button>
       </div>
     </div>
   )

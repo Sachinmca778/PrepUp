@@ -1,13 +1,26 @@
 export type Topic = {
   id: number
-  slug: string
   name: string
   description: string
-  icon: string
   color: string
-  roadmapStep: number
+  icon: string
+  order: number
   totalQuestions: number
   learned: number
+  revise: number
+  due: number
+}
+
+export type TopicStats = {
+  id: number
+  name: string
+  color: string
+  icon: string
+  total: number
+  learned: number
+  revise: number
+  due: number
+  wrong: number
 }
 
 export type Note = {
@@ -18,31 +31,41 @@ export type Note = {
   question: {
     id: number
     question: string
-    topic: { name: string; color: string }
+    topic: { id: number; name: string; color: string }
   }
+}
+
+export type ProgressInfo = {
+  status: string
+  box: number
+  nextReviewAt: string | null
+  lastReviewedAt?: string | null
+  revisionCount: number
+  correctCount: number
+  wrongCount: number
 }
 
 export type Question = {
   id: number
   question: string
   answer: string
-  hinglish: string | null
+  explanation: string | null
   codeExample: string | null
   difficulty: 'EASY' | 'MEDIUM' | 'HARD'
-  isCustom: boolean
-  topic: { name: string; slug: string; color: string }
-  progress: { status: string; revisionCount: number } | null
+  topic: { id: number; name: string; color: string; icon: string }
+  progress: ProgressInfo | null
   notes: Note[]
 }
 
-export type QuizQuestion = {
+export type StudyCard = {
   id: number
   question: string
   answer: string
-  hinglish: string | null
+  explanation: string | null
   codeExample: string | null
   difficulty: string
-  topic: { name: string; slug: string }
+  topic: { id: number; name: string; color: string; icon: string }
+  progress: ProgressInfo | null
 }
 
 export type Stats = {
@@ -50,8 +73,13 @@ export type Stats = {
   learned: number
   revise: number
   bookmark: number
-  customCount: number
   notesCount: number
+  dueToday: number
+  freshCount: number
+  reviewedToday: number
+  dailyGoal: number
+  streak: number
+  bestScore: number
   attempts: {
     id: number
     totalQuestions: number
@@ -59,11 +87,7 @@ export type Stats = {
     timeTakenSec: number
     createdAt: string
   }[]
-  bestScore: number
-}
-
-export const DIFFICULTY_LABEL: Record<string, string> = {
-  EASY: 'Easy',
-  MEDIUM: 'Medium',
-  HARD: 'Hard',
+  topics: TopicStats[]
+  weakTopics: { name: string; color: string; wrong: number; revise: number; total: number }[]
+  last7: { date: string; reviewed: number }[]
 }

@@ -5,6 +5,7 @@ import { Trash2, StickyNote, ExternalLink, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
+import { colorStyle } from './helpers'
 import type { Note } from './types'
 
 export default function NotesPanel({
@@ -16,7 +17,7 @@ export default function NotesPanel({
   notes: Note[]
   loading: boolean
   onNoteDeleted: (noteId: number) => void
-  onGoToQuestions: (topicSlug: string) => void
+  onGoToQuestions: () => void
 }) {
   const { toast } = useToast()
 
@@ -34,17 +35,17 @@ export default function NotesPanel({
     return (
       <div className="text-center py-16 rounded-xl border border-dashed">
         <StickyNote className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-        <p className="font-medium mb-1">Abhi koi note nahi hai</p>
+        <p className="font-medium mb-1">No notes yet</p>
         <p className="text-sm text-muted-foreground mb-4">
-          Questions section mein kisi question pe "Note" button dabao aur apna yaad-dilau note likho.
+          Open any question, click &quot;Note&quot; and write your own memory trick.
         </p>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => onGoToQuestions('all')}
+          onClick={onGoToQuestions}
           className="text-emerald-600 border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950"
         >
-          <ExternalLink className="h-4 w-4 mr-1.5" /> Questions pe jao
+          <ExternalLink className="h-4 w-4 mr-1.5" /> Go to Questions
         </Button>
       </div>
     )
@@ -53,24 +54,23 @@ export default function NotesPanel({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        <span className="font-semibold text-foreground">{notes.length}</span> notes saved hain
+        <span className="font-semibold text-foreground">{notes.length}</span> notes
       </p>
       {notes.map((n) => (
         <div key={n.id} className="rounded-xl border bg-card p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
-                <Badge variant="outline" className="text-xs">
+                <Badge
+                  variant="outline"
+                  className={`text-xs border-0 ${colorStyle(n.question.topic.color).chip}`}
+                >
                   {n.question.topic.name}
                 </Badge>
-                <button
-                  onClick={() => onGoToQuestions(n.question.topic.slug)}
-                  className="text-xs text-muted-foreground hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors truncate"
-                  title={n.question.question}
-                >
-                  {n.question.question.slice(0, 60)}
-                  {n.question.question.length > 60 ? '...' : ''}
-                </button>
+                <span className="text-xs text-muted-foreground truncate" title={n.question.question}>
+                  {n.question.question.slice(0, 70)}
+                  {n.question.question.length > 70 ? '...' : ''}
+                </span>
               </div>
               <p className="text-sm leading-relaxed whitespace-pre-wrap">{n.content}</p>
               <p className="text-xs text-muted-foreground mt-2">
@@ -110,7 +110,7 @@ function DeleteButton({ noteId, onDone }: { noteId: number; onDone: () => void }
           setDeleting(false)
         }
       }}
-      className="text-muted-foreground hover:text-rose-500 transition-colors p-1"
+      className="text-muted-foreground hover:text-rose-500 transition-colors p-1 shrink-0"
       aria-label="Delete note"
       disabled={deleting}
     >

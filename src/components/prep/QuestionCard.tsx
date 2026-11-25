@@ -10,54 +10,47 @@ import {
   Trash2,
   Plus,
   MessageSquareText,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import CodeBlock from './CodeBlock'
-import type { Question } from './types'
-
-const difficultyStyle: Record<string, string> = {
-  EASY: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
-  MEDIUM: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
-  HARD: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
-}
+import QuestionFormDialog from './QuestionFormDialog'
+import { colorStyle, difficultyStyle } from './helpers'
+import type { Question, Topic, Note } from './types'
 
 const statusConfig: Record<string, { label: string; cls: string; icon: React.ElementType }> = {
-  LEARNED: {
-    label: 'Learned',
-    cls: 'bg-emerald-600 hover:bg-emerald-700 text-white',
-    icon: BookCheck,
-  },
-  REVISE: {
-    label: 'Revise',
-    cls: 'bg-amber-600 hover:bg-amber-700 text-white',
-    icon: RotateCcw,
-  },
-  BOOKMARK: {
-    label: 'Bookmark',
-    cls: 'bg-zinc-700 hover:bg-zinc-800 text-white',
-    icon: Bookmark,
-  },
+  LEARNED: { label: 'Learned', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', icon: BookCheck },
+  REVISE: { label: 'Revise', cls: 'bg-amber-600 hover:bg-amber-700 text-white', icon: RotateCcw },
+  BOOKMARK: { label: 'Save', cls: 'bg-zinc-700 hover:bg-zinc-800 text-white', icon: Bookmark },
 }
 
 export default function QuestionCard({
   question,
+  topics,
+  onQuestionUpdated,
+  onQuestionDeleted,
   onProgressUpdate,
   onNoteAdded,
   onNoteDeleted,
-  onQuestionDeleted,
 }: {
   question: Question
+  topics: Topic[]
+  onQuestionUpdated: (q: Question) => void
+  onQuestionDeleted: (id: number) => void
   onProgressUpdate: (questionId: number, status: string) => void
-  onNoteAdded: (q: Question, note: any) => void
+  onNoteAdded: (q: Question, note: Note) => void
   onNoteDeleted: (q: Question, noteId: number) => void
-  onQuestionDeleted: (questionId: number) => void
 }) {
   const [open, setOpen] = useState(false)
   const [showNoteInput, setShowNoteInput] = useState(false)
   const [noteText, setNoteText] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const { toast } = useToast()
   const status = question.progress?.status
 
@@ -78,9 +71,9 @@ export default function QuestionCard({
       onNoteAdded(question, note)
       setNoteText('')
       setShowNoteInput(false)
-      toast({ title: 'Note added ✓', description: 'Aapka note save ho gaya' })
+      toast({ title: 'Note added' })
     } catch {
-      toast({ title: 'Error', description: 'Note save nahi hua', variant: 'destructive' })
+      toast({ title: 'Failed to save note', variant: 'destructive' })
     }
   }
 
@@ -90,7 +83,7 @@ export default function QuestionCard({
       if (!res.ok) throw new Error()
       onNoteDeleted(question, noteId)
     } catch {
-      toast({ title: 'Error', description: 'Note delete nahi hua', variant: 'destructive' })
+      toast({ title: 'Failed to delete note', variant: 'destructive' })
     }
   }
 
@@ -101,9 +94,11 @@ export default function QuestionCard({
       onQuestionDeleted(question.id)
       toast({ title: 'Question deleted' })
     } catch {
-      toast({ title: 'Error', description: 'Sirf custom questions delete ho sakte hain', variant: 'destructive' })
+      toast({ title: 'Failed to delete', variant: 'destructive' })
     }
   }
+
+  const cs = colorStyle(question.topic.color)
 
   return (
     <motion.div
@@ -118,33 +113,19 @@ export default function QuestionCard({
             : 'border-border'
       }`}
     >
-      {/* Question header */}
       <div className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2 mb-2">
-          <Badge variant="outline" className="text-xs font-medium">
+          <Badge variant="outline" className={`text-xs font-medium border-0 ${cs.chip}`}>
             {question.topic.name}
           </Badge>
           <Badge className={`text-xs ${difficultyStyle[question.difficulty]}`}>
             {question.difficulty}
           </Badge>
-          {question.isCustom && (
-            <Badge className="text-xs bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300">
-              Custom
-            </Badge>
-          )}
-          {status === 'LEARNED' && (
-            <Badge className="text-xs bg-emerald-600 text-white">✓ Learned</Badge>
-          )}
-          {status === 'REVISE' && (
-            <Badge className="text-xs bg-amber-600 text-white">↻ Revise</Badge>
-          )}
-          {status === 'BOOKMARK' && (
-            <Badge className="text-xs bg-zinc-700 text-white">★ Saved</Badge>
-          )}
-          {question.progress && (
-            <span className="text-xs text-muted-foreground">
-              {question.progress.revisionCount}× revised
-            </span>
+          {status === 'LEARNED' && <Badge className="text-xs bg-emerald-600 text-white">✓ Learned</Badge>}
+          {status === 'REVISE' && <Badge className="text-xs bg-amber-600 text-white">↻ Revise</Badge>}
+          {status === 'BOOKMARK' && <Badge className="text-xs bg-zinc-700 text-white">★ Saved</Badge>}
+          {question.progress && question.progress.box > 0 && (
+            <span className="text-xs text-muted-foreground">Box {question.progress.box}/5</span>
           )}
         </div>
 
@@ -164,7 +145,6 @@ export default function QuestionCard({
         </button>
       </div>
 
-      {/* Answer section */}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -174,37 +154,35 @@ export default function QuestionCard({
             transition={{ duration: 0.25 }}
           >
             <div className="px-4 sm:px-5 pb-5 space-y-4 border-t pt-4">
-              {/* English answer */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2">
-                  Answer (Interview Ready)
+                  Answer
                 </h4>
-                <p className="text-sm leading-relaxed text-foreground/90">{question.answer}</p>
+                <p className="text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
+                  {question.answer}
+                </p>
               </div>
 
-              {/* Hinglish explanation */}
-              {question.hinglish && (
+              {question.explanation && (
                 <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 p-3 sm:p-4">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">
-                    Desi Style Explanation (Hinglish)
+                    Simple Explanation
                   </h4>
-                  <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-100/90">
-                    {question.hinglish}
+                  <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-100/90 whitespace-pre-wrap">
+                    {question.explanation}
                   </p>
                 </div>
               )}
 
-              {/* Code example */}
               {question.codeExample && (
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2">
-                    Code Example
+                    Code
                   </h4>
                   <CodeBlock code={question.codeExample} />
                 </div>
               )}
 
-              {/* Action buttons */}
               <div className="flex flex-wrap gap-2 pt-1">
                 {Object.entries(statusConfig).map(([key, cfg]) => {
                   const Icon = cfg.icon
@@ -221,35 +199,37 @@ export default function QuestionCard({
                     </Button>
                   )
                 })}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 text-xs"
-                  onClick={() => setShowNoteInput(!showNoteInput)}
-                >
+                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setShowNoteInput(!showNoteInput)}>
                   <MessageSquareText className="h-3.5 w-3.5 mr-1" />
                   Note
                 </Button>
-                {question.isCustom && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs text-rose-600 border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950"
-                    onClick={deleteQuestion}
-                  >
+                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEditOpen(true)}>
+                  <Pencil className="h-3.5 w-3.5 mr-1" />
+                  Edit
+                </Button>
+                {confirmDelete ? (
+                  <span className="flex items-center gap-1">
+                    <Button size="sm" className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={deleteQuestion}>
+                      <Check className="h-3.5 w-3.5 mr-1" /> Confirm
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setConfirmDelete(false)}>
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </span>
+                ) : (
+                  <Button size="sm" variant="outline" className="h-8 text-xs text-rose-600 border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950" onClick={() => setConfirmDelete(true)}>
                     <Trash2 className="h-3.5 w-3.5 mr-1" />
                     Delete
                   </Button>
                 )}
               </div>
 
-              {/* Note input */}
               {showNoteInput && (
                 <div className="space-y-2">
                   <Textarea
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
-                    placeholder="Apna note likho... jaise: 'Yaad rakhna — @Qualifier specific bean ke liye'"
+                    placeholder="Your note for this question..."
                     rows={2}
                   />
                   <Button size="sm" onClick={addNote} className="text-xs">
@@ -258,21 +238,17 @@ export default function QuestionCard({
                 </div>
               )}
 
-              {/* Existing notes */}
               {question.notes.length > 0 && (
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     My Notes ({question.notes.length})
                   </h4>
                   {question.notes.map((n) => (
-                    <div
-                      key={n.id}
-                      className="flex items-start justify-between gap-2 rounded-lg bg-muted/60 p-3 text-sm"
-                    >
-                      <p className="leading-relaxed">{n.content}</p>
+                    <div key={n.id} className="flex items-start justify-between gap-2 rounded-lg bg-muted/60 p-3 text-sm">
+                      <p className="leading-relaxed whitespace-pre-wrap">{n.content}</p>
                       <button
                         onClick={() => deleteNote(n.id)}
-                        className="text-muted-foreground hover:text-rose-500 transition-colors"
+                        className="text-muted-foreground hover:text-rose-500 transition-colors shrink-0"
                         aria-label="Delete note"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -285,6 +261,18 @@ export default function QuestionCard({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {editOpen && (
+        <QuestionFormDialog
+          topics={topics}
+          initial={question}
+          onClose={() => setEditOpen(false)}
+          onSaved={(q) => {
+            setEditOpen(false)
+            onQuestionUpdated(q)
+          }}
+        />
+      )}
     </motion.div>
   )
 }

@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
         where: { questionId: Number(questionId) },
         data: {
           status,
-          lastRevisedAt: new Date(),
+          lastReviewedAt: new Date(),
           revisionCount: { increment: 1 },
         },
       })

@@ -14,17 +14,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SpringBoot Prep Guru — Interview Preparation",
+  title: "PrepUp — Interview Prep Hub",
   description:
-    "Spring Boot interview preparation with 65+ questions, Hinglish explanations, roadmap, flashcards, mock interviews and personal notes. Sab kuch ek jagah!",
+    "Create your own topics, add questions, and prepare with smart spaced repetition, flashcards, mock tests and notes. All in one place.",
   keywords: [
-    "Spring Boot",
     "Interview Preparation",
-    "Java",
-    "REST API",
-    "JPA",
-    "Spring Security",
-    "Microservices",
+    "Spaced Repetition",
+    "Flashcards",
+    "Mock Test",
+    "Question Bank",
   ],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",

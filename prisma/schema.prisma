@@ -8,39 +8,42 @@ datasource db {
 }
 
 model Topic {
-  id          Int        @id @default(autoincrement())
-  slug        String     @unique
+  id          Int           @id @default(autoincrement())
   name        String
-  description String
-  icon        String
-  color       String
-  roadmapStep Int        @default(0)
-  order       Int        @default(0)
+  description String        @default("")
+  color       String        @default("emerald")
+  icon        String        @default("book")
+  order       Int           @default(0)
+  createdAt   DateTime      @default(now())
   questions   Question[]
+  attempts    QuizAttempt[]
 }
 
 model Question {
-  id          Int        @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   topicId     Int
-  topic       Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  topic       Topic     @relation(fields: [topicId], references: [id], onDelete: Cascade)
   question    String
   answer      String
-  hinglish    String?
+  explanation String?
   codeExample String?
-  difficulty  String     @default("EASY")
-  isCustom    Boolean    @default(false)
-  createdAt   DateTime   @default(now())
-  progress    Progress[]
+  difficulty  String    @default("MEDIUM")
+  createdAt   DateTime  @default(now())
+  progress    Progress?
   notes       Note[]
 }
 
 model Progress {
-  id            Int      @id @default(autoincrement())
-  questionId    Int      @unique
-  question      Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  status        String
-  lastRevisedAt DateTime @default(now())
-  revisionCount Int      @default(1)
+  id             Int       @id @default(autoincrement())
+  questionId     Int       @unique
+  question       Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  status         String    @default("NEW")
+  box            Int       @default(0)
+  nextReviewAt   DateTime?
+  lastReviewedAt DateTime?
+  revisionCount  Int       @default(0)
+  correctCount   Int       @default(0)
+  wrongCount     Int       @default(0)
 }
 
 model Note {
@@ -53,8 +56,21 @@ model Note {
 
 model QuizAttempt {
   id             Int      @id @default(autoincrement())
+  topicId        Int?
+  topic          Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
   totalQuestions Int
   correct        Int
   timeTakenSec   Int
   createdAt      DateTime @default(now())
+}
+
+model StudyLog {
+  id       Int    @id @default(autoincrement())
+  date     String @unique
+  reviewed Int    @default(0)
+}
+
+model Setting {
+  key   String @id
+  value String
 }
