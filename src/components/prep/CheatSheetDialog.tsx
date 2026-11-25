@@ -100,6 +100,11 @@ export default function CheatSheetDialog({
                     <p className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5 whitespace-pre-wrap line-clamp-4">
                       {q.answer}
                     </p>
+                    {q.memoryHook && (
+                      <p className="text-[11px] sm:text-xs text-sky-700 dark:text-sky-300 leading-snug mt-0.5">
+                        🧠 {q.memoryHook}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

@@ -15,10 +15,45 @@ function todayStr() {
   ).padStart(2, '0')}`
 }
 
-// GET — cards due for review + never-seen cards
-export async function GET() {
+// GET — cards due for review + never-seen cards (?mode=weak for weak-spot drill)
+export async function GET(req: NextRequest) {
   try {
     const now = new Date()
+    const mode = req.nextUrl.searchParams.get('mode')
+
+    if (mode === 'weak') {
+      const weakProgress = await db.progress.findMany({
+        where: { wrongCount: { gt: 0 } },
+        include: {
+          question: {
+            include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
+          },
+        },
+        orderBy: [{ wrongCount: 'desc' }, { box: 'asc' }],
+        take: 20,
+      })
+
+      const weak = weakProgress.map((p) => ({
+        id: p.question.id,
+        question: p.question.question,
+        answer: p.question.answer,
+        explanation: p.question.explanation,
+        memoryHook: p.question.memoryHook,
+        codeExample: p.question.codeExample,
+        difficulty: p.question.difficulty,
+        topic: p.question.topic,
+        progress: {
+          status: p.status,
+          box: p.box,
+          nextReviewAt: p.nextReviewAt,
+          revisionCount: p.revisionCount,
+          correctCount: p.correctCount,
+          wrongCount: p.wrongCount,
+        },
+      }))
+
+      return NextResponse.json({ due: weak, fresh: [], upcoming: 0, weakMode: true })
+    }
 
     const dueProgress = await db.progress.findMany({
       where: { nextReviewAt: { lte: now } },
@@ -45,6 +80,7 @@ export async function GET() {
       question: p.question.question,
       answer: p.question.answer,
       explanation: p.question.explanation,
+      memoryHook: p.question.memoryHook,
       codeExample: p.question.codeExample,
       difficulty: p.question.difficulty,
       topic: p.question.topic,

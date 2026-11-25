@@ -7,6 +7,7 @@ type ParsedQuestion = {
   question: string
   answer: string
   explanation?: string
+  memoryHook?: string
   codeExample?: string
   difficulty?: string
 }
@@ -22,6 +23,7 @@ export function parseImportText(text: string): ParsedQuestion[] {
     Q: 'question',
     A: 'answer',
     E: 'explanation',
+    M: 'memoryHook',
     C: 'codeExample',
     D: 'difficulty',
   }
@@ -95,6 +97,7 @@ export async function POST(req: NextRequest) {
           question: p.question,
           answer: p.answer,
           explanation: p.explanation || null,
+          memoryHook: p.memoryHook || null,
           codeExample: p.codeExample || null,
           difficulty: diff,
         },

@@ -15,6 +15,7 @@ import {
   Gamepad2,
   BarChart3,
   Sparkles,
+  Crosshair,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -24,9 +25,13 @@ import type { Stats } from './types'
 export default function Dashboard({
   stats,
   onGoTo,
+  drillWeak = false,
+  onDrillChange,
 }: {
   stats: Stats | null
-  onGoTo: (tab: string, topicId?: number) => void
+  onGoTo: (tab: string, topicId?: number, opts?: { drillWeak?: boolean }) => void
+  drillWeak?: boolean
+  onDrillChange?: (v: boolean) => void
 }) {
   if (!stats) {
     return (
@@ -107,6 +112,11 @@ export default function Dashboard({
   ]
 
   const maxActivity = Math.max(1, ...stats.last7.map((d) => d.reviewed))
+  const totalWrong = stats.topics.reduce((sum, t) => sum + (t.wrong ?? 0), 0)
+  const startDrill = () => {
+    onDrillChange?.(true)
+    onGoTo('study', undefined, { drillWeak: true })
+  }
 
   return (
     <div className="space-y-6">
@@ -254,6 +264,15 @@ export default function Dashboard({
                       </span>
                     </button>
                   ))}
+                  {totalWrong > 0 && (
+                    <Button
+                      onClick={startDrill}
+                      className={`w-full text-white ${drillWeak ? 'bg-rose-600 hover:bg-rose-700' : 'bg-gradient-to-r from-rose-500 to-orange-600 hover:opacity-90'}`}
+                    >
+                      <Crosshair className="h-4 w-4 mr-2" />
+                      {drillWeak ? 'Drill active — open it' : 'Drill weak cards now'}
+                    </Button>
+                  )}
                 </div>
               )}
             </CardContent>

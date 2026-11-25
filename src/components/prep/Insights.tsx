@@ -14,6 +14,7 @@ import {
   Gamepad2,
   Lock,
   BarChart3,
+  Crosshair,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -38,8 +39,12 @@ const GAME_LABELS: Record<string, string> = {
 
 export default function Insights({
   onGoTo,
+  drillWeak = false,
+  onDrillChange,
 }: {
-  onGoTo: (tab: string) => void
+  onGoTo: (tab: string, topicId?: number, opts?: { drillWeak?: boolean }) => void
+  drillWeak?: boolean
+  onDrillChange?: (v: boolean) => void
 }) {
   const [data, setData] = useState<InsightsData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -304,23 +309,35 @@ export default function Insights({
                 No wrong answers yet — play a game or study to find your weak spots.
               </p>
             ) : (
-              data.weakCards.map((w) => (
-                <div
-                  key={w.questionId}
-                  className="flex items-center gap-3 rounded-lg border p-3"
-                >
-                  <span className={`h-2 w-2 rounded-full shrink-0 ${colorStyle(w.color).dot}`} />
-                  <p className="text-sm flex-1 min-w-0 truncate" title={w.question}>
-                    {w.question}
-                  </p>
-                  <Badge
-                    variant="secondary"
-                    className="text-xs text-rose-600 dark:text-rose-400 shrink-0"
+              <>
+                {data.weakCards.map((w) => (
+                  <div
+                    key={w.questionId}
+                    className="flex items-center gap-3 rounded-lg border p-3"
                   >
-                    {w.wrongCount}✗
-                  </Badge>
-                </div>
-              ))
+                    <span className={`h-2 w-2 rounded-full shrink-0 ${colorStyle(w.color).dot}`} />
+                    <p className="text-sm flex-1 min-w-0 truncate" title={w.question}>
+                      {w.question}
+                    </p>
+                    <Badge
+                      variant="secondary"
+                      className="text-xs text-rose-600 dark:text-rose-400 shrink-0"
+                    >
+                      {w.wrongCount}✗
+                    </Badge>
+                  </div>
+                ))}
+                <Button
+                  onClick={() => {
+                    onDrillChange?.(true)
+                    onGoTo('study', undefined, { drillWeak: true })
+                  }}
+                  className={`w-full text-white ${drillWeak ? 'bg-rose-600 hover:bg-rose-700' : 'bg-gradient-to-r from-rose-500 to-orange-600 hover:opacity-90'}`}
+                >
+                  <Crosshair className="h-4 w-4 mr-2" />
+                  {drillWeak ? 'Drill active — open it' : `Drill all ${data.weakCards.length} weak cards`}
+                </Button>
+              </>
             )}
           </CardContent>
         </Card>

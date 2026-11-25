@@ -13,11 +13,14 @@ import {
   Volume2,
   PenLine,
   Sparkles,
+  Lightbulb,
+  Crosshair,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import CodeBlock from './CodeBlock'
+import FocusTimer from './FocusTimer'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import { extractKeywords, keywordCoverage, XP_REVIEW, XP_EXPLAIN_BONUS } from '@/lib/gamification'
 import type { StudyCard } from './types'
@@ -37,9 +40,11 @@ const CONFIDENCE_LABELS = ['No idea', 'Unsure', 'Maybe', 'Pretty sure', 'Got thi
 export default function SmartStudy({
   onSessionEnd,
   onGoToQuestions,
+  drillWeak = false,
 }: {
   onSessionEnd: () => void
   onGoToQuestions: () => void
+  drillWeak?: boolean
 }) {
   const [phase, setPhase] = useState<Phase>('loading')
   const [due, setDue] = useState<StudyCard[]>([])
@@ -61,6 +66,8 @@ export default function SmartStudy({
   const [calibrationHits, setCalibrationHits] = useState(0)
   const [calibrationTotal, setCalibrationTotal] = useState(0)
   const [speaking, setSpeaking] = useState(false)
+  const [hintShown, setHintShown] = useState(false)
+  const [autoRead, setAutoRead] = useState(false)
 
   const sessionRef = useRef(false)
   const xpTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -68,7 +75,7 @@ export default function SmartStudy({
   const load = useCallback(async () => {
     setPhase('loading')
     try {
-      const res = await fetch('/api/review')
+      const res = await fetch(drillWeak ? '/api/review?mode=weak' : '/api/review')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setDue(data.due ?? [])
@@ -78,10 +85,15 @@ export default function SmartStudy({
     } catch {
       setPhase('setup')
     }
-  }, [])
+  }, [drillWeak])
 
   useEffect(() => {
     load()
+    try {
+      setAutoRead(localStorage.getItem('preppup-auto-read') === 'on')
+    } catch {
+      /* no storage */
+    }
     return () => {
       stopSpeaking()
       if (xpTimer.current) clearTimeout(xpTimer.current)
@@ -93,6 +105,7 @@ export default function SmartStudy({
     setConfidence(null)
     setExplainOpen(false)
     setExplainText('')
+    setHintShown(false)
     stopSpeaking()
     setSpeaking(false)
   }
@@ -178,6 +191,13 @@ export default function SmartStudy({
   const card = session[idx]
   const total = session.length
 
+  // Auto-read on reveal (Settings toggle)
+  useEffect(() => {
+    if (!revealed || !card || !autoRead) return
+    const ok = speakText(card.answer, () => setSpeaking(false))
+    setSpeaking(ok)
+  }, [revealed])
+
   const toggleSpeak = () => {
     if (speaking) {
       stopSpeaking()
@@ -205,6 +225,8 @@ export default function SmartStudy({
         skip()
       } else if (e.key.toLowerCase() === 'l') {
         toggleSpeak()
+      } else if (e.key.toLowerCase() === 'h') {
+        setHintShown(true)
       }
     }
     window.addEventListener('keydown', handler)
@@ -235,60 +257,98 @@ export default function SmartStudy({
           className="rounded-2xl border bg-card p-6 sm:p-8"
         >
           <div className="text-center mb-6">
-            <div className="inline-flex p-3 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white mb-3">
-              <Zap className="h-6 w-6" />
+            <div
+              className={`inline-flex p-3 rounded-full text-white mb-3 ${
+                drillWeak
+                  ? 'bg-gradient-to-br from-rose-500 to-orange-600'
+                  : 'bg-gradient-to-br from-emerald-500 to-teal-600'
+              }`}
+            >
+              {drillWeak ? <Crosshair className="h-6 w-6" /> : <Zap className="h-6 w-6" />}
             </div>
-            <h2 className="text-xl font-bold">Smart Study</h2>
+            <h2 className="text-xl font-bold">
+              {drillWeak ? 'Weak Spot Drill' : 'Smart Study'}
+            </h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Spaced repetition — cards you forget come back sooner, mastered cards come back later.
+              {drillWeak
+                ? 'Only your problem cards — the ones you got wrong. Beat them until they stick.'
+                : 'Spaced repetition — cards you forget come back sooner, mastered cards come back later.'}
             </p>
           </div>
 
           {hasCards ? (
             <>
-              <div className="grid grid-cols-3 gap-3 mb-6">
-                <div className="rounded-xl border p-3 text-center">
-                  <p className="text-2xl font-bold text-amber-600">{due.length}</p>
-                  <p className="text-xs text-muted-foreground">Due now</p>
+              {drillWeak ? (
+                <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/20 p-3 mb-5 text-center">
+                  <p className="text-2xl font-bold text-rose-600">{due.length}</p>
+                  <p className="text-xs text-muted-foreground">weak cards queued</p>
                 </div>
-                <div className="rounded-xl border p-3 text-center">
-                  <p className="text-2xl font-bold text-emerald-600">{fresh.length}</p>
-                  <p className="text-xs text-muted-foreground">New</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-3 mb-6">
+                  <div className="rounded-xl border p-3 text-center">
+                    <p className="text-2xl font-bold text-amber-600">{due.length}</p>
+                    <p className="text-xs text-muted-foreground">Due now</p>
+                  </div>
+                  <div className="rounded-xl border p-3 text-center">
+                    <p className="text-2xl font-bold text-emerald-600">{fresh.length}</p>
+                    <p className="text-xs text-muted-foreground">New</p>
+                  </div>
+                  <div className="rounded-xl border p-3 text-center">
+                    <p className="text-2xl font-bold text-muted-foreground">{upcoming}</p>
+                    <p className="text-xs text-muted-foreground">Upcoming</p>
+                  </div>
                 </div>
-                <div className="rounded-xl border p-3 text-center">
-                  <p className="text-2xl font-bold text-muted-foreground">{upcoming}</p>
-                  <p className="text-xs text-muted-foreground">Upcoming</p>
-                </div>
-              </div>
-              <Button onClick={start} className="w-full h-11 bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-90">
-                <Zap className="h-4 w-4 mr-2" /> Start Session ({Math.min(due.length + fresh.length, 20)} cards)
+              )}
+              <Button
+                onClick={start}
+                className={`w-full h-11 hover:opacity-90 text-white ${
+                  drillWeak
+                    ? 'bg-gradient-to-r from-rose-500 to-orange-600'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-600'
+                }`}
+              >
+                {drillWeak ? (
+                  <Crosshair className="h-4 w-4 mr-2" />
+                ) : (
+                  <Zap className="h-4 w-4 mr-2" />
+                )}{' '}
+                Start {drillWeak ? 'Drill' : 'Session'} ({Math.min(due.length + fresh.length, 20)} cards)
               </Button>
-              <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-                <div className="rounded-lg bg-muted/50 p-2.5">
-                  <p className="text-xs font-semibold">✍️ Explain mode</p>
-                  <p className="text-[11px] text-muted-foreground">Prove you understand</p>
+              {!drillWeak && (
+                <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+                  <div className="rounded-lg bg-muted/50 p-2.5">
+                    <p className="text-xs font-semibold">✍️ Explain mode</p>
+                    <p className="text-[11px] text-muted-foreground">Prove you understand</p>
+                  </div>
+                  <div className="rounded-lg bg-muted/50 p-2.5">
+                    <p className="text-xs font-semibold">💡 Hint first</p>
+                    <p className="text-[11px] text-muted-foreground">Peek, then recall</p>
+                  </div>
+                  <div className="rounded-lg bg-muted/50 p-2.5">
+                    <p className="text-xs font-semibold">🔊 Listen</p>
+                    <p className="text-[11px] text-muted-foreground">Hands-free revision</p>
+                  </div>
                 </div>
-                <div className="rounded-lg bg-muted/50 p-2.5">
-                  <p className="text-xs font-semibold">🎯 Predict first</p>
-                  <p className="text-[11px] text-muted-foreground">Calibrate your memory</p>
-                </div>
-                <div className="rounded-lg bg-muted/50 p-2.5">
-                  <p className="text-xs font-semibold">🔊 Listen</p>
-                  <p className="text-[11px] text-muted-foreground">Hands-free revision</p>
-                </div>
+              )}
+              <div className="mt-4">
+                <FocusTimer />
               </div>
               <p className="text-xs text-center text-muted-foreground mt-3">
                 Shortcuts: <Badge variant="secondary">Space</Badge> reveal ·{' '}
-                <Badge variant="secondary">1-4</Badge> rate · <Badge variant="secondary">S</Badge> skip ·{' '}
-                <Badge variant="secondary">L</Badge> listen
+                <Badge variant="secondary">H</Badge> hint · <Badge variant="secondary">1-4</Badge> rate ·{' '}
+                <Badge variant="secondary">S</Badge> skip · <Badge variant="secondary">L</Badge> listen
               </p>
             </>
           ) : (
             <div className="text-center py-6">
               <p className="text-4xl mb-3">🎯</p>
-              <p className="font-medium mb-1">Nothing to study right now</p>
+              <p className="font-medium mb-1">
+                {drillWeak ? 'No weak spots — flawless!' : 'Nothing to study right now'}
+              </p>
               <p className="text-sm text-muted-foreground mb-4">
-                Add questions, or come back when cards are due.
+                {drillWeak
+                  ? 'You have not marked any card as forgotten yet.'
+                  : 'Add questions, or come back when cards are due.'}
               </p>
               <Button variant="outline" onClick={onGoToQuestions} className="text-emerald-600 border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950">
                 Go to Questions
@@ -502,6 +562,34 @@ export default function SmartStudy({
                 </div>
               )}
 
+              {/* Memory hook hint (progressive hint before reveal) */}
+              {card && (card.memoryHook || card.explanation) && (
+                <div className="text-center">
+                  {!hintShown ? (
+                    <button
+                      onClick={() => setHintShown(true)}
+                      className="inline-flex items-center gap-2 rounded-full border border-dashed border-sky-400 dark:border-sky-700 px-4 py-1.5 text-xs text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
+                    >
+                      <Lightbulb className="h-3.5 w-3.5" />
+                      Show hint (H) — memory hook only
+                    </button>
+                  ) : (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-left"
+                    >
+                      <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 mb-1">
+                        🧠 MEMORY HOOK — try recalling with this
+                      </p>
+                      <p className="text-sm text-sky-900 dark:text-sky-100">
+                        {card.memoryHook ?? card.explanation}
+                      </p>
+                    </motion.div>
+                  )}
+                </div>
+              )}
+
               <div className="text-center">
                 <Button onClick={() => setRevealed(true)} size="lg" variant="outline">
                   <Eye className="h-4 w-4 mr-2" /> Reveal <span className="text-xs text-muted-foreground ml-2">(Space)</span>
@@ -510,6 +598,11 @@ export default function SmartStudy({
             </div>
           ) : (
             <div className="space-y-3">
+              {card?.memoryHook && (
+                <p className="text-sm rounded-lg border border-sky-200 dark:border-sky-900 bg-sky-50/70 dark:bg-sky-950/30 p-3 whitespace-pre-wrap">
+                  🧠 <span className="font-semibold">Memory hook:</span> {card.memoryHook}
+                </p>
+              )}
               <p className="text-sm leading-relaxed rounded-lg bg-muted/60 p-4 whitespace-pre-wrap">
                 {card?.answer}
               </p>
@@ -618,7 +711,7 @@ export default function SmartStudy({
 
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-          <Keyboard className="h-3.5 w-3.5" /> Space = reveal · 1-4 = rate · L = listen
+          <Keyboard className="h-3.5 w-3.5" /> Space = reveal · H = hint · 1-4 = rate · L = listen
         </p>
         <Button variant="ghost" size="sm" onClick={skip}>
           <SkipForward className="h-4 w-4 mr-1.5" /> Skip (S)

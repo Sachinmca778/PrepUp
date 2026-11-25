@@ -35,6 +35,7 @@ const questions = [
     answer:
       'JDK = JRE + development tools (compiler javac, debugger). JRE = JVM + core libraries. JVM = executes bytecode. So JDK contains JRE, which contains JVM.',
     explanation: 'JDK full package (developer ke liye), JRE runtime (user ke liye), JVM engine (code chalane wala).',
+    memoryHook: 'Nesting dolls: JVM inside JRE inside JDK — "JDK has the kit, JRE just runs it, JVM is the engine".',
     difficulty: 'MEDIUM',
   },
   {
@@ -51,6 +52,7 @@ const questions = [
     answer:
       'WHERE filters individual rows BEFORE grouping. HAVING filters groups AFTER GROUP BY. Aggregate functions (SUM, COUNT) can only be used in HAVING.',
     explanation: 'WHERE pehle rows chhantta hai, HAVING baad mein groups ko. COUNT/SUM wali condition HAVING mein aayegi.',
+    memoryHook: 'H for HAVING = happens after grouping; W for WHERE = while picking rows.',
     difficulty: 'EASY',
   },
   {
@@ -96,6 +98,7 @@ async function main() {
         question: q.question,
         answer: q.answer,
         explanation: q.explanation,
+        memoryHook: q.memoryHook ?? null,
         difficulty: q.difficulty,
       },
     })

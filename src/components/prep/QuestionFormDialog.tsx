@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Lightbulb } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -42,6 +42,7 @@ export default function QuestionFormDialog({
     question: initial?.question ?? '',
     answer: initial?.answer ?? '',
     explanation: initial?.explanation ?? '',
+    memoryHook: initial?.memoryHook ?? '',
     codeExample: initial?.codeExample ?? '',
     difficulty: initial?.difficulty ?? 'MEDIUM',
   })
@@ -147,6 +148,22 @@ export default function QuestionFormDialog({
               placeholder="Explain it in your own words / own language..."
               rows={2}
             />
+          </div>
+          <div>
+            <Label htmlFor="q-hook" className="flex items-center gap-1.5">
+              <Lightbulb className="h-3.5 w-3.5 text-sky-500" />
+              Memory hook (optional)
+            </Label>
+            <Input
+              id="q-hook"
+              value={form.memoryHook}
+              onChange={(e) => setForm({ ...form, memoryHook: e.target.value })}
+              placeholder="A mnemonic or trick — e.g. 'JDK = kit, JRE = run, JVM = engine'"
+              className="border-sky-200 dark:border-sky-900 focus-visible:ring-sky-400"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Shows as a hint before the answer during Smart Study — the secret of fast learners.
+            </p>
           </div>
           <div>
             <Label htmlFor="q-code">Code example (optional)</Label>

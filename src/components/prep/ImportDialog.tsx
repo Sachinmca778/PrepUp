@@ -152,12 +152,13 @@ export default function ImportDialog({
               onChange={(e) => setText(e.target.value)}
               rows={10}
               className="font-mono text-xs"
-              placeholder={`Q: your question\nA: your answer\nE: simple explanation (optional)\nC: code (optional)\nD: EASY or MEDIUM or HARD (optional)\n\n(blank line = next question)`}
+              placeholder={`Q: your question\nA: your answer\nE: simple explanation (optional)\nM: memory hook (optional)\nC: code (optional)\nD: EASY or MEDIUM or HARD (optional)\n\n(blank line = next question)`}
             />
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Badge variant="secondary">Q: question</Badge>
               <Badge variant="secondary">A: answer</Badge>
               <Badge variant="secondary">E: explanation</Badge>
+              <Badge variant="secondary">M: memory hook</Badge>
               <Badge variant="secondary">C: code</Badge>
               <Badge variant="secondary">D: difficulty</Badge>
             </div>

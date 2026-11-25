@@ -13,6 +13,10 @@ import {
   Pencil,
   Check,
   X,
+  Sparkles,
+  Lightbulb,
+  Copy,
+  Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +32,14 @@ const statusConfig: Record<string, { label: string; cls: string; icon: React.Ele
   REVISE: { label: 'Revise', cls: 'bg-amber-600 hover:bg-amber-700 text-white', icon: RotateCcw },
   BOOKMARK: { label: 'Save', cls: 'bg-zinc-700 hover:bg-zinc-800 text-white', icon: Bookmark },
 }
+
+const AI_ACTIONS = [
+  { key: 'explain', label: 'Explain simply', emoji: '🧑‍🏫' },
+  { key: 'mnemonic', label: 'Memory hook', emoji: '🧠' },
+  { key: 'analogy', label: 'Analogy', emoji: '🌍' },
+  { key: 'example', label: 'Mini example', emoji: '🧪' },
+] as const
+type AiActionKey = (typeof AI_ACTIONS)[number]['key']
 
 export default function QuestionCard({
   question,
@@ -51,6 +63,9 @@ export default function QuestionCard({
   const [noteText, setNoteText] = useState('')
   const [editOpen, setEditOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [aiLoading, setAiLoading] = useState<AiActionKey | null>(null)
+  const [aiResult, setAiResult] = useState<{ action: AiActionKey; label: string; text: string } | null>(null)
+  const [aiApplying, setAiApplying] = useState(false)
   const { toast } = useToast()
   const status = question.progress?.status
 
@@ -95,6 +110,60 @@ export default function QuestionCard({
       toast({ title: 'Question deleted' })
     } catch {
       toast({ title: 'Failed to delete', variant: 'destructive' })
+    }
+  }
+
+  const runAi = async (action: AiActionKey) => {
+    setAiLoading(action)
+    setAiResult(null)
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionId: question.id, action }),
+      })
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      setAiResult({ action, label: data.label, text: data.text })
+    } catch {
+      toast({ title: 'AI request failed', description: 'Try again in a moment', variant: 'destructive' })
+    } finally {
+      setAiLoading(null)
+    }
+  }
+
+  const applyAiResult = async () => {
+    if (!aiResult) return
+    setAiApplying(true)
+    try {
+      const patch: Record<string, string> = {}
+      if (aiResult.action === 'mnemonic') {
+        patch.memoryHook = aiResult.text
+      } else if (aiResult.action === 'explain') {
+        patch.explanation = aiResult.text
+      } else if (aiResult.action === 'analogy') {
+        patch.explanation = question.explanation
+          ? `${question.explanation}\n\n🌍 Analogy: ${aiResult.text}`
+          : aiResult.text
+      } else {
+        patch.codeExample = question.codeExample
+          ? `${question.codeExample}\n\n// AI example\n${aiResult.text}`
+          : aiResult.text
+      }
+      const res = await fetch(`/api/questions/${question.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      if (!res.ok) throw new Error()
+      const updated: Question = await res.json()
+      onQuestionUpdated(updated)
+      toast({ title: 'Saved to this question ✓' })
+      setAiResult(null)
+    } catch {
+      toast({ title: 'Could not save AI result', variant: 'destructive' })
+    } finally {
+      setAiApplying(false)
     }
   }
 
@@ -170,6 +239,18 @@ export default function QuestionCard({
                   </h4>
                   <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-100/90 whitespace-pre-wrap">
                     {question.explanation}
+                  </p>
+                </div>
+              )}
+
+              {question.memoryHook && (
+                <div className="rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 p-3 sm:p-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-2 flex items-center gap-1.5">
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    Memory Hook
+                  </h4>
+                  <p className="text-sm leading-relaxed text-sky-900 dark:text-sky-100/90 whitespace-pre-wrap">
+                    🧠 {question.memoryHook}
                   </p>
                 </div>
               )}
@@ -257,6 +338,59 @@ export default function QuestionCard({
                   ))}
                 </div>
               )}
+
+              {/* AI Assist */}
+              <div className="rounded-xl border border-violet-200 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/20 p-3 sm:p-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-2.5 flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  AI Study Buddy
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {AI_ACTIONS.map((a) => (
+                    <button
+                      key={a.key}
+                      onClick={() => runAi(a.key)}
+                      disabled={aiLoading !== null}
+                      className="flex flex-col items-center gap-1 rounded-lg border bg-white dark:bg-background px-2 py-2.5 text-xs font-medium hover:border-violet-400 hover:shadow-sm transition-all disabled:opacity-50"
+                    >
+                      {aiLoading === a.key ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-violet-500" />
+                      ) : (
+                        <span className="text-base">{a.emoji}</span>
+                      )}
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+                {aiResult && (
+                  <div className="mt-3 rounded-lg border border-violet-300 dark:border-violet-800 bg-white dark:bg-background p-3">
+                    <p className="text-[11px] font-bold text-violet-600 dark:text-violet-300 mb-1.5">
+                      {aiResult.label}
+                    </p>
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap">{aiResult.text}</p>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      <Button size="sm" className="h-8 text-xs bg-violet-600 hover:bg-violet-700 text-white" onClick={applyAiResult} disabled={aiApplying}>
+                        {aiApplying ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Check className="h-3 w-3 mr-1" />}
+                        {aiResult.action === 'mnemonic' ? 'Save as Memory Hook' : aiResult.action === 'explain' ? 'Save as Explanation' : 'Add to question'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(aiResult.text)
+                          toast({ title: 'Copied' })
+                        }}
+                      >
+                        <Copy className="h-3 w-3 mr-1" /> Copy
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setAiResult(null)}>
+                        <X className="h-3 w-3 mr-1" /> Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </motion.div>
         )}

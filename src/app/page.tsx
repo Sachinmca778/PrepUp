@@ -38,6 +38,7 @@ export default function Home() {
   const [loadingTopics, setLoadingTopics] = useState(true)
   const [loadingNotes, setLoadingNotes] = useState(true)
   const [topicFilter, setTopicFilter] = useState('all')
+  const [studyDrill, setStudyDrill] = useState(false)
   const { toast } = useToast()
 
   const loadTopics = useCallback(async () => {
@@ -155,8 +156,9 @@ export default function Home() {
     setActiveTab('questions')
   }
 
-  const goTo = (tab: string, topicId?: number) => {
+  const goTo = (tab: string, topicId?: number, opts?: { drillWeak?: boolean }) => {
     if (tab === 'questions' && topicId !== undefined) setTopicFilter(String(topicId))
+    if (tab === 'study') setStudyDrill(opts?.drillWeak ?? false)
     setActiveTab(tab)
   }
 
@@ -239,7 +241,7 @@ export default function Home() {
           </div>
 
           <TabsContent value="dashboard" className="mt-0">
-            <Dashboard stats={stats} onGoTo={goTo} />
+            <Dashboard stats={stats} onGoTo={goTo} drillWeak={studyDrill} onDrillChange={setStudyDrill} />
           </TabsContent>
 
           <TabsContent value="topics" className="mt-0">
@@ -271,7 +273,8 @@ export default function Home() {
 
           <TabsContent value="study" className="mt-0">
             <SmartStudy
-              key={activeTab === 'study' ? 'study-active' : 'study-idle'}
+              key={activeTab === 'study' ? `study-${studyDrill ? 'weak' : 'normal'}` : 'study-idle'}
+              drillWeak={studyDrill}
               onSessionEnd={refreshAll}
               onGoToQuestions={() => goToQuestions('all')}
             />
@@ -290,7 +293,7 @@ export default function Home() {
           </TabsContent>
 
           <TabsContent value="insights" className="mt-0">
-            <Insights onGoTo={goTo} />
+            <Insights onGoTo={goTo} drillWeak={studyDrill} onDrillChange={setStudyDrill} />
           </TabsContent>
 
           <TabsContent value="notes" className="mt-0">

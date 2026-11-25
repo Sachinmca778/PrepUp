@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
             question: q.question,
             answer: q.answer,
             explanation: q.explanation ?? null,
+            memoryHook: q.memoryHook ?? null,
             codeExample: q.codeExample ?? null,
             difficulty: q.difficulty ?? 'MEDIUM',
           },

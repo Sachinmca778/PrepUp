@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { Trash2, StickyNote, ExternalLink, Loader2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Trash2, StickyNote, ExternalLink, Loader2, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/use-toast'
 import { colorStyle } from './helpers'
 import type { Note } from './types'
@@ -20,6 +21,18 @@ export default function NotesPanel({
   onGoToQuestions: () => void
 }) {
   const { toast } = useToast()
+  const [query, setQuery] = useState('')
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return notes
+    return notes.filter(
+      (n) =>
+        n.content.toLowerCase().includes(q) ||
+        n.question.question.toLowerCase().includes(q) ||
+        n.question.topic.name.toLowerCase().includes(q)
+    )
+  }, [notes, query])
 
   if (loading) {
     return (
@@ -53,10 +66,28 @@ export default function NotesPanel({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        <span className="font-semibold text-foreground">{notes.length}</span> notes
-      </p>
-      {notes.map((n) => (
+      <div className="flex items-center gap-3">
+        <p className="text-sm text-muted-foreground shrink-0">
+          <span className="font-semibold text-foreground">{filtered.length}</span> notes
+        </p>
+        {notes.length > 0 && (
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search notes..."
+              className="h-9 pl-8 text-sm"
+            />
+          </div>
+        )}
+      </div>
+      {filtered.length === 0 && query.trim() && (
+        <p className="text-sm text-muted-foreground text-center py-8">
+          No notes match &quot;{query.trim()}&quot;
+        </p>
+      )}
+      {filtered.map((n) => (
         <div key={n.id} className="rounded-xl border bg-card p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">

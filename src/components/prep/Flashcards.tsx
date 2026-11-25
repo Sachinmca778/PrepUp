@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Shuffle, RotateCcw, Loader2, Sparkles, Volume2 } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Shuffle,
+  RotateCcw,
+  Loader2,
+  Sparkles,
+  Volume2,
+  ArrowLeftRight,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -31,6 +40,7 @@ export default function Flashcards({
   const [flipped, setFlipped] = useState(false)
   const [order, setOrder] = useState<number[] | null>(null)
   const [speaking, setSpeaking] = useState(false)
+  const [reverse, setReverse] = useState(false)
 
   // stop audio when leaving the tab
   useEffect(() => () => stopSpeaking(), [])
@@ -88,6 +98,26 @@ export default function Flashcards({
     setSpeaking(ok)
   }
 
+  // keyboard: arrows to navigate, space/enter to flip
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      // let Radix tabs handle arrows when focus is on a tab
+      if (target?.closest('[role=tab]')) return
+      // space/enter on a focused button already clicks it natively (e.g. the card itself)
+      if ((e.code === 'Space' || e.key === 'Enter') && target?.closest('button')) return
+      if (e.key === 'ArrowRight') next()
+      else if (e.key === 'ArrowLeft') prev()
+      else if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault()
+        setFlipped((f) => !f)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  })
+
   if (loading) {
     return (
       <div className="flex justify-center py-20">
@@ -110,6 +140,19 @@ export default function Flashcards({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant={reverse ? 'default' : 'outline'}
+              size="sm"
+              className={`h-9 ${reverse ? 'bg-violet-600 hover:bg-violet-700 text-white' : ''}`}
+              onClick={() => {
+                setReverse(!reverse)
+                setFlipped(false)
+              }}
+              title="Show the answer first — recall the question (great for terms/definitions)"
+            >
+              <ArrowLeftRight className="h-4 w-4 mr-1.5" />
+              Reverse
+            </Button>
             <Select value={topic} onValueChange={changeTopic}>
               <SelectTrigger className="w-[150px] h-9 text-sm">
                 <SelectValue />
@@ -201,9 +244,9 @@ export default function Flashcards({
                     className="relative w-full [transform-style:preserve-3d]"
                     style={{ minHeight: '300px' }}
                   >
-                    {/* Front — question */}
+                    {/* Front — question (or answer in reverse mode) */}
                     <div
-                      className={`absolute inset-0 rounded-2xl border-2 border-emerald-600/40 bg-card p-6 sm:p-8 flex flex-col justify-center [backface-visibility:hidden] ${
+                      className={`absolute inset-0 rounded-2xl border-2 ${reverse ? 'border-amber-500/50 bg-amber-50 dark:bg-amber-950/30' : 'border-emerald-600/40 bg-card'} p-6 sm:p-8 flex flex-col justify-center [backface-visibility:hidden] ${
                         flipped ? 'pointer-events-none' : ''
                       }`}
                     >
@@ -214,35 +257,58 @@ export default function Flashcards({
                         <Badge className={`text-xs ${difficultyStyle[current?.difficulty ?? 'MEDIUM']}`}>
                           {current?.difficulty}
                         </Badge>
+                        {reverse && (
+                          <Badge className="text-xs bg-violet-600 text-white">Reverse</Badge>
+                        )}
                       </div>
-                      <h3 className="text-lg sm:text-xl font-bold leading-relaxed text-center">
-                        {current?.question}
+                      {reverse && current?.memoryHook && (
+                        <p className="text-xs text-sky-700 dark:text-sky-300 text-center mb-3">
+                          🧠 {current.memoryHook}
+                        </p>
+                      )}
+                      <h3
+                        className={`text-lg sm:text-xl font-bold leading-relaxed text-center ${reverse ? 'line-clamp-6' : ''}`}
+                      >
+                        {reverse ? current?.answer : current?.question}
                       </h3>
                       <p className="text-xs text-muted-foreground text-center mt-6">
-                        👆 Click to flip
+                        👆 {reverse ? 'Which question is this? Click to flip' : 'Click to flip'}
                       </p>
                     </div>
 
-                    {/* Back — answer */}
+                    {/* Back — answer (or question in reverse mode) */}
                     <div
-                      className={`absolute inset-0 rounded-2xl border-2 border-amber-500/50 bg-amber-50 dark:bg-amber-950/30 p-5 sm:p-6 overflow-y-auto [backface-visibility:hidden] [transform:rotateY(180deg)] max-h-[420px] ${
+                      className={`absolute inset-0 rounded-2xl border-2 ${reverse ? 'border-emerald-600/40 bg-card' : 'border-amber-500/50 bg-amber-50 dark:bg-amber-950/30'} p-5 sm:p-6 overflow-y-auto [backface-visibility:hidden] [transform:rotateY(180deg)] max-h-[420px] ${
                         flipped ? '' : 'pointer-events-none'
                       }`}
                     >
                       <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">
-                        Answer
+                        {reverse ? 'The Question' : 'Answer'}
                       </h4>
-                      <p className="text-xs sm:text-sm leading-relaxed text-left whitespace-pre-wrap">
-                        {current?.answer}
-                      </p>
-                      {current?.explanation && (
+                      {reverse ? (
+                        <p className="text-xs sm:text-sm leading-relaxed text-left font-semibold whitespace-pre-wrap">
+                          {current?.question}
+                        </p>
+                      ) : (
+                        <p className="text-xs sm:text-sm leading-relaxed text-left whitespace-pre-wrap">
+                          {current?.answer}
+                        </p>
+                      )}
+                      {!reverse && current?.memoryHook && (
+                        <div className="mt-3 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 p-3">
+                          <p className="text-xs sm:text-sm leading-relaxed text-left text-sky-900 dark:text-sky-100 whitespace-pre-wrap">
+                            🧠 {current.memoryHook}
+                          </p>
+                        </div>
+                      )}
+                      {!reverse && current?.explanation && (
                         <div className="mt-3 rounded-lg bg-white/70 dark:bg-black/30 p-3">
                           <p className="text-xs sm:text-sm leading-relaxed text-left italic whitespace-pre-wrap">
                             💡 {current.explanation}
                           </p>
                         </div>
                       )}
-                      {current?.codeExample && (
+                      {!reverse && current?.codeExample && (
                         <div className="mt-3">
                           <CodeBlock code={current.codeExample} />
                         </div>

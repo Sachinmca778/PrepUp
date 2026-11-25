@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
-import { Download, Upload, Trash2, Target, Loader2, Check } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Download, Upload, Trash2, Target, Loader2, Check, FileSpreadsheet, Volume2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/hooks/use-toast'
 
 export default function SettingsPanel({
@@ -20,7 +21,26 @@ export default function SettingsPanel({
   const [importing, setImporting] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [autoRead, setAutoRead] = useState(false)
   const { toast } = useToast()
+
+  useEffect(() => {
+    try {
+      setAutoRead(localStorage.getItem('preppup-auto-read') === 'on')
+    } catch {
+      /* no storage */
+    }
+  }, [])
+
+  const toggleAutoRead = (on: boolean) => {
+    setAutoRead(on)
+    try {
+      localStorage.setItem('preppup-auto-read', on ? 'on' : 'off')
+    } catch {
+      /* no storage */
+    }
+    toast({ title: on ? 'Auto-read on — answers will be spoken on reveal' : 'Auto-read off' })
+  }
 
   const saveGoal = async () => {
     const n = Number(goal)
@@ -58,6 +78,42 @@ export default function SettingsPanel({
       a.click()
       URL.revokeObjectURL(url)
       toast({ title: 'Backup downloaded' })
+    } catch {
+      toast({ title: 'Export failed', variant: 'destructive' })
+    }
+  }
+
+  const exportCsv = async () => {
+    try {
+      const res = await fetch('/api/data')
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      const rows: string[][] = [
+        ['Topic', 'Question', 'Answer', 'Simple Explanation', 'Memory Hook', 'Difficulty', 'Code Example'],
+      ]
+      for (const t of data.topics ?? []) {
+        for (const q of t.questions ?? []) {
+          rows.push([
+            t.name ?? '',
+            q.question ?? '',
+            q.answer ?? '',
+            q.explanation ?? '',
+            q.memoryHook ?? '',
+            q.difficulty ?? '',
+            q.codeExample ?? '',
+          ])
+        }
+      }
+      const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`
+      const csv = rows.map((r) => r.map(esc).join(',')).join('\n')
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `preppup-deck-${new Date().toISOString().slice(0, 10)}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast({ title: 'CSV downloaded — opens in Excel / Anki' })
     } catch {
       toast({ title: 'Export failed', variant: 'destructive' })
     }
@@ -108,6 +164,27 @@ export default function SettingsPanel({
 
   return (
     <div className="max-w-2xl mx-auto space-y-5">
+      {/* Study preferences */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Volume2 className="h-4 w-4 text-sky-600" />
+            Study Preferences
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Auto-read answers</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                When you reveal a card in Smart Study, the answer is read aloud automatically.
+              </p>
+            </div>
+            <Switch checked={autoRead} onCheckedChange={toggleAutoRead} aria-label="Toggle auto-read" />
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Daily goal */}
       <Card>
         <CardHeader className="pb-3">
@@ -149,29 +226,33 @@ export default function SettingsPanel({
             <Button variant="outline" onClick={exportData} className="flex-1">
               <Download className="h-4 w-4 mr-2" /> Export Backup (JSON)
             </Button>
-            <label className="flex-1">
-              <input
-                type="file"
-                accept="application/json,.json"
-                className="sr-only"
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  if (f) importData(f)
-                  e.target.value = ''
-                }}
-              />
-              <span className="flex w-full items-center justify-center rounded-md border border-input bg-background px-4 h-10 text-sm font-medium cursor-pointer hover:bg-muted transition-colors">
-                {importing ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <Upload className="h-4 w-4 mr-2" />
-                )}
-                Import Backup
-              </span>
-            </label>
+            <Button variant="outline" onClick={exportCsv} className="flex-1">
+              <FileSpreadsheet className="h-4 w-4 mr-2" /> Export Deck (CSV)
+            </Button>
           </div>
+          <label className="block">
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) importData(f)
+                e.target.value = ''
+              }}
+            />
+            <span className="flex w-full items-center justify-center rounded-md border border-input bg-background px-4 h-10 text-sm font-medium cursor-pointer hover:bg-muted transition-colors">
+              {importing ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Upload className="h-4 w-4 mr-2" />
+              )}
+              Import Backup
+            </span>
+          </label>
           <p className="text-xs text-muted-foreground">
-            Export saves all topics, questions, notes and progress. Import replaces current data — perfect for moving devices or sharing with friends.
+            JSON backup restores everything including progress. CSV opens in Excel or imports into
+            Anki — great for printing a paper deck too.
           </p>
         </CardContent>
       </Card>
