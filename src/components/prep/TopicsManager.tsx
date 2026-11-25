@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Plus, Pencil, Trash2, BookOpen, Check, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, BookOpen, Check, X, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { colorStyle, topicIcon, TOPIC_COLOR_OPTIONS, TOPIC_ICON_OPTIONS } from './helpers'
-import type { Topic } from './types'
+import CheatSheetDialog from './CheatSheetDialog'
+import type { Question, Topic } from './types'
 
 type TopicForm = { name: string; description: string; color: string; icon: string }
 
@@ -25,10 +26,12 @@ const emptyForm: TopicForm = { name: '', description: '', color: 'emerald', icon
 
 export default function TopicsManager({
   topics,
+  questions,
   onTopicsChanged,
   onGoToQuestions,
 }: {
   topics: Topic[]
+  questions: Question[]
   onTopicsChanged: () => void
   onGoToQuestions: (topicId: number) => void
 }) {
@@ -37,6 +40,7 @@ export default function TopicsManager({
   const [form, setForm] = useState<TopicForm>(emptyForm)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
+  const [cheatTopicId, setCheatTopicId] = useState<number | null>(null)
   const { toast } = useToast()
 
   const openCreate = () => {
@@ -131,6 +135,14 @@ export default function TopicsManager({
                   </div>
                   <div className="flex gap-1">
                     <button
+                      onClick={() => setCheatTopicId(t.id)}
+                      className="p-1.5 rounded-md text-muted-foreground hover:text-teal-600 hover:bg-muted transition-colors"
+                      aria-label={`Cheat sheet for ${t.name}`}
+                      title="Cheat sheet"
+                    >
+                      <FileText className="h-4 w-4" />
+                    </button>
+                    <button
                       onClick={() => openEdit(t)}
                       className="p-1.5 rounded-md text-muted-foreground hover:text-emerald-600 hover:bg-muted transition-colors"
                       aria-label={`Edit ${t.name}`}
@@ -200,6 +212,15 @@ export default function TopicsManager({
           })}
         </div>
       )}
+
+      {/* Cheat sheet dialog */}
+      <CheatSheetDialog
+        open={cheatTopicId !== null}
+        onOpenChange={(v) => !v && setCheatTopicId(null)}
+        topics={topics}
+        questions={questions}
+        initialTopicId={cheatTopicId ?? undefined}
+      />
 
       {/* Create / Edit dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

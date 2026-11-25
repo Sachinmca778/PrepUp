@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Shuffle, RotateCcw, Loader2, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Shuffle, RotateCcw, Loader2, Sparkles, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import CodeBlock from './CodeBlock'
-import { colorStyle, difficultyStyle } from './helpers'
+import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import type { Question, Topic } from './types'
 
 export default function Flashcards({
@@ -30,6 +30,10 @@ export default function Flashcards({
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [order, setOrder] = useState<number[] | null>(null)
+  const [speaking, setSpeaking] = useState(false)
+
+  // stop audio when leaving the tab
+  useEffect(() => () => stopSpeaking(), [])
 
   const deck = useMemo(() => {
     let list = questions
@@ -70,6 +74,18 @@ export default function Flashcards({
       setOrder(deck.map((_, i) => i).sort(() => Math.random() - 0.5))
       setIndex(0)
     }, 150)
+  }
+
+  const toggleListen = () => {
+    if (speaking) {
+      stopSpeaking()
+      setSpeaking(false)
+      return
+    }
+    if (!current) return
+    const text = flipped ? `${current.question}. ${current.answer}` : current.question
+    const ok = speakText(text, () => setSpeaking(false))
+    setSpeaking(ok)
   }
 
   if (loading) {
@@ -120,6 +136,16 @@ export default function Flashcards({
             </Select>
             <Button variant="outline" size="sm" className="h-9" onClick={shuffle}>
               <Shuffle className="h-4 w-4 mr-1.5" /> Shuffle
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`h-9 ${speaking ? 'border-emerald-500 text-emerald-600' : ''}`}
+              onClick={toggleListen}
+              disabled={deck.length === 0}
+            >
+              <Volume2 className={`h-4 w-4 mr-1.5 ${speaking ? 'animate-pulse' : ''}`} />
+              {speaking ? 'Stop' : 'Listen'}
             </Button>
           </div>
         </div>

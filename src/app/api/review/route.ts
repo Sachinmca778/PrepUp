@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { addXp } from '@/lib/server-xp'
+import { XP_REVIEW, XP_EXPLAIN_BONUS } from '@/lib/gamification'
 
 export const dynamic = 'force-dynamic'
 
@@ -70,7 +72,7 @@ export async function GET() {
 // POST — submit a rating for one card
 export async function POST(req: NextRequest) {
   try {
-    const { questionId, rating } = await req.json()
+    const { questionId, rating, confidence, explanation } = await req.json()
     if (!questionId || !['AGAIN', 'HARD', 'GOOD', 'EASY'].includes(rating)) {
       return NextResponse.json({ error: 'Invalid rating' }, { status: 400 })
     }
@@ -125,11 +127,43 @@ export async function POST(req: NextRequest) {
       update: { reviewed: { increment: 1 } },
     })
 
+    // --- new: detailed review log (powers calibration + analytics) ---
+    const explained = typeof explanation === 'string' && explanation.trim().length >= 20
+    await db.reviewLog.create({
+      data: {
+        questionId: Number(questionId),
+        rating,
+        confidence:
+          confidence != null && Number(confidence) >= 1 && Number(confidence) <= 5
+            ? Number(confidence)
+            : null,
+        recalled: rating === 'GOOD' || rating === 'EASY',
+        explained,
+        mode: 'SRS',
+      },
+    })
+
+    // --- new: Feynman explanation saved as a note ---
+    if (explained) {
+      await db.note.create({
+        data: { questionId: Number(questionId), content: `✍️ My explanation: ${explanation.trim()}` },
+      })
+    }
+
+    // --- new: XP reward ---
+    const xpGained =
+      (XP_REVIEW[rating] ?? 5) + (explained ? XP_EXPLAIN_BONUS : 0)
+    const { totalXp, level } = await addXp(xpGained)
+
     return NextResponse.json({
       ok: true,
       box: progress.box,
       nextReviewAt: progress.nextReviewAt,
       status: progress.status,
+      noteSaved: explained,
+      xpGained,
+      totalXp,
+      level,
     })
   } catch (e) {
     console.error('review POST error', e)

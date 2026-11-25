@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getXp } from '@/lib/server-xp'
+import { levelFromXp } from '@/lib/gamification'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,12 +15,13 @@ export async function GET() {
   try {
     const now = new Date()
 
-    const [totalQuestions, notesCount, attempts, logs, settingGoal] = await Promise.all([
+    const [totalQuestions, notesCount, attempts, logs, settingGoal, xp] = await Promise.all([
       db.question.count(),
       db.note.count(),
       db.quizAttempt.findMany({ orderBy: { createdAt: 'desc' }, take: 10 }),
       db.studyLog.findMany(),
       db.setting.findUnique({ where: { key: 'dailyGoal' } }),
+      getXp(),
     ])
 
     const allQuestions = await db.question.findMany({
@@ -119,6 +122,8 @@ export async function GET() {
       dailyGoal: Number(settingGoal?.value ?? 10),
       streak,
       bestScore,
+      xp,
+      level: levelFromXp(xp),
       attempts,
       topics,
       weakTopics,

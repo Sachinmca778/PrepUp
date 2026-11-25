@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { addXp } from '@/lib/server-xp'
+import { XP_MOCK_PER_CORRECT, XP_MOCK_PERFECT_BONUS } from '@/lib/gamification'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,7 +51,26 @@ export async function PUT(req: NextRequest) {
         timeTakenSec: Number(timeTakenSec) || 0,
       },
     })
-    return NextResponse.json(attempt, { status: 201 })
+
+    // count towards daily study activity (streak + heatmap)
+    const d = new Date()
+    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`
+    await db.studyLog.upsert({
+      where: { date: dateStr },
+      create: { date: dateStr, reviewed: Number(totalQuestions) },
+      update: { reviewed: { increment: Number(totalQuestions) } },
+    })
+
+    // XP: +15 per correct, +50 bonus for a 90%+ score on 5+ questions
+    const total = Number(totalQuestions)
+    const pct = total > 0 ? (Number(correct) / total) * 100 : 0
+    const xpGained =
+      Number(correct) * XP_MOCK_PER_CORRECT + (pct >= 90 && total >= 5 ? XP_MOCK_PERFECT_BONUS : 0)
+    const { totalXp, level } = await addXp(xpGained)
+
+    return NextResponse.json({ ...attempt, xpGained, totalXp, level }, { status: 201 })
   } catch (e) {
     console.error('quiz attempt error', e)
     return NextResponse.json({ error: 'Failed to save attempt' }, { status: 500 })

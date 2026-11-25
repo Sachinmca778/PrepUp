@@ -183,3 +183,21 @@ C: public class Singleton {
     return instance;
   }
 }`
+
+// ---- Text-to-speech (Listen mode) ----
+
+export function speakText(text: string, onEnd?: () => void): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false
+  window.speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(text.slice(0, 1200))
+  u.rate = 0.95
+  if (onEnd) u.onend = onEnd
+  window.speechSynthesis.speak(u)
+  return true
+}
+
+export function stopSpeaking() {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel()
+  }
+}

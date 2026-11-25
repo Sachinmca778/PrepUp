@@ -68,6 +68,14 @@ export type StudyCard = {
   progress: ProgressInfo | null
 }
 
+export type LevelInfo = {
+  level: number
+  title: string
+  floor: number
+  next: number
+  progress: number
+}
+
 export type Stats = {
   totalQuestions: number
   learned: number
@@ -80,6 +88,8 @@ export type Stats = {
   dailyGoal: number
   streak: number
   bestScore: number
+  xp: number
+  level: LevelInfo
   attempts: {
     id: number
     totalQuestions: number
@@ -90,4 +100,71 @@ export type Stats = {
   topics: TopicStats[]
   weakTopics: { name: string; color: string; wrong: number; revise: number; total: number }[]
   last7: { date: string; reviewed: number }[]
+}
+
+export type GameHistoryItem = {
+  id: number
+  game: 'CLOZE' | 'MATCH' | 'SPEED' | string
+  totalQuestions: number
+  correct: number
+  timeTakenSec: number
+  xpEarned: number
+  createdAt: string
+}
+
+export type InsightsData = {
+  xp: number
+  level: LevelInfo
+  streak: number
+  totalReviews: number
+  reviewedToday: number
+  heatmap: { date: string; count: number }[]
+  forecast: { date: string; count: number }[]
+  weakCards: {
+    questionId: number
+    question: string
+    topic: string
+    color: string
+    wrongCount: number
+    box: number
+  }[]
+  calibration: {
+    total: number
+    accurate: number
+    pct: number
+    overconfident: number
+    underconfident: number
+  } | null
+  gamesPlayed: number
+  attempts: {
+    id: number
+    totalQuestions: number
+    correct: number
+    timeTakenSec: number
+    createdAt: string
+  }[]
+  games: GameHistoryItem[]
+  badges: {
+    totalReviews: number
+    streak: number
+    bestDay: number
+    topicsCount: number
+    questionsCount: number
+    notesCount: number
+    masteredCount: number
+    gamesPlayed: number
+    bestMockPct: number
+    bestGamePct: number
+    explainCount: number
+  }
+}
+
+export type GameQuestion = {
+  id: number
+  question: string
+  answer: string
+  explanation: string | null
+  codeExample: string | null
+  difficulty: string
+  topic: { name: string }
 }

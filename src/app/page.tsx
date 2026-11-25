@@ -7,10 +7,13 @@ import {
   BookOpen,
   Zap,
   Layers,
-  Timer,
+  Gamepad2,
+  BarChart3,
   StickyNote,
   Settings,
   BrainCircuit,
+  Flame,
+  Sparkles,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
@@ -19,7 +22,8 @@ import TopicsManager from '@/components/prep/TopicsManager'
 import QuestionBank from '@/components/prep/QuestionBank'
 import SmartStudy from '@/components/prep/SmartStudy'
 import Flashcards from '@/components/prep/Flashcards'
-import MockTest from '@/components/prep/MockTest'
+import GamesHub from '@/components/prep/GamesHub'
+import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
 import type { Question, Topic, Stats, Note } from '@/components/prep/types'
@@ -156,8 +160,6 @@ export default function Home() {
     setActiveTab(tab)
   }
 
-  const totalQ = stats?.totalQuestions ?? questions.length
-
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       {/* HEADER */}
@@ -174,10 +176,20 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <div className="hidden sm:flex items-center gap-3 text-xs text-muted-foreground">
-            <span>{topics.length} topics</span>
-            <span>·</span>
-            <span>{totalQ} questions</span>
+          <div className="flex items-center gap-2 text-xs">
+            {stats && stats.streak > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold px-2.5 py-1">
+                <Flame className="h-3.5 w-3.5" />
+                {stats.streak}
+              </span>
+            )}
+            {stats && stats.level && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold px-2.5 py-1">
+                <Sparkles className="h-3.5 w-3.5" />
+                Lv {stats.level.level} · {stats.xp} XP
+              </span>
+            )}
+            <span className="hidden md:inline text-muted-foreground">{questions.length} Q</span>
           </div>
         </div>
       </header>
@@ -186,7 +198,7 @@ export default function Home() {
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6">
-            <TabsList className="w-full grid grid-cols-4 sm:inline-flex h-auto p-1 gap-0.5 overflow-x-auto">
+            <TabsList className="w-full grid grid-cols-5 sm:inline-flex h-auto p-1 gap-0.5 overflow-x-auto">
               <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
                 <LayoutDashboard className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Dashboard</span>
@@ -207,9 +219,13 @@ export default function Home() {
                 <Layers className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Cards</span>
               </TabsTrigger>
-              <TabsTrigger value="mock" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <Timer className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Mock Test</span>
+              <TabsTrigger value="games" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <Gamepad2 className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Games</span>
+              </TabsTrigger>
+              <TabsTrigger value="insights" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <BarChart3 className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Insights</span>
               </TabsTrigger>
               <TabsTrigger value="notes" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
                 <StickyNote className="h-4 w-4" />
@@ -229,6 +245,7 @@ export default function Home() {
           <TabsContent value="topics" className="mt-0">
             <TopicsManager
               topics={topics}
+              questions={questions}
               onTopicsChanged={() => {
                 loadTopics()
                 loadStats()
@@ -264,11 +281,16 @@ export default function Home() {
             <Flashcards questions={questions} topics={topics} loading={loadingQuestions} />
           </TabsContent>
 
-          <TabsContent value="mock" className="mt-0">
-            <MockTest
+          <TabsContent value="games" className="mt-0">
+            <GamesHub
+              key={activeTab === 'games' ? 'games-active' : 'games-idle'}
               topics={topics}
-              onAttemptSaved={loadStats}
+              onRefresh={refreshAll}
             />
+          </TabsContent>
+
+          <TabsContent value="insights" className="mt-0">
+            <Insights onGoTo={goTo} />
           </TabsContent>
 
           <TabsContent value="notes" className="mt-0">

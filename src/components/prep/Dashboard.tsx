@@ -5,7 +5,6 @@ import {
   BookCheck,
   RotateCcw,
   Flame,
-  Target,
   Zap,
   Trophy,
   TrendingUp,
@@ -13,6 +12,9 @@ import {
   AlertTriangle,
   Plus,
   Upload,
+  Gamepad2,
+  BarChart3,
+  Sparkles,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -77,10 +79,11 @@ export default function Dashboard({
 
   const statCards = [
     {
-      label: 'Questions',
-      value: stats.totalQuestions,
-      icon: Target,
-      cls: 'from-emerald-500 to-green-600',
+      label: stats.level ? `Level ${stats.level.level} · ${stats.level.title}` : 'Level 1',
+      value: `${stats.xp ?? 0} XP`,
+      icon: Sparkles,
+      cls: 'from-amber-500 to-orange-600',
+      onClick: () => onGoTo('insights'),
     },
     {
       label: 'Learned',
@@ -302,8 +305,8 @@ export default function Dashboard({
             <div className="text-center py-6">
               <Clock className="h-8 w-8 text-muted-foreground/50 mx-auto mb-3" />
               <p className="text-sm text-muted-foreground mb-3">No tests yet</p>
-              <Button variant="outline" size="sm" onClick={() => onGoTo('mock')}>
-                Take a mock test
+              <Button variant="outline" size="sm" onClick={() => onGoTo('games')}>
+                Try a practice game
               </Button>
             </div>
           ) : (
@@ -335,7 +338,7 @@ export default function Dashboard({
       </Card>
 
       {/* quick actions */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <button
           onClick={() => onGoTo('questions')}
           className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
@@ -358,11 +361,18 @@ export default function Dashboard({
           <span className="text-sm font-medium">Flashcards</span>
         </button>
         <button
-          onClick={() => onGoTo('mock')}
+          onClick={() => onGoTo('games')}
           className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
         >
-          <Clock className="h-5 w-5 text-rose-600" />
-          <span className="text-sm font-medium">Mock Test</span>
+          <Gamepad2 className="h-5 w-5 text-cyan-600" />
+          <span className="text-sm font-medium">Games</span>
+        </button>
+        <button
+          onClick={() => onGoTo('insights')}
+          className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors col-span-2 sm:col-span-1"
+        >
+          <BarChart3 className="h-5 w-5 text-violet-600" />
+          <span className="text-sm font-medium">Insights</span>
         </button>
       </div>
     </div>

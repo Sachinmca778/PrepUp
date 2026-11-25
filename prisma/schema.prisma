@@ -20,17 +20,18 @@ model Topic {
 }
 
 model Question {
-  id          Int       @id @default(autoincrement())
+  id          Int          @id @default(autoincrement())
   topicId     Int
-  topic       Topic     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  topic       Topic        @relation(fields: [topicId], references: [id], onDelete: Cascade)
   question    String
   answer      String
   explanation String?
   codeExample String?
-  difficulty  String    @default("MEDIUM")
-  createdAt   DateTime  @default(now())
+  difficulty  String       @default("MEDIUM")
+  createdAt   DateTime     @default(now())
   progress    Progress?
   notes       Note[]
+  reviewLogs  ReviewLog[]
 }
 
 model Progress {
@@ -73,4 +74,29 @@ model StudyLog {
 model Setting {
   key   String @id
   value String
+}
+
+model ReviewLog {
+  id         Int      @id @default(autoincrement())
+  questionId Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  rating     String
+  confidence Int?
+  recalled   Boolean
+  explained  Boolean  @default(false)
+  mode       String   @default("SRS")
+  reviewedAt DateTime @default(now())
+
+  @@index([reviewedAt])
+  @@index([questionId])
+}
+
+model GameResult {
+  id             Int      @id @default(autoincrement())
+  game           String
+  totalQuestions Int
+  correct        Int
+  timeTakenSec   Int
+  xpEarned       Int
+  createdAt      DateTime @default(now())
 }
