@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2, Lightbulb } from 'lucide-react'
+import { Loader2, Lightbulb, Tags, Hand } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -43,6 +43,8 @@ export default function QuestionFormDialog({
     answer: initial?.answer ?? '',
     explanation: initial?.explanation ?? '',
     memoryHook: initial?.memoryHook ?? '',
+    hint: initial?.hint ?? '',
+    tags: initial?.tags ?? '',
     codeExample: initial?.codeExample ?? '',
     difficulty: initial?.difficulty ?? 'MEDIUM',
   })
@@ -150,6 +152,22 @@ export default function QuestionFormDialog({
             />
           </div>
           <div>
+            <Label htmlFor="q-hint" className="flex items-center gap-1.5">
+              <Hand className="h-3.5 w-3.5 text-violet-500" />
+              Gentle nudge / hint (optional)
+            </Label>
+            <Input
+              id="q-hint"
+              value={form.hint}
+              onChange={(e) => setForm({ ...form, hint: e.target.value })}
+              placeholder="A nudge that points towards the answer without giving it away..."
+              className="border-violet-200 dark:border-violet-900 focus-visible:ring-violet-400"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              First-level hint during study — think of it as a friend whispering a clue.
+            </p>
+          </div>
+          <div>
             <Label htmlFor="q-hook" className="flex items-center gap-1.5">
               <Lightbulb className="h-3.5 w-3.5 text-sky-500" />
               Memory hook (optional)
@@ -163,6 +181,21 @@ export default function QuestionFormDialog({
             />
             <p className="text-[11px] text-muted-foreground mt-1">
               Shows as a hint before the answer during Smart Study — the secret of fast learners.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="q-tags" className="flex items-center gap-1.5">
+              <Tags className="h-3.5 w-3.5 text-teal-500" />
+              Tags (optional)
+            </Label>
+            <Input
+              id="q-tags"
+              value={form.tags}
+              onChange={(e) => setForm({ ...form, tags: e.target.value })}
+              placeholder="core-java, oops, frequently-asked"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Comma-separated labels — filter your bank by theme in one click.
             </p>
           </div>
           <div>

@@ -51,6 +51,8 @@ export type Question = {
   answer: string
   explanation: string | null
   memoryHook: string | null
+  hint: string | null
+  tags: string
   codeExample: string | null
   difficulty: 'EASY' | 'MEDIUM' | 'HARD'
   topic: { id: number; name: string; color: string; icon: string }
@@ -64,6 +66,7 @@ export type StudyCard = {
   answer: string
   explanation: string | null
   memoryHook: string | null
+  hint: string | null
   codeExample: string | null
   difficulty: string
   topic: { id: number; name: string; color: string; icon: string }
@@ -167,7 +170,28 @@ export type GameQuestion = {
   answer: string
   explanation: string | null
   memoryHook: string | null
+  hint: string | null
   codeExample: string | null
   difficulty: string
   topic: { name: string }
+}
+
+export type ChallengeQuestion = {
+  id: number
+  question: string
+  answer: string
+  explanation: string | null
+  hint: string | null
+  memoryHook: string | null
+  difficulty: string
+  topic: { id: number; name: string; color: string; icon: string }
+}
+
+export type ChallengeInfo = {
+  date: string
+  total: number
+  done: boolean
+  score: number | null
+  history: { date: string; label: string; score: number | null; total: number }[]
+  questions: ChallengeQuestion[]
 }

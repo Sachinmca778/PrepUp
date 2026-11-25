@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, RefreshCw, ListFilter, Upload } from 'lucide-react'
+import { Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -42,6 +42,7 @@ export default function QuestionBank({
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [tagFilter, setTagFilter] = useState('')
   const [search, setSearch] = useState('')
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -50,23 +51,38 @@ export default function QuestionBank({
     setTopic(initialTopicId)
   }, [initialTopicId])
 
+  // all distinct tags across the bank (most used first)
+  const allTags = useMemo(() => {
+    const freq = new Map<string, number>()
+    for (const q of questions) {
+      for (const t of q.tags.split(',')) {
+        const tag = t.trim().toLowerCase()
+        if (tag) freq.set(tag, (freq.get(tag) ?? 0) + 1)
+      }
+    }
+    return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0])
+  }, [questions])
+
   const filtered = useMemo(() => {
     let list = questions
     if (topic !== 'all') list = list.filter((q) => String(q.topic.id) === topic)
     if (difficulty !== 'all') list = list.filter((q) => q.difficulty === difficulty)
     if (statusFilter === 'none') list = list.filter((q) => !q.progress)
     else if (statusFilter !== 'all') list = list.filter((q) => q.progress?.status === statusFilter)
+    if (tagFilter) list = list.filter((q) => q.tags.toLowerCase().split(',').map((t) => t.trim()).includes(tagFilter))
     if (search.trim()) {
       const s = search.toLowerCase()
       list = list.filter(
         (q) =>
           q.question.toLowerCase().includes(s) ||
           q.answer.toLowerCase().includes(s) ||
-          (q.explanation?.toLowerCase().includes(s) ?? false)
+          (q.explanation?.toLowerCase().includes(s) ?? false) ||
+          (q.hint?.toLowerCase().includes(s) ?? false) ||
+          q.tags.toLowerCase().includes(s)
       )
     }
     return list
-  }, [questions, topic, difficulty, statusFilter, search])
+  }, [questions, topic, difficulty, statusFilter, tagFilter, search])
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -88,6 +104,28 @@ export default function QuestionBank({
             </Button>
             <Button variant="outline" onClick={() => setImportOpen(true)} className="shrink-0">
               <Upload className="h-4 w-4 mr-1.5" /> Import
+            </Button>
+            <Button
+              variant="outline"
+              className="shrink-0"
+              title="Download your bank as CSV — opens in Excel, imports into Anki"
+              onClick={async () => {
+                try {
+                  const res = await fetch('/api/export')
+                  if (!res.ok) throw new Error()
+                  const blob = await res.blob()
+                  const url = URL.createObjectURL(blob)
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = `preppup-anki-${new Date().toISOString().slice(0, 10)}.csv`
+                  a.click()
+                  URL.revokeObjectURL(url)
+                } catch {
+                  /* silent */
+                }
+              }}
+            >
+              <FileDown className="h-4 w-4 mr-1.5" /> CSV
             </Button>
           </div>
         </div>
@@ -137,6 +175,25 @@ export default function QuestionBank({
             <RefreshCw className="h-4 w-4 mr-1.5" /> Refresh
           </Button>
         </div>
+
+        {allTags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <Tags className="h-3.5 w-3.5 text-muted-foreground mr-0.5" />
+            {allTags.map((t) => (
+              <button
+                key={t}
+                onClick={() => setTagFilter(tagFilter === t ? '' : t)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  tagFilter === t
+                    ? 'bg-teal-600 text-white'
+                    : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                #{t}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Count */}
@@ -144,10 +201,11 @@ export default function QuestionBank({
         <p className="text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">{filtered.length}</span> questions
         </p>
-        {(search || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all') && (
+        {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all') && (
           <button
             onClick={() => {
               setSearch('')
+              setTagFilter('')
               setTopic('all')
               setDifficulty('all')
               setStatusFilter('all')

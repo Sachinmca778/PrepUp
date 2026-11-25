@@ -15,6 +15,7 @@ import {
   X,
   Sparkles,
   Lightbulb,
+  Hand,
   Copy,
   Loader2,
 } from 'lucide-react'
@@ -193,6 +194,21 @@ export default function QuestionCard({
           {status === 'LEARNED' && <Badge className="text-xs bg-emerald-600 text-white">✓ Learned</Badge>}
           {status === 'REVISE' && <Badge className="text-xs bg-amber-600 text-white">↻ Revise</Badge>}
           {status === 'BOOKMARK' && <Badge className="text-xs bg-zinc-700 text-white">★ Saved</Badge>}
+          {question.tags &&
+            question.tags
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .slice(0, 3)
+              .map((t) => (
+                <Badge
+                  key={t}
+                  variant="outline"
+                  className="text-[11px] border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300"
+                >
+                  #{t}
+                </Badge>
+              ))}
           {question.progress && question.progress.box > 0 && (
             <span className="text-xs text-muted-foreground">Box {question.progress.box}/5</span>
           )}
@@ -239,6 +255,18 @@ export default function QuestionCard({
                   </h4>
                   <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-100/90 whitespace-pre-wrap">
                     {question.explanation}
+                  </p>
+                </div>
+              )}
+
+              {question.hint && (
+                <div className="rounded-lg bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/50 p-3 sm:p-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400 mb-2 flex items-center gap-1.5">
+                    <Hand className="h-3.5 w-3.5" />
+                    Hint
+                  </h4>
+                  <p className="text-sm leading-relaxed text-violet-900 dark:text-violet-100/90 whitespace-pre-wrap">
+                    {question.hint}
                   </p>
                 </div>
               )}

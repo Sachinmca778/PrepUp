@@ -294,6 +294,13 @@ export default function Flashcards({
                           {current?.answer}
                         </p>
                       )}
+                      {!reverse && current?.hint && (
+                        <div className="mt-3 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900 p-3">
+                          <p className="text-xs sm:text-sm leading-relaxed text-left text-violet-900 dark:text-violet-100 whitespace-pre-wrap">
+                            👉 {current.hint}
+                          </p>
+                        </div>
+                      )}
                       {!reverse && current?.memoryHook && (
                         <div className="mt-3 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 p-3">
                           <p className="text-xs sm:text-sm leading-relaxed text-left text-sky-900 dark:text-sky-100 whitespace-pre-wrap">

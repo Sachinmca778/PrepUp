@@ -20,6 +20,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { colorStyle, topicIcon } from './helpers'
+import DailyChallenge from './DailyChallenge'
+import ExamCountdown from './ExamCountdown'
 import type { Stats } from './types'
 
 export default function Dashboard({
@@ -159,6 +161,14 @@ export default function Dashboard({
           </Button>
         </div>
       </motion.div>
+
+      {/* Daily challenge + exam countdown */}
+      <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="lg:col-span-2">
+          <DailyChallenge onFinished={() => window.dispatchEvent(new Event('preppup-refresh'))} />
+        </div>
+        <ExamCountdown stats={stats} />
+      </div>
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

@@ -5,23 +5,45 @@ export const dynamic = 'force-dynamic'
 
 export async function GET() {
   try {
-    const setting = await db.setting.findUnique({ where: { key: 'dailyGoal' } })
-    return NextResponse.json({ dailyGoal: Number(setting?.value ?? 10) })
+    const [goal, examDate] = await Promise.all([
+      db.setting.findUnique({ where: { key: 'dailyGoal' } }),
+      db.setting.findUnique({ where: { key: 'examDate' } }),
+    ])
+    return NextResponse.json({
+      dailyGoal: Number(goal?.value ?? 10),
+      examDate: examDate?.value ?? '',
+    })
   } catch {
-    return NextResponse.json({ dailyGoal: 10 })
+    return NextResponse.json({ dailyGoal: 10, examDate: '' })
   }
 }
 
 export async function PUT(req: NextRequest) {
   try {
-    const { dailyGoal } = await req.json()
-    const n = Math.min(Math.max(Number(dailyGoal) || 10, 1), 200)
-    await db.setting.upsert({
-      where: { key: 'dailyGoal' },
-      create: { key: 'dailyGoal', value: String(n) },
-      update: { value: String(n) },
-    })
-    return NextResponse.json({ ok: true, dailyGoal: n })
+    const body = await req.json()
+    const out: Record<string, unknown> = { ok: true }
+
+    if (body.dailyGoal !== undefined) {
+      const n = Math.min(Math.max(Number(body.dailyGoal) || 10, 1), 200)
+      await db.setting.upsert({
+        where: { key: 'dailyGoal' },
+        create: { key: 'dailyGoal', value: String(n) },
+        update: { value: String(n) },
+      })
+      out.dailyGoal = n
+    }
+
+    if (body.examDate !== undefined) {
+      const v = typeof body.examDate === 'string' ? body.examDate : ''
+      await db.setting.upsert({
+        where: { key: 'examDate' },
+        create: { key: 'examDate', value: v },
+        update: { value: v },
+      })
+      out.examDate = v
+    }
+
+    return NextResponse.json(out)
   } catch (e) {
     console.error('settings error', e)
     return NextResponse.json({ error: 'Failed to save setting' }, { status: 500 })

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Download, Upload, Trash2, Target, Loader2, Check, FileSpreadsheet, Volume2 } from 'lucide-react'
+import { Download, Upload, Trash2, Target, Loader2, Check, FileSpreadsheet, Volume2, CalendarClock } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +18,8 @@ export default function SettingsPanel({
 }) {
   const [goal, setGoal] = useState(String(dailyGoal))
   const [savingGoal, setSavingGoal] = useState(false)
+  const [examDate, setExamDate] = useState('')
+  const [savingExam, setSavingExam] = useState(false)
   const [importing, setImporting] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
@@ -30,6 +32,10 @@ export default function SettingsPanel({
     } catch {
       /* no storage */
     }
+    fetch('/api/settings')
+      .then((r) => r.json())
+      .then((d) => setExamDate(d.examDate ?? ''))
+      .catch(() => {})
   }, [])
 
   const toggleAutoRead = (on: boolean) => {
@@ -83,34 +89,35 @@ export default function SettingsPanel({
     }
   }
 
+  const saveExamDate = async () => {
+    setSavingExam(true)
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ examDate }),
+      })
+      if (!res.ok) throw new Error()
+      toast({
+        title: examDate ? 'Exam date saved — countdown is on your Dashboard' : 'Exam date cleared',
+      })
+      onRefresh()
+    } catch {
+      toast({ title: 'Failed to save', variant: 'destructive' })
+    } finally {
+      setSavingExam(false)
+    }
+  }
+
   const exportCsv = async () => {
     try {
-      const res = await fetch('/api/data')
+      const res = await fetch('/api/export')
       if (!res.ok) throw new Error()
-      const data = await res.json()
-      const rows: string[][] = [
-        ['Topic', 'Question', 'Answer', 'Simple Explanation', 'Memory Hook', 'Difficulty', 'Code Example'],
-      ]
-      for (const t of data.topics ?? []) {
-        for (const q of t.questions ?? []) {
-          rows.push([
-            t.name ?? '',
-            q.question ?? '',
-            q.answer ?? '',
-            q.explanation ?? '',
-            q.memoryHook ?? '',
-            q.difficulty ?? '',
-            q.codeExample ?? '',
-          ])
-        }
-      }
-      const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`
-      const csv = rows.map((r) => r.map(esc).join(',')).join('\n')
-      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
+      const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `preppup-deck-${new Date().toISOString().slice(0, 10)}.csv`
+      a.download = `preppup-anki-${new Date().toISOString().slice(0, 10)}.csv`
       a.click()
       URL.revokeObjectURL(url)
       toast({ title: 'CSV downloaded — opens in Excel / Anki' })
@@ -212,6 +219,36 @@ export default function SettingsPanel({
           </div>
           <p className="text-xs text-muted-foreground mt-2">
             Smart Study counts each rated card towards the goal.
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Exam countdown */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <CalendarClock className="h-4 w-4 text-rose-600" />
+            Exam Date &amp; Pace Planner
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-end gap-3">
+            <div className="flex-1">
+              <Label htmlFor="exam">Exam / interview date (optional)</Label>
+              <Input
+                id="exam"
+                type="date"
+                value={examDate}
+                onChange={(e) => setExamDate(e.target.value)}
+              />
+            </div>
+            <Button onClick={saveExamDate} disabled={savingExam}>
+              {savingExam ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">
+            Your Dashboard shows a countdown with the exact pace you need per day to cover every
+            remaining card before the date.
           </p>
         </CardContent>
       </Card>

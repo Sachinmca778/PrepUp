@@ -92,6 +92,12 @@ export default function Home() {
     loadQuestions()
     loadStats()
     loadNotes()
+    const onRefresh = () => {
+      loadStats()
+      loadTopics()
+    }
+    window.addEventListener('preppup-refresh', onRefresh)
+    return () => window.removeEventListener('preppup-refresh', onRefresh)
   }, [loadTopics, loadQuestions, loadStats, loadNotes])
 
   const refreshAll = () => {

@@ -23,6 +23,8 @@ export async function PATCH(
       data.answer = body.answer.trim()
     if ('explanation' in body) data.explanation = body.explanation?.trim() || null
     if ('memoryHook' in body) data.memoryHook = body.memoryHook?.trim() || null
+    if ('hint' in body) data.hint = body.hint?.trim() || null
+    if ('tags' in body) data.tags = typeof body.tags === 'string' ? body.tags.trim() : ''
     if ('codeExample' in body) data.codeExample = body.codeExample?.trim() || null
     if (typeof body.difficulty === 'string') data.difficulty = body.difficulty
     if (body.topicId) data.topicId = Number(body.topicId)

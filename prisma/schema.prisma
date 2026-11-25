@@ -27,6 +27,8 @@ model Question {
   answer      String
   explanation String?
   memoryHook  String?
+  hint        String?
+  tags        String    @default("")
   codeExample String?
   difficulty  String       @default("MEDIUM")
   createdAt   DateTime     @default(now())

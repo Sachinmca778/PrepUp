@@ -1,0 +1,723 @@
+     1→'use client'
+     2→
+     3→import { useCallback, useEffect, useRef, useState } from 'react'
+     4→import { motion, AnimatePresence } from 'framer-motion'
+     5→import {
+     6→  Zap,
+     7→  Eye,
+     8→  Loader2,
+     9→  RotateCcw,
+    10→  Check,
+    11→  SkipForward,
+    12→  Keyboard,
+    13→  Volume2,
+    14→  PenLine,
+    15→  Sparkles,
+    16→  Lightbulb,
+    17→  Crosshair,
+    18→} from 'lucide-react'
+    19→import { Button } from '@/components/ui/button'
+    20→import { Badge } from '@/components/ui/badge'
+    21→import { Textarea } from '@/components/ui/textarea'
+    22→import CodeBlock from './CodeBlock'
+    23→import FocusTimer from './FocusTimer'
+    24→import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
+    25→import { extractKeywords, keywordCoverage, XP_REVIEW, XP_EXPLAIN_BONUS } from '@/lib/gamification'
+    26→import type { StudyCard } from './types'
+    27→
+    28→type Phase = 'loading' | 'setup' | 'session' | 'done'
+    29→
+    30→const RATINGS = [
+    31→  { key: 'AGAIN', label: 'Again', hint: '1', cls: 'bg-rose-600 hover:bg-rose-700 text-white', desc: 'Forgot' },
+    32→  { key: 'HARD', label: 'Hard', hint: '2', cls: 'bg-amber-600 hover:bg-amber-700 text-white', desc: 'Struggled' },
+    33→  { key: 'GOOD', label: 'Good', hint: '3', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', desc: 'Recalled' },
+    34→  { key: 'EASY', label: 'Easy', hint: '4', cls: 'bg-teal-600 hover:bg-teal-700 text-white', desc: 'Instant' },
+    35→] as const
+    36→
+    37→const CONFIDENCE_FACES = ['🤔', '😐', '🙂', '😌', '😎']
+    38→const CONFIDENCE_LABELS = ['No idea', 'Unsure', 'Maybe', 'Pretty sure', 'Got this']
+    39→
+    40→export default function SmartStudy({
+    41→  onSessionEnd,
+    42→  onGoToQuestions,
+    43→  drillWeak = false,
+    44→}: {
+    45→  onSessionEnd: () => void
+    46→  onGoToQuestions: () => void
+    47→  drillWeak?: boolean
+    48→}) {
+    49→  const [phase, setPhase] = useState<Phase>('loading')
+    50→  const [due, setDue] = useState<StudyCard[]>([])
+    51→  const [fresh, setFresh] = useState<StudyCard[]>([])
+    52→  const [upcoming, setUpcoming] = useState(0)
+    53→  const [session, setSession] = useState<StudyCard[]>([])
+    54→  const [idx, setIdx] = useState(0)
+    55→  const [revealed, setRevealed] = useState(false)
+    56→  const [ratings, setRatings] = useState<Record<string, number>>({})
+    57→  const [saving, setSaving] = useState(false)
+    58→  const [cardError, setCardError] = useState(false)
+    59→
+    60→  // --- new learning features ---
+    61→  const [confidence, setConfidence] = useState<number | null>(null)
+    62→  const [explainOpen, setExplainOpen] = useState(false)
+    63→  const [explainText, setExplainText] = useState('')
+    64→  const [sessionXp, setSessionXp] = useState(0)
+    65→  const [xpToast, setXpToast] = useState<number | null>(null)
+    66→  const [calibrationHits, setCalibrationHits] = useState(0)
+    67→  const [calibrationTotal, setCalibrationTotal] = useState(0)
+    68→  const [speaking, setSpeaking] = useState(false)
+    69→  const [hintShown, setHintShown] = useState(false)
+    70→  const [autoRead, setAutoRead] = useState(false)
+    71→
+    72→  const sessionRef = useRef(false)
+    73→  const xpTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+    74→
+    75→  const load = useCallback(async () => {
+    76→    setPhase('loading')
+    77→    try {
+    78→      const res = await fetch(drillWeak ? '/api/review?mode=weak' : '/api/review')
+    79→      if (!res.ok) throw new Error()
+    80→      const data = await res.json()
+    81→      setDue(data.due ?? [])
+    82→      setFresh(data.fresh ?? [])
+    83→      setUpcoming(data.upcoming ?? 0)
+    84→      setPhase('setup')
+    85→    } catch {
+    86→      setPhase('setup')
+    87→    }
+    88→  }, [drillWeak])
+    89→
+    90→  useEffect(() => {
+    91→    load()
+    92→    try {
+    93→      setAutoRead(localStorage.getItem('preppup-auto-read') === 'on')
+    94→    } catch {
+    95→      /* no storage */
+    96→    }
+    97→    return () => {
+    98→      stopSpeaking()
+    99→      if (xpTimer.current) clearTimeout(xpTimer.current)
+   100→    }
+   101→  }, [load])
+   102→
+   103→  const resetCardState = () => {
+   104→    setRevealed(false)
+   105→    setConfidence(null)
+   106→    setExplainOpen(false)
+   107→    setExplainText('')
+   108→    setHintShown(false)
+   109→    stopSpeaking()
+   110→    setSpeaking(false)
+   111→  }
+   112→
+   113→  const start = () => {
+   114→    const s = [...due, ...fresh].slice(0, 20)
+   115→    setSession(s)
+   116→    setIdx(0)
+   117→    setRatings({})
+   118→    setSessionXp(0)
+   119→    setCalibrationHits(0)
+   120→    setCalibrationTotal(0)
+   121→    resetCardState()
+   122→    sessionRef.current = false
+   123→    setPhase('session')
+   124→  }
+   125→
+   126→  const showXp = (amount: number) => {
+   127→    setXpToast(amount)
+   128→    if (xpTimer.current) clearTimeout(xpTimer.current)
+   129→    xpTimer.current = setTimeout(() => setXpToast(null), 1300)
+   130→  }
+   131→
+   132→  const rate = useCallback(
+   133→    async (rating: string) => {
+   134→      if (saving || cardError) return
+   135→      const card = session[idx]
+   136→      if (!card) return
+   137→      setSaving(true)
+   138→      setCardError(false)
+   139→      const sentConfidence = confidence
+   140→      const sentExplanation = explainText.trim().length >= 20 ? explainText.trim() : null
+   141→      try {
+   142→        const res = await fetch('/api/review', {
+   143→          method: 'POST',
+   144→          headers: { 'Content-Type': 'application/json' },
+   145→          body: JSON.stringify({
+   146→            questionId: card.id,
+   147→            rating,
+   148→            confidence: sentConfidence,
+   149→            explanation: sentExplanation,
+   150→          }),
+   151→        })
+   152→        if (!res.ok) throw new Error()
+   153→        const data = await res.json()
+   154→        setRatings((r) => ({ ...r, [rating]: (r[rating] ?? 0) + 1 }))
+   155→        if (typeof data.xpGained === 'number') {
+   156→          setSessionXp((x) => x + data.xpGained)
+   157→          showXp(data.xpGained)
+   158→        }
+   159→        // calibration tracking: predicted recall (4-5) vs actual (GOOD/EASY)
+   160→        if (sentConfidence != null) {
+   161→          const predicted = sentConfidence >= 4
+   162→          const actual = rating === 'GOOD' || rating === 'EASY'
+   163→          setCalibrationTotal((t) => t + 1)
+   164→          if (predicted === actual) setCalibrationHits((h) => h + 1)
+   165→        }
+   166→        advance()
+   167→      } catch {
+   168→        setCardError(true)
+   169→      } finally {
+   170→        setSaving(false)
+   171→      }
+   172→    },
+   173→    [session, idx, saving, cardError, confidence, explainText]
+   174→  )
+   175→
+   176→  const advance = () => {
+   177→    resetCardState()
+   178→    if (idx + 1 >= session.length) {
+   179→      setPhase('done')
+   180→      onSessionEnd()
+   181→    } else {
+   182→      setIdx((i) => i + 1)
+   183→    }
+   184→  }
+   185→
+   186→  const skip = () => {
+   187→    setRatings((r) => ({ ...r, SKIP: (r.SKIP ?? 0) + 1 }))
+   188→    advance()
+   189→  }
+   190→
+   191→  const card = session[idx]
+   192→  const total = session.length
+   193→
+   194→  // Auto-read on reveal (Settings toggle)
+   195→  useEffect(() => {
+   196→    if (!revealed || !card || !autoRead) return
+   197→    const ok = speakText(card.answer, () => setSpeaking(false))
+   198→    setSpeaking(ok)
+   199→  }, [revealed])
+   200→
+   201→  const toggleSpeak = () => {
+   202→    if (speaking) {
+   203→      stopSpeaking()
+   204→      setSpeaking(false)
+   205→      return
+   206→    }
+   207→    if (!card) return
+   208→    const text = revealed ? `${card.question}. ${card.answer}` : card.question
+   209→    const ok = speakText(text, () => setSpeaking(false))
+   210→    setSpeaking(ok)
+   211→  }
+   212→
+   213→  // Keyboard shortcuts
+   214→  useEffect(() => {
+   215→    if (phase !== 'session') return
+   216→    const handler = (e: KeyboardEvent) => {
+   217→      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+   218→      if (e.code === 'Space' || e.key === ' ') {
+   219→        e.preventDefault()
+   220→        if (!revealed) setRevealed(true)
+   221→      } else if (revealed && ['1', '2', '3', '4'].includes(e.key)) {
+   222→        const map: Record<string, string> = { '1': 'AGAIN', '2': 'HARD', '3': 'GOOD', '4': 'EASY' }
+   223→        rate(map[e.key])
+   224→      } else if (e.key.toLowerCase() === 's') {
+   225→        skip()
+   226→      } else if (e.key.toLowerCase() === 'l') {
+   227→        toggleSpeak()
+   228→      } else if (e.key.toLowerCase() === 'h') {
+   229→        setHintShown(true)
+   230→      }
+   231→    }
+   232→    window.addEventListener('keydown', handler)
+   233→    return () => window.removeEventListener('keydown', handler)
+   234→  })
+   235→
+   236→  const coverage =
+   237→    revealed && explainText.trim().length >= 20 && card
+   238→      ? keywordCoverage(explainText, extractKeywords(card.answer, 6))
+   239→      : null
+   240→
+   241→  if (phase === 'loading') {
+   242→    return (
+   243→      <div className="flex justify-center py-20">
+   244→        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+   245→      </div>
+   246→    )
+   247→  }
+   248→
+   249→  // ---------- SETUP ----------
+   250→  if (phase === 'setup') {
+   251→    const hasCards = due.length + fresh.length > 0
+   252→    return (
+   253→      <div className="max-w-xl mx-auto">
+   254→        <motion.div
+   255→          initial={{ opacity: 0, y: 12 }}
+   256→          animate={{ opacity: 1, y: 0 }}
+   257→          className="rounded-2xl border bg-card p-6 sm:p-8"
+   258→        >
+   259→          <div className="text-center mb-6">
+   260→            <div
+   261→              className={`inline-flex p-3 rounded-full text-white mb-3 ${
+   262→                drillWeak
+   263→                  ? 'bg-gradient-to-br from-rose-500 to-orange-600'
+   264→                  : 'bg-gradient-to-br from-emerald-500 to-teal-600'
+   265→              }`}
+   266→            >
+   267→              {drillWeak ? <Crosshair className="h-6 w-6" /> : <Zap className="h-6 w-6" />}
+   268→            </div>
+   269→            <h2 className="text-xl font-bold">
+   270→              {drillWeak ? 'Weak Spot Drill' : 'Smart Study'}
+   271→            </h2>
+   272→            <p className="text-sm text-muted-foreground mt-1">
+   273→              {drillWeak
+   274→                ? 'Only your problem cards — the ones you got wrong. Beat them until they stick.'
+   275→                : 'Spaced repetition — cards you forget come back sooner, mastered cards come back later.'}
+   276→            </p>
+   277→          </div>
+   278→
+   279→          {hasCards ? (
+   280→            <>
+   281→              {drillWeak ? (
+   282→                <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/20 p-3 mb-5 text-center">
+   283→                  <p className="text-2xl font-bold text-rose-600">{due.length}</p>
+   284→                  <p className="text-xs text-muted-foreground">weak cards queued</p>
+   285→                </div>
+   286→              ) : (
+   287→                <div className="grid grid-cols-3 gap-3 mb-6">
+   288→                  <div className="rounded-xl border p-3 text-center">
+   289→                    <p className="text-2xl font-bold text-amber-600">{due.length}</p>
+   290→                    <p className="text-xs text-muted-foreground">Due now</p>
+   291→                  </div>
+   292→                  <div className="rounded-xl border p-3 text-center">
+   293→                    <p className="text-2xl font-bold text-emerald-600">{fresh.length}</p>
+   294→                    <p className="text-xs text-muted-foreground">New</p>
+   295→                  </div>
+   296→                  <div className="rounded-xl border p-3 text-center">
+   297→                    <p className="text-2xl font-bold text-muted-foreground">{upcoming}</p>
+   298→                    <p className="text-xs text-muted-foreground">Upcoming</p>
+   299→                  </div>
+   300→                </div>
+   301→              )}
+   302→              <Button
+   303→                onClick={start}
+   304→                className={`w-full h-11 hover:opacity-90 text-white ${
+   305→                  drillWeak
+   306→                    ? 'bg-gradient-to-r from-rose-500 to-orange-600'
+   307→                    : 'bg-gradient-to-r from-emerald-600 to-teal-600'
+   308→                }`}
+   309→              >
+   310→                {drillWeak ? (
+   311→                  <Crosshair className="h-4 w-4 mr-2" />
+   312→                ) : (
+   313→                  <Zap className="h-4 w-4 mr-2" />
+   314→                )}{' '}
+   315→                Start {drillWeak ? 'Drill' : 'Session'} ({Math.min(due.length + fresh.length, 20)} cards)
+   316→              </Button>
+   317→              {!drillWeak && (
+   318→                <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+   319→                  <div className="rounded-lg bg-muted/50 p-2.5">
+   320→                    <p className="text-xs font-semibold">✍️ Explain mode</p>
+   321→                    <p className="text-[11px] text-muted-foreground">Prove you understand</p>
+   322→                  </div>
+   323→                  <div className="rounded-lg bg-muted/50 p-2.5">
+   324→                    <p className="text-xs font-semibold">💡 Hint first</p>
+   325→                    <p className="text-[11px] text-muted-foreground">Peek, then recall</p>
+   326→                  </div>
+   327→                  <div className="rounded-lg bg-muted/50 p-2.5">
+   328→                    <p className="text-xs font-semibold">🔊 Listen</p>
+   329→                    <p className="text-[11px] text-muted-foreground">Hands-free revision</p>
+   330→                  </div>
+   331→                </div>
+   332→              )}
+   333→              <div className="mt-4">
+   334→                <FocusTimer />
+   335→              </div>
+   336→              <p className="text-xs text-center text-muted-foreground mt-3">
+   337→                Shortcuts: <Badge variant="secondary">Space</Badge> reveal ·{' '}
+   338→                <Badge variant="secondary">H</Badge> hint · <Badge variant="secondary">1-4</Badge> rate ·{' '}
+   339→                <Badge variant="secondary">S</Badge> skip · <Badge variant="secondary">L</Badge> listen
+   340→              </p>
+   341→            </>
+   342→          ) : (
+   343→            <div className="text-center py-6">
+   344→              <p className="text-4xl mb-3">🎯</p>
+   345→              <p className="font-medium mb-1">
+   346→                {drillWeak ? 'No weak spots — flawless!' : 'Nothing to study right now'}
+   347→              </p>
+   348→              <p className="text-sm text-muted-foreground mb-4">
+   349→                {drillWeak
+   350→                  ? 'You have not marked any card as forgotten yet.'
+   351→                  : 'Add questions, or come back when cards are due.'}
+   352→              </p>
+   353→              <Button variant="outline" onClick={onGoToQuestions} className="text-emerald-600 border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950">
+   354→                Go to Questions
+   355→              </Button>
+   356→            </div>
+   357→          )}
+   358→        </motion.div>
+   359→      </div>
+   360→    )
+   361→  }
+   362→
+   363→  // ---------- DONE ----------
+   364→  if (phase === 'done') {
+   365→    const r = ratings
+   366→    const totalRated = (r.AGAIN ?? 0) + (r.HARD ?? 0) + (r.GOOD ?? 0) + (r.EASY ?? 0)
+   367→    return (
+   368→      <motion.div
+   369→        initial={{ opacity: 0, scale: 0.96 }}
+   370→        animate={{ opacity: 1, scale: 1 }}
+   371→        className="max-w-xl mx-auto rounded-2xl border bg-card p-6 sm:p-8 text-center"
+   372→      >
+   373→        <div className="inline-flex p-3 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white mb-4">
+   374→          <Check className="h-7 w-7" />
+   375→        </div>
+   376→        <h2 className="text-xl font-bold mb-1">Session Complete!</h2>
+   377→        <p className="text-sm text-muted-foreground mb-4">{totalRated} cards rated</p>
+   378→
+   379→        <motion.div
+   380→          initial={{ scale: 0.8, opacity: 0 }}
+   381→          animate={{ scale: 1, opacity: 1 }}
+   382→          transition={{ delay: 0.15 }}
+   383→          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-2 mb-6"
+   384→        >
+   385→          <Sparkles className="h-4 w-4" />
+   386→          <span className="font-bold text-lg">+{sessionXp} XP earned</span>
+   387→        </motion.div>
+   388→
+   389→        <div className="grid grid-cols-4 gap-2 mb-4">
+   390→          {RATINGS.map((rt) => (
+   391→            <div key={rt.key} className="rounded-xl border p-3">
+   392→              <p className="text-xl font-bold">{r[rt.key] ?? 0}</p>
+   393→              <p className="text-xs text-muted-foreground">{rt.label}</p>
+   394→            </div>
+   395→          ))}
+   396→        </div>
+   397→
+   398→        {calibrationTotal > 0 && (
+   399→          <div className="rounded-xl border border-violet-200 dark:border-violet-900 bg-violet-50 dark:bg-violet-950/30 p-3 mb-4">
+   400→            <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">
+   401→              🎯 Memory prediction accuracy: {calibrationHits}/{calibrationTotal}
+   402→            </p>
+   403→            <p className="text-xs text-muted-foreground mt-0.5">
+   404→              Knowing what you don&apos;t know is a superpower — keep predicting before you flip.
+   405→            </p>
+   406→          </div>
+   407→        )}
+   408→
+   409→        <div className="flex justify-center gap-3">
+   410→          <Button variant="outline" onClick={load}>
+   411→            <RotateCcw className="h-4 w-4 mr-1.5" /> New Session
+   412→          </Button>
+   413→          <Button variant="ghost" onClick={onSessionEnd}>
+   414→            Done
+   415→          </Button>
+   416→        </div>
+   417→      </motion.div>
+   418→    )
+   419→  }
+   420→
+   421→  // ---------- SESSION ----------
+   422→  const cs = card ? colorStyle(card.topic.color) : null
+   423→  return (
+   424→    <div className="max-w-2xl mx-auto space-y-4">
+   425→      {/* XP toast */}
+   426→      <AnimatePresence>
+   427→        {xpToast != null && (
+   428→          <motion.div
+   429→            initial={{ opacity: 0, y: -16, scale: 0.8 }}
+   430→            animate={{ opacity: 1, y: 0, scale: 1 }}
+   431→            exit={{ opacity: 0, y: -10 }}
+   432→            className="fixed top-20 left-1/2 -translate-x-1/2 z-50 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white px-4 py-1.5 font-bold shadow-lg"
+   433→          >
+   434→            +{xpToast} XP
+   435→          </motion.div>
+   436→        )}
+   437→      </AnimatePresence>
+   438→
+   439→      {/* progress */}
+   440→      <div className="flex items-center gap-3">
+   441→        <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+   442→          <motion.div
+   443→            animate={{ width: `${((idx + 1) / total) * 100}%` }}
+   444→            className="h-full bg-gradient-to-r from-emerald-500 to-teal-600"
+   445→          />
+   446→        </div>
+   447→        <span className="text-xs font-mono text-muted-foreground shrink-0">
+   448→          {idx + 1}/{total}
+   449→        </span>
+   450→        <Badge variant="secondary" className="text-xs shrink-0 text-amber-600 dark:text-amber-400">
+   451→          <Sparkles className="h-3 w-3 mr-1" /> {sessionXp} XP
+   452→        </Badge>
+   453→      </div>
+   454→
+   455→      {cardError && (
+   456→        <p className="text-sm text-rose-600 text-center">Rating failed — try again</p>
+   457→      )}
+   458→
+   459→      <AnimatePresence mode="wait">
+   460→        <motion.div
+   461→          key={card?.id ?? idx}
+   462→          initial={{ opacity: 0, x: 40 }}
+   463→          animate={{ opacity: 1, x: 0 }}
+   464→          exit={{ opacity: 0, x: -40 }}
+   465→          transition={{ duration: 0.18 }}
+   466→          className="rounded-2xl border-2 border-emerald-500/30 bg-card p-5 sm:p-7"
+   467→        >
+   468→          <div className="flex flex-wrap items-center gap-2 mb-4">
+   469→            {cs && <Badge variant="outline" className={`text-xs border-0 ${cs.chip}`}>{card.topic.name}</Badge>}
+   470→            <Badge className={`text-xs ${difficultyStyle[card.difficulty] ?? ''}`}>{card.difficulty}</Badge>
+   471→            {card.progress && card.progress.box > 0 && (
+   472→              <span className="flex items-center gap-1" title={`Box ${card.progress.box} of 5`}>
+   473→                {[1, 2, 3, 4, 5].map((b) => (
+   474→                  <span
+   475→                    key={b}
+   476→                    className={`h-1.5 w-1.5 rounded-full ${b <= card.progress!.box ? 'bg-emerald-500' : 'bg-muted-foreground/25'}`}
+   477→                  />
+   478→                ))}
+   479→              </span>
+   480→            )}
+   481→            {!card.progress && <Badge variant="secondary" className="text-xs">New</Badge>}
+   482→            <button
+   483→              onClick={toggleSpeak}
+   484→              className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
+   485→                speaking
+   486→                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+   487→                  : 'text-muted-foreground hover:bg-muted'
+   488→              }`}
+   489→              aria-label={speaking ? 'Stop reading' : 'Read aloud'}
+   490→            >
+   491→              <Volume2 className={`h-3.5 w-3.5 ${speaking ? 'animate-pulse' : ''}`} />
+   492→              {speaking ? 'Stop' : 'Listen (L)'}
+   493→            </button>
+   494→          </div>
+   495→
+   496→          <h3 className="text-base sm:text-lg font-bold leading-relaxed mb-4">{card?.question}</h3>
+   497→
+   498→          {!revealed ? (
+   499→            <div className="space-y-4">
+   500→              {/* Confidence prediction */}
+   501→              <div className="rounded-xl border border-violet-200 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/20 p-3.5">
+   502→                <p className="text-xs font-semibold mb-2 text-violet-700 dark:text-violet-300">
+   503→                  🎯 How confident are you? (optional)
+   504→                </p>
+   505→                <div className="flex gap-2">
+   506→                  {CONFIDENCE_FACES.map((face, i) => (
+   507→                    <button
+   508→                      key={i}
+   509→                      onClick={() => setConfidence(confidence === i + 1 ? null : i + 1)}
+   510→                      title={CONFIDENCE_LABELS[i]}
+   511→                      className={`flex-1 rounded-lg border py-2 text-xl transition-all ${
+   512→                        confidence === i + 1
+   513→                          ? 'border-violet-500 bg-violet-100 dark:bg-violet-900 scale-110'
+   514→                          : 'border-border hover:bg-muted'
+   515→                      }`}
+   516→                      aria-label={`Confidence ${i + 1}: ${CONFIDENCE_LABELS[i]}`}
+   517→                    >
+   518→                      {face}
+   519→                    </button>
+   520→                  ))}
+   521→                </div>
+   522→                {confidence != null && (
+   523→                  <p className="text-[11px] text-muted-foreground mt-1.5 text-center">
+   524→                    Prediction: {CONFIDENCE_LABELS[confidence - 1]}
+   525→                  </p>
+   526→                )}
+   527→              </div>
+   528→
+   529→              {/* Feynman explain-first */}
+   530→              {!explainOpen ? (
+   531→                <button
+   532→                  onClick={() => setExplainOpen(true)}
+   533→                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-amber-400 dark:border-amber-700 py-2.5 text-sm text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+   534→                >
+   535→                  <PenLine className="h-4 w-4" />
+   536→                  Explain it in your own words (+{XP_EXPLAIN_BONUS} XP)
+   537→                </button>
+   538→              ) : (
+   539→                <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-3">
+   540→                  <p className="text-xs font-semibold mb-2 text-amber-700 dark:text-amber-400">
+   541→                    ✍️ Your explanation (Feynman technique)
+   542→                  </p>
+   543→                  <Textarea
+   544→                    value={explainText}
+   545→                    onChange={(e) => setExplainText(e.target.value)}
+   546→                    placeholder="Pretend you're teaching a friend — write the answer in your own words..."
+   547→                    className="min-h-[90px] bg-white dark:bg-background text-sm"
+   548→                  />
+   549→                  <div className="flex justify-between items-center mt-1.5">
+   550→                    <span className="text-[11px] text-muted-foreground">
+   551→                      {explainText.trim().length < 20
+   552→                        ? `${explainText.trim().length}/20 chars for XP + keyword check`
+   553→                        : 'Ready — keyword check after reveal'}
+   554→                    </span>
+   555→                    <button
+   556→                      onClick={() => setExplainOpen(false)}
+   557→                      className="text-[11px] text-muted-foreground hover:text-foreground"
+   558→                    >
+   559→                      Hide
+   560→                    </button>
+   561→                  </div>
+   562→                </div>
+   563→              )}
+   564→
+   565→              {/* Memory hook hint (progressive hint before reveal) */}
+   566→              {card && (card.memoryHook || card.explanation) && (
+   567→                <div className="text-center">
+   568→                  {!hintShown ? (
+   569→                    <button
+   570→                      onClick={() => setHintShown(true)}
+   571→                      className="inline-flex items-center gap-2 rounded-full border border-dashed border-sky-400 dark:border-sky-700 px-4 py-1.5 text-xs text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
+   572→                    >
+   573→                      <Lightbulb className="h-3.5 w-3.5" />
+   574→                      Show hint (H) — memory hook only
+   575→                    </button>
+   576→                  ) : (
+   577→                    <motion.div
+   578→                      initial={{ opacity: 0, y: 6 }}
+   579→                      animate={{ opacity: 1, y: 0 }}
+   580→                      className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-left"
+   581→                    >
+   582→                      <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 mb-1">
+   583→                        🧠 MEMORY HOOK — try recalling with this
+   584→                      </p>
+   585→                      <p className="text-sm text-sky-900 dark:text-sky-100">
+   586→                        {card.memoryHook ?? card.explanation}
+   587→                      </p>
+   588→                    </motion.div>
+   589→                  )}
+   590→                </div>
+   591→              )}
+   592→
+   593→              <div className="text-center">
+   594→                <Button onClick={() => setRevealed(true)} size="lg" variant="outline">
+   595→                  <Eye className="h-4 w-4 mr-2" /> Reveal <span className="text-xs text-muted-foreground ml-2">(Space)</span>
+   596→                </Button>
+   597→              </div>
+   598→            </div>
+   599→          ) : (
+   600→            <div className="space-y-3">
+   601→              {card?.memoryHook && (
+   602→                <p className="text-sm rounded-lg border border-sky-200 dark:border-sky-900 bg-sky-50/70 dark:bg-sky-950/30 p-3 whitespace-pre-wrap">
+   603→                  🧠 <span className="font-semibold">Memory hook:</span> {card.memoryHook}
+   604→                </p>
+   605→              )}
+   606→              <p className="text-sm leading-relaxed rounded-lg bg-muted/60 p-4 whitespace-pre-wrap">
+   607→                {card?.answer}
+   608→              </p>
+   609→              {card?.explanation && (
+   610→                <p className="text-sm leading-relaxed rounded-lg bg-amber-50 dark:bg-amber-950/30 p-4 whitespace-pre-wrap">
+   611→                  💡 {card.explanation}
+   612→                </p>
+   613→              )}
+   614→              {card?.codeExample && <CodeBlock code={card.codeExample} />}
+   615→
+   616→              {/* Feynman keyword coverage */}
+   617→              {coverage && (
+   618→                <div className="rounded-xl border border-teal-300 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-4">
+   619→                  <div className="flex items-center justify-between mb-2">
+   620→                    <p className="text-xs font-bold text-teal-700 dark:text-teal-300">
+   621→                      ✍️ Concept coverage of your explanation
+   622→                    </p>
+   623→                    <span
+   624→                      className={`text-sm font-bold ${
+   625→                        coverage.score >= 70
+   626→                          ? 'text-emerald-600'
+   627→                          : coverage.score >= 40
+   628→                            ? 'text-amber-600'
+   629→                            : 'text-rose-600'
+   630→                      }`}
+   631→                    >
+   632→                      {coverage.score}%
+   633→                    </span>
+   634→                  </div>
+   635→                  <div className="h-1.5 rounded-full bg-muted overflow-hidden mb-3">
+   636→                    <motion.div
+   637→                      initial={{ width: 0 }}
+   638→                      animate={{ width: `${coverage.score}%` }}
+   639→                      className={`h-full rounded-full ${
+   640→                        coverage.score >= 70
+   641→                          ? 'bg-emerald-500'
+   642→                          : coverage.score >= 40
+   643→                            ? 'bg-amber-500'
+   644→                            : 'bg-rose-500'
+   645→                      }`}
+   646→                    />
+   647→                  </div>
+   648→                  <div className="flex flex-wrap gap-1.5">
+   649→                    {coverage.matched.map((k) => (
+   650→                      <span
+   651→                        key={k}
+   652→                        className="rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[11px] px-2 py-0.5"
+   653→                      >
+   654→                        ✓ {k}
+   655→                      </span>
+   656→                    ))}
+   657→                    {coverage.missed.map((k) => (
+   658→                      <span
+   659→                        key={k}
+   660→                        className="rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300 text-[11px] px-2 py-0.5"
+   661→                      >
+   662→                        ✗ {k}
+   663→                      </span>
+   664→                    ))}
+   665→                  </div>
+   666→                  <p className="text-[11px] text-muted-foreground mt-2">
+   667→                    Saved to Notes ✓ — missed chips are the ideas to revisit.
+   668→                  </p>
+   669→                </div>
+   670→              )}
+   671→
+   672→              {/* calibration feedback */}
+   673→              {confidence != null && (
+   674→                <p className="text-xs text-center text-muted-foreground">
+   675→                  You predicted:{' '}
+   676→                  <span className="font-semibold">
+   677→                    {CONFIDENCE_FACES[confidence - 1]} {CONFIDENCE_LABELS[confidence - 1]}
+   678→                  </span>
+   679→                  {confidence >= 4 && ' — rate honestly below'}
+   680→                  {confidence <= 2 && ' — surprise yourself below if you got it!'}
+   681→                </p>
+   682→              )}
+   683→
+   684→              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+   685→                {RATINGS.map((rt) => (
+   686→                  <Button
+   687→                    key={rt.key}
+   688→                    onClick={() => rate(rt.key)}
+   689→                    disabled={saving}
+   690→                    className={`h-11 flex-col gap-0 ${rt.cls}`}
+   691→                  >
+   692→                    <span className="text-sm font-medium flex items-center gap-1">
+   693→                      {rt.label}
+   694→                      <kbd className="text-[10px] opacity-70">{rt.hint}</kbd>
+   695→                    </span>
+   696→                    <span className="text-[10px] opacity-80 font-normal">
+   697→                      {rt.desc} · +{XP_REVIEW[rt.key]}
+   698→                    </span>
+   699→                  </Button>
+   700→                ))}
+   701→              </div>
+   702→              {saving && (
+   703→                <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1.5">
+   704→                  <Loader2 className="h-3 w-3 animate-spin" /> Saving...
+   705→                </p>
+   706→              )}
+   707→            </div>
+   708→          )}
+   709→        </motion.div>
+   710→      </AnimatePresence>
+   711→
+   712→      <div className="flex items-center justify-between">
+   713→        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+   714→          <Keyboard className="h-3.5 w-3.5" /> Space = reveal · H = hint · 1-4 = rate · L = listen
+   715→        </p>
+   716→        <Button variant="ghost" size="sm" onClick={skip}>
+   717→          <SkipForward className="h-4 w-4 mr-1.5" /> Skip (S)
+   718→        </Button>
+   719→      </div>
+   720→    </div>
+   721→  )
+   722→}
+   723→

@@ -13,7 +13,7 @@ import {
   Volume2,
   PenLine,
   Sparkles,
-  Lightbulb,
+  Hand,
   Crosshair,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -562,29 +562,41 @@ export default function SmartStudy({
                 </div>
               )}
 
-              {/* Memory hook hint (progressive hint before reveal) */}
-              {card && (card.memoryHook || card.explanation) && (
+              {/* Progressive hint before reveal: gentle nudge first, then memory hook */}
+              {card && (card.hint || card.memoryHook || card.explanation) && (
                 <div className="text-center">
                   {!hintShown ? (
                     <button
                       onClick={() => setHintShown(true)}
-                      className="inline-flex items-center gap-2 rounded-full border border-dashed border-sky-400 dark:border-sky-700 px-4 py-1.5 text-xs text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
+                      className="inline-flex items-center gap-2 rounded-full border border-dashed border-violet-400 dark:border-violet-700 px-4 py-1.5 text-xs text-violet-700 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors"
                     >
-                      <Lightbulb className="h-3.5 w-3.5" />
-                      Show hint (H) — memory hook only
+                      <Hand className="h-3.5 w-3.5" />
+                      Need a nudge? (H) — hints, not the answer
                     </button>
                   ) : (
                     <motion.div
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-left"
+                      className="space-y-2 text-left"
                     >
-                      <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 mb-1">
-                        🧠 MEMORY HOOK — try recalling with this
-                      </p>
-                      <p className="text-sm text-sky-900 dark:text-sky-100">
-                        {card.memoryHook ?? card.explanation}
-                      </p>
+                      {card.hint && (
+                        <div className="rounded-xl border border-violet-300 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/30 p-3">
+                          <p className="text-[11px] font-bold text-violet-700 dark:text-violet-300 mb-1">
+                            👉 NUDGE — think about this
+                          </p>
+                          <p className="text-sm text-violet-900 dark:text-violet-100">{card.hint}</p>
+                        </div>
+                      )}
+                      {(card.memoryHook || card.explanation) && (
+                        <div className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-3">
+                          <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 mb-1">
+                            🧠 MEMORY HOOK — try recalling with this
+                          </p>
+                          <p className="text-sm text-sky-900 dark:text-sky-100">
+                            {card.memoryHook ?? card.explanation}
+                          </p>
+                        </div>
+                      )}
                     </motion.div>
                   )}
                 </div>
