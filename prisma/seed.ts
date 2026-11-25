@@ -75,6 +75,8 @@ async function main() {
   console.log('Seeding demo data...')
   await db.note.deleteMany()
   await db.progress.deleteMany()
+  await db.reviewLog.deleteMany()
+  await db.gameResult.deleteMany()
   await db.question.deleteMany()
   await db.quizAttempt.deleteMany()
   await db.topic.deleteMany()

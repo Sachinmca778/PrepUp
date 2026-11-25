@@ -105,7 +105,7 @@ export default function QuestionFormDialog({
               <Label>Difficulty</Label>
               <Select
                 value={form.difficulty}
-                onValueChange={(v) => setForm({ ...form, difficulty: v })}
+                onValueChange={(v) => setForm({ ...form, difficulty: v as Question['difficulty'] })}
               >
                 <SelectTrigger>
                   <SelectValue />
