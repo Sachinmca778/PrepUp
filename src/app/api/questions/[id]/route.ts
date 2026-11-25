@@ -22,6 +22,9 @@ export async function PATCH(
     if (typeof body.answer === 'string' && body.answer.trim())
       data.answer = body.answer.trim()
     if ('explanation' in body) data.explanation = body.explanation?.trim() || null
+    if ('explanationHi' in body) data.explanationHi = body.explanationHi?.trim() || null
+    if ('answerHi' in body) data.answerHi = body.answerHi?.trim() || null
+    if ('diagram' in body) data.diagram = body.diagram?.trim() || null
     if ('memoryHook' in body) data.memoryHook = body.memoryHook?.trim() || null
     if ('hint' in body) data.hint = body.hint?.trim() || null
     if ('tags' in body) data.tags = typeof body.tags === 'string' ? body.tags.trim() : ''

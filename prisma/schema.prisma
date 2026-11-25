@@ -26,6 +26,9 @@ model Question {
   question    String
   answer      String
   explanation String?
+  explanationHi String?
+  answerHi    String?
+  diagram     String?
   memoryHook  String?
   hint        String?
   tags        String    @default("")

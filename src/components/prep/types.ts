@@ -50,6 +50,9 @@ export type Question = {
   question: string
   answer: string
   explanation: string | null
+  explanationHi: string | null
+  answerHi: string | null
+  diagram: string | null
   memoryHook: string | null
   hint: string | null
   tags: string
@@ -65,6 +68,9 @@ export type StudyCard = {
   question: string
   answer: string
   explanation: string | null
+  explanationHi: string | null
+  answerHi: string | null
+  diagram: string | null
   memoryHook: string | null
   hint: string | null
   codeExample: string | null
@@ -181,6 +187,9 @@ export type ChallengeQuestion = {
   question: string
   answer: string
   explanation: string | null
+  explanationHi: string | null
+  answerHi: string | null
+  diagram: string | null
   hint: string | null
   memoryHook: string | null
   difficulty: string

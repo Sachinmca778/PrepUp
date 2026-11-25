@@ -22,6 +22,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import CodeBlock from './CodeBlock'
+import DiagramBlock from './DiagramBlock'
+import { useLang } from './lang'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import type { Question, Topic } from './types'
 
@@ -38,6 +40,7 @@ export default function Flashcards({
   const [difficulty, setDifficulty] = useState('all')
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  const { pick } = useLang()
   const [order, setOrder] = useState<number[] | null>(null)
   const [speaking, setSpeaking] = useState(false)
   const [reverse, setReverse] = useState(false)
@@ -291,7 +294,7 @@ export default function Flashcards({
                         </p>
                       ) : (
                         <p className="text-xs sm:text-sm leading-relaxed text-left whitespace-pre-wrap">
-                          {current?.answer}
+                          {current ? pick(current.answer, current.answerHi) : ''}
                         </p>
                       )}
                       {!reverse && current?.hint && (
@@ -311,8 +314,13 @@ export default function Flashcards({
                       {!reverse && current?.explanation && (
                         <div className="mt-3 rounded-lg bg-white/70 dark:bg-black/30 p-3">
                           <p className="text-xs sm:text-sm leading-relaxed text-left italic whitespace-pre-wrap">
-                            💡 {current.explanation}
+                            💡 {pick(current.explanation, current.explanationHi)}
                           </p>
+                        </div>
+                      )}
+                      {!reverse && current?.diagram && (
+                        <div className="mt-3">
+                          <DiagramBlock diagram={current.diagram} />
                         </div>
                       )}
                       {!reverse && current?.codeExample && (

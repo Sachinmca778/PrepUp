@@ -3,7 +3,10 @@ export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD'
 export interface SeedQuestion {
   question: string
   answer: string
+  answerHi?: string
   explanation?: string
+  explanationHi?: string
+  diagram?: string
   memoryHook?: string
   hint?: string
   tags?: string

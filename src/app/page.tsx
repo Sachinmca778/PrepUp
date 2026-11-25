@@ -26,9 +26,11 @@ import GamesHub from '@/components/prep/GamesHub'
 import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
+import { LangProvider, useLang } from '@/components/prep/lang'
+import { Languages } from 'lucide-react'
 import type { Question, Topic, Stats, Note } from '@/components/prep/types'
 
-export default function Home() {
+function HomeInner() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [topics, setTopics] = useState<Topic[]>([])
   const [questions, setQuestions] = useState<Question[]>([])
@@ -39,6 +41,7 @@ export default function Home() {
   const [loadingNotes, setLoadingNotes] = useState(true)
   const [topicFilter, setTopicFilter] = useState('all')
   const [studyDrill, setStudyDrill] = useState(false)
+  const { lang, setLang } = useLang()
   const { toast } = useToast()
 
   const loadTopics = useCallback(async () => {
@@ -185,6 +188,18 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs">
+            <button
+              onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+              title={lang === 'en' ? 'Switch to Hinglish' : 'Switch to English'}
+              className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border ${
+                lang === 'hi'
+                  ? 'bg-violet-600 text-white border-violet-600'
+                  : 'bg-muted text-foreground border-border hover:border-violet-400'
+              }`}
+            >
+              <Languages className="h-3.5 w-3.5" />
+              {lang === 'hi' ? 'हिं Hinglish' : 'EN'}
+            </button>
             {stats && stats.streak > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold px-2.5 py-1">
                 <Flame className="h-3.5 w-3.5" />
@@ -328,5 +343,13 @@ export default function Home() {
         </div>
       </footer>
     </div>
+  )
+}
+
+export default function Home() {
+  return (
+    <LangProvider>
+      <HomeInner />
+    </LangProvider>
   )
 }

@@ -24,7 +24,9 @@ import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import CodeBlock from './CodeBlock'
+import DiagramBlock from './DiagramBlock'
 import QuestionFormDialog from './QuestionFormDialog'
+import { useLang } from './lang'
 import { colorStyle, difficultyStyle } from './helpers'
 import type { Question, Topic, Note } from './types'
 
@@ -67,6 +69,7 @@ export default function QuestionCard({
   const [aiLoading, setAiLoading] = useState<AiActionKey | null>(null)
   const [aiResult, setAiResult] = useState<{ action: AiActionKey; label: string; text: string } | null>(null)
   const [aiApplying, setAiApplying] = useState(false)
+  const { pick, lang } = useLang()
   const { toast } = useToast()
   const status = question.progress?.status
 
@@ -240,24 +243,31 @@ export default function QuestionCard({
           >
             <div className="px-4 sm:px-5 pb-5 space-y-4 border-t pt-4">
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-2">
                   Answer
+                  {lang === 'hi' && question.answerHi && (
+                    <span className="normal-case tracking-normal rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 px-2 py-0.5 text-[10px] font-semibold">
+                      हिं Hinglish
+                    </span>
+                  )}
                 </h4>
                 <p className="text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
-                  {question.answer}
+                  {pick(question.answer, question.answerHi)}
                 </p>
               </div>
 
-              {question.explanation && (
+              {pick(question.explanation, question.explanationHi) && (
                 <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 p-3 sm:p-4">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">
-                    Simple Explanation
+                    {lang === 'hi' && question.explanationHi ? 'Simple Samjhaana (Hinglish)' : 'Simple Explanation'}
                   </h4>
                   <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-100/90 whitespace-pre-wrap">
-                    {question.explanation}
+                    {pick(question.explanation, question.explanationHi)}
                   </p>
                 </div>
               )}
+
+              {question.diagram && <DiagramBlock diagram={question.diagram} />}
 
               {question.hint && (
                 <div className="rounded-lg bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/50 p-3 sm:p-4">

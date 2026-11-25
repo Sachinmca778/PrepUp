@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import CodeBlock from './CodeBlock'
+import DiagramBlock from './DiagramBlock'
+import { useLang } from './lang'
 import FocusTimer from './FocusTimer'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import { extractKeywords, keywordCoverage, XP_REVIEW, XP_EXPLAIN_BONUS } from '@/lib/gamification'
@@ -67,6 +69,7 @@ export default function SmartStudy({
   const [calibrationTotal, setCalibrationTotal] = useState(0)
   const [speaking, setSpeaking] = useState(false)
   const [hintShown, setHintShown] = useState(false)
+  const { pick } = useLang()
   const [autoRead, setAutoRead] = useState(false)
 
   const sessionRef = useRef(false)
@@ -616,13 +619,14 @@ export default function SmartStudy({
                 </p>
               )}
               <p className="text-sm leading-relaxed rounded-lg bg-muted/60 p-4 whitespace-pre-wrap">
-                {card?.answer}
+                {card ? pick(card.answer, card.answerHi) : ''}
               </p>
               {card?.explanation && (
                 <p className="text-sm leading-relaxed rounded-lg bg-amber-50 dark:bg-amber-950/30 p-4 whitespace-pre-wrap">
-                  💡 {card.explanation}
+                  💡 {pick(card.explanation, card.explanationHi)}
                 </p>
               )}
+              {card?.diagram && <DiagramBlock diagram={card.diagram} />}
               {card?.codeExample && <CodeBlock code={card.codeExample} />}
 
               {/* Feynman keyword coverage */}

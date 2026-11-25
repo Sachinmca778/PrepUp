@@ -25,7 +25,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { question, answer, explanation, memoryHook, hint, tags, codeExample, difficulty, topicId } = body
+    const { question, answer, explanation, explanationHi, answerHi, diagram, memoryHook, hint, tags, codeExample, difficulty, topicId } = body
 
     if (!question?.trim() || !answer?.trim() || !topicId) {
       return NextResponse.json(
@@ -43,6 +43,9 @@ export async function POST(req: NextRequest) {
         question: question.trim(),
         answer: answer.trim(),
         explanation: explanation?.trim() || null,
+        explanationHi: explanationHi?.trim() || null,
+        answerHi: answerHi?.trim() || null,
+        diagram: diagram?.trim() || null,
         memoryHook: memoryHook?.trim() || null,
         hint: hint?.trim() || null,
         tags: typeof tags === 'string' ? tags.trim() : '',

@@ -1,11 +1,11 @@
 import { PrismaClient } from '@prisma/client'
-import { springBootContent } from './content'
+import { allContent } from './content'
 
 const db = new PrismaClient()
 
 async function main() {
-  const totalQ = springBootContent.reduce((n, t) => n + t.questions.length, 0)
-  console.log(`Seeding Spring Boot 3 content: ${springBootContent.length} topics, ${totalQ} questions...`)
+  const totalQ = allContent.reduce((n, t) => n + t.questions.length, 0)
+  console.log(`Seeding content: ${allContent.length} topics, ${totalQ} questions...`)
   await db.note.deleteMany()
   await db.progress.deleteMany()
   await db.reviewLog.deleteMany()
@@ -16,7 +16,7 @@ async function main() {
   await db.studyLog.deleteMany()
   await db.setting.deleteMany()
 
-  for (const t of springBootContent) {
+  for (const t of allContent) {
     await db.topic.create({
       data: {
         name: t.name,
@@ -29,6 +29,9 @@ async function main() {
             question: q.question,
             answer: q.answer,
             explanation: q.explanation ?? null,
+            explanationHi: q.explanationHi ?? null,
+            answerHi: q.answerHi ?? null,
+            diagram: q.diagram ?? null,
             memoryHook: q.memoryHook ?? null,
             hint: q.hint ?? null,
             tags: q.tags ?? '',
