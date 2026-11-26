@@ -1,0 +1,270 @@
+     1→import type { SeedTopic } from './types'
+     2→
+     3→export const dsa2: SeedTopic[] = [
+     4→  {
+     5→    name: '13. DSA: Sliding Window',
+     6→    description: 'NeetCode 150 — Sliding Window: fixed and variable windows over arrays/strings, substring problems.',
+     7→    color: 'cyan',
+     8→    icon: 'globe',
+     9→    order: 13,
+    10→    questions: [
+    11→      {
+    12→        question: 'Best Time to Buy and Sell Stock (LC 121) — max profit from one buy then one sell.',
+    13→        answer:
+    14→          'Track the minimum price seen so far; at each day, profit = price - minSoFar. Keep the best. One pass O(n), O(1). Equivalent view: maximum subarray of daily differences (Kadane).',
+    15→        answerHi:
+    16→          'Ek hi pass mein: aaj tak ka MINIMUM price yaad rakho. Har din pe socho — aaj bechoon to profit = aaj ka price - minSoFar. Best profit update karte jao. O(n), O(1). Iska doosra nazariya: daily differences ka Kadane\'s algorithm.',
+    17→        explanation:
+    18→          'Pattern: running minimum + best-difference. Equivalent to Kadane (max subarray sum) on consecutive differences. Follow-up variations (cooldown, multiple sells, fee) become DP problems.',
+    19→        explanationHi:
+    20→          'Pattern: running minimum + best difference. Daily differences pe Kadane lagana same cheez hai. Multiple sells wale variants DP ban jaate hain.',
+    21→        diagram:
+    22→          'prices = [7, 1, 5, 3, 6, 4]\n\n        7\n                    6     ← best sell day (6-1=5)\n              5\n                  3        min=1\n   1 ← buy day\n        day:  0  1  2  3  4  5\n        min:  7  1  1  1  1  1\n        prof: 0  0  4  2  5  3 → best 5',
+    23→        memoryHook: 'Cheapest day so far is your buy candidate; every day is a sell candidate.',
+    24→        hint: 'For each day, the best possible sell uses the cheapest price BEFORE it — can you track that cheaply?',
+    25→        tags: 'dsa, sliding-window, frequently-asked',
+    26→        difficulty: 'EASY',
+    27→        codeExample:
+    28→          'public int maxProfit(int[] prices) {\n    int min = prices[0], best = 0;\n    for (int p : prices) {\n        min = Math.min(min, p);\n        best = Math.max(best, p - min);\n    }\n    return best;\n}',
+    29→      },
+    30→      {
+    31→        question: 'Longest Substring Without Repeating Characters (LC 3) — length of the longest substring with all unique chars.',
+    32→        answer:
+    33→          'Variable sliding window with HashMap char → last index. Expand right; when a repeat appears INSIDE the window, jump left to lastRepeatIndex + 1. Track best length. O(n) time — each char enters and leaves the window once. The left JUMP (not incremental ++) is the key optimization.',
+    34→        answerHi:
+    35→          'HashMap rakho: char → uski last index. Right pointer badhao, window banao. Agar naya character window ke ANDAR se repeat hua, left ko seedha lastIndex+1 pe JUMP kar do (ek-ek karke badhaana slow hai). Best length track karo. Har character max ek baar window mein aata/jaata hai — O(n).',
+    36→        explanation:
+    37→          'Pattern: variable window + "shrink/jump left on violation". The last-seen-index map lets left JUMP instead of crawling — that is the optimization interviewers probe for. Compare with Longest Repeating Character Replacement (window allowed to have k violations).',
+    38→        explanationHi:
+    39→          'Pattern: variable window, violation pe left ko jump maro. Last-index map ki wajah se left ek-ek nahi, seedha sahi jagah pahunchta hai — yehi optimization poochi jaati hai.',
+    40→        diagram:
+    41→          's = "abcabcbb"\n\n a b c a b c b b\n       ↑ a repeats (last idx 0)\n\nwindow:  [a b c]  → "a" hit: left jumps to 1\n         a[b c a] → "b" hit: left jumps to 2\n              [c a b] → len 3 ... answer 3',
+    42→        memoryHook: 'Repeat inside the window? Teleport left past the previous occurrence.',
+    43→        hint: 'When a repeat appears, where EXACTLY must the new window start?',
+    44→        tags: 'dsa, sliding-window, frequently-asked',
+    45→        difficulty: 'MEDIUM',
+    46→        codeExample:
+    47→          'public int lengthOfLongestSubstring(String s) {\n    Map<Character, Integer> last = new HashMap<>();\n    int best = 0, l = 0;\n    for (int r = 0; r < s.length(); r++) {\n        char c = s.charAt(r);\n        if (last.containsKey(c) && last.get(c) >= l)\n            l = last.get(c) + 1;          // jump past the repeat\n        last.put(c, r);\n        best = Math.max(best, r - l + 1);\n    }\n    return best;\n}',
+    48→      },
+    49→      {
+    50→        question: 'Longest Repeating Character Replacement (LC 424) — longest substring after changing at most k characters.',
+    51→        answer:
+    52→          'Window [l,r] is valid if (window length - count of most frequent char) <= k — the chars that must be replaced. Expand r, update freq; when invalid, shrink l by one (do not recompute max — the stale maxFreq never over-answers because the window only grows past a previous best). O(n) with int[26].',
+    53→        answerHi:
+    54→          'Validity rule: window length - sabse zyada frequent char ki count <= k (utne hi badalne hain). Right badhao, freq update karo. Invalid hua to left ko ek se ghatao. Chalaki: maxFreq ko shrink karte waqt UPDATE mat karo — purana max rakhne se answer kabhi galat nahi hota, kyunki window sirf pichle best se badh ke hi record banata hai. O(n).',
+    55→        explanation:
+    56→          'Pattern: window valid ⟺ replacements needed ≤ k, replacements = len - maxFreq. The "lazy maxFreq" trick is the famous subtlety: maxFreq may be stale after shrinking, but a stale value only keeps the window at a previously-achieved size — never breaks correctness. Being able to justify this is a senior signal.',
+    57→        explanationHi:
+    58→          'Lazy maxFreq trick samajhna zaroori hai: shrink ke baad maxFreq purana ho sakta hai, par isse window sirf purane size pe rukta hai — galat answer nahi aata. Yeh justification sunna interviewer ko pasand aata hai.',
+    59→        diagram:
+    60→          's = "AABABBA", k = 1\n\n[A A]      len 2, maxFreq 2 → need 0 ✓\n[A A B]    len 3, maxFreq 2 → need 1 ✓ (k=1)\n[A A B A]  len 4, maxFreq 3 → need 1 ✓ best=4\n[A A B A B] len 5, maxFreq 3 → need 2 ✗ → shrink\n           answer 4 ("ABBB" after replacing / "BABA")',
+    61→        memoryHook: 'Changes needed = window size - dominant char count. Keep it ≤ k.',
+    62→        hint: 'In a window, which characters would you REPLACE — the majority or the minority?',
+    63→        tags: 'dsa, sliding-window',
+    64→        difficulty: 'MEDIUM',
+    65→        codeExample:
+    66→          'public int characterReplacement(String s, int k) {\n    int[] freq = new int[26];\n    int maxFreq = 0, best = 0, l = 0;\n    for (int r = 0; r < s.length(); r++) {\n        maxFreq = Math.max(maxFreq, ++freq[s.charAt(r) - \'A\']);\n        if (r - l + 1 - maxFreq > k)      // too many replacements needed\n            freq[s.charAt(l++) - \'A\']--;  // shrink (maxFreq stays — lazy)\n        best = Math.max(best, r - l + 1);\n    }\n    return best;\n}',
+    67→      },
+    68→      {
+    69→        question: 'Permutation in String (LC 567) — does s2 contain a permutation of s1 as a substring?',
+    70→        answer:
+    71→          'Fixed-size window of length s1.length over s2 with two frequency arrays. Maintain a "matches" counter = number of the 26 letters whose counts agree; slide the window by removing the left char and adding the right char, updating matches incrementally. matches == 26 → answer. O(n) with O(1) space — no re-comparing arrays per slide.',
+    72→        answerHi:
+    73→          's1 ke size ka FIXED window s2 pe slide karo. Do frequency arrays (26 letters) rakho, aur "matches" counter — kitne letters ki count dono mein barabar hai. Window slide karte waqt ek char bahar, ek andar — matches counter incrementally update karo. matches == 26 → permutation mil gaya. Arrays har baar compare karna slow hai, counter trick O(n) deta hai.',
+    74→        explanation:
+    75→          'Pattern: fixed window + rolling match count. The matches counter avoids O(26) comparison per slide — though even that would be O(26n) = fine. This pattern solves all "find anagram/subset substring" problems (Find All Anagrams LC 438).',
+    76→        explanationHi:
+    77→          'Pattern: fixed window + rolling counter. Yehi pattern "Find All Anagrams" (LC 438) mein bhi hai. Counter se har slide pe 26-compare bachta hai.',
+    78→        diagram:
+    79→          's1 = "ab", s2 = "eidbaooo"\n\nneed:  a:1 b:1\n\n[e i]   a0 b0 i1 e1 → matches? no\n  [i d] no\n    [d b] b ok, a missing\n      [b a] a:1 ✓ b:1 ✓ → all match → TRUE',
+    80→        memoryHook: 'Window of size n1, compare frequency fingerprints, roll the fingerprint instead of rebuilding it.',
+    81→        hint: 'The window size is fixed — what small thing changes between consecutive windows?',
+    82→        tags: 'dsa, sliding-window',
+    83→        difficulty: 'MEDIUM',
+    84→        codeExample:
+    85→          'public boolean checkInclusion(String s1, String s2) {\n    if (s1.length() > s2.length()) return false;\n    int[] need = new int[26], win = new int[26];\n    for (int i = 0; i < s1.length(); i++) {\n        need[s1.charAt(i) - \'a\']++;\n        win[s2.charAt(i) - \'a\']++;\n    }\n    int matches = 0;\n    for (int i = 0; i < 26; i++) if (need[i] == win[i]) matches++;\n\n    for (int i = s1.length(); i < s2.length(); i++) {\n        if (matches == 26) return true;\n        int in = s2.charAt(i) - \'a\', out = s2.charAt(i - s1.length()) - \'a\';\n        win[in]++;  if (win[in] == need[in]) matches++; else if (win[in] == need[in] + 1) matches--;\n        win[out]--; if (win[out] == need[out]) matches++; else if (win[out] == need[out] - 1) matches--;\n    }\n    return matches == 26;\n}',
+    86→      },
+    87→      {
+    88→        question: 'Minimum Window Substring (LC 76) — smallest window in s containing all characters of t (with multiplicity).',
+    89→        answer:
+    90→          'Variable window with two counters: "have" = chars whose window count meets the need, "need" = distinct chars in t. Expand right updating have; while have == need, record window and shrink left. O(n) — amortized two-pointer movement. HashMap or int[128] for counts. The have/need pair avoids scanning the count map every step.',
+    91→        answerHi:
+    92→          'Do counters rakho: "have" (kitne characters ki need poori ho gayi) aur "need" (t mein kitne distinct chars hain). Right badhao, have update karo. Jab have == need ho jaye — window valid hai — answer record karo aur left ko ghata-ghata ke window chhota karo. Har pointer max n baar chalta hai, isliye O(n).',
+    93→        explanation:
+    94→          'Pattern: minimum window = expand until valid, then shrink while still valid. The have/need integer pair is the performance trick — comparing a whole map per step turns O(n) into O(n × alphabet). Classic HARD that becomes mechanical with this template.',
+    95→        explanationHi:
+    96→          'Template: valid hone tak expand, valid rehte shrink. have/need counter na hota to har step pe poora map compare karna padta. HARD problem, template ke baad mechanical.',
+    97→        diagram:
+    98→          's = "ADOBECODEBANC", t = "ABC"\n\n[A D O B E C]ODEBANC   valid ("A","B","C" all in) → len 6\nA[D O B E C O D E B A N C]\n      ...shrink/expand...\n               [B A N C] → len 4 ← minimum\n\nstate: have/need  e.g. 2/3 → expand ; 3/3 → shrink+record',
+    99→        memoryHook: 'Expand to satisfy, shrink to minimize, record on the way down.',
+   100→        hint: 'Once the window contains everything, what should you do until it stops containing everything?',
+   101→        tags: 'dsa, sliding-window, frequently-asked',
+   102→        difficulty: 'HARD',
+   103→        codeExample:
+   104→          'public String minWindow(String s, String t) {\n    int[] need = new int[128];\n    for (char c : t.toCharArray()) need[c]++;\n    int required = 0;\n    for (int x : need) if (x > 0) required++;\n\n    int[] win = new int[128];\n    int have = 0, l = 0, bestLen = Integer.MAX_VALUE, bestL = 0;\n    for (int r = 0; r < s.length(); r++) {\n        int c = s.charAt(r);\n        if (need[c] == 0) continue;\n        if (++win[c] == need[c]) have++;\n        while (have == required) {                 // valid → shrink\n            if (r - l + 1 < bestLen) { bestLen = r - l + 1; bestL = l; }\n            int lc = s.charAt(l++);\n            if (need[lc] > 0 && win[lc]-- == need[lc]) have--;\n        }\n    }\n    return bestLen == Integer.MAX_VALUE ? "" : s.substring(bestL, bestL + bestLen);\n}',
+   105→      },
+   106→      {
+   107→        question: 'Sliding Window Maximum (LC 239) — max of every window of size k.',
+   108→        answer:
+   109→          'Monotonic decreasing deque of indices: front always holds the max of the current window. For each new element: pop smaller elements from the back (they can never be a future max), pop front if it slid out of the window, then push. Answer = front. O(n) — each index enters and leaves the deque once.',
+   110→        answerHi:
+   111→          'Ek deque rakho jisme indices decreasing order mein ho — front pe hamesha current window ka MAX. Naya element aaye: pehle back se saare CHHOTE elements pop karo (woh kabhi max nahi ban sakte, kyunki bada element unke baad aaya hai), phir front wala index window se bahar nikal gaya ho to pop karo, phir naya index push karo. Har element ek baar in, ek baar out — O(n).',
+   112→        explanation:
+   113→          'Pattern: monotonic deque — the data structure behind "max/min of sliding window" and stock span. Why popping smaller is safe: a newer, bigger element makes older smaller ones useless forever. Same skeleton solves Daily Temperatures (monotonic stack variant).',
+   114→        explanationHi:
+   115→          'Pattern: monotonic deque. Chhote elements ko pop karna safe hai kyunki naya bada element unhe hamesha ke liye useless kar deta hai. Stock Span aur Daily Temperatures isi family ke hain.',
+   116→        diagram:
+   117→          'nums = [1,3,-1,-3,5,3,6,7], k = 3\n\nnew 3 arrives: 1 < 3 → pop 1 (1 can never be max while 3 lives)\nnew 5 arrives: pop -1, -3, 3\n\ndeque (indices): [5,3]  → window [5,3,6]... \nstep-by-step answer: [3,3,5,5,6,7]',
+   118→        memoryHook: 'Deque = royalty queue: small ones step aside when bigger arrives, expired ones leave from the front.',
+   119→        hint: 'Once a bigger element arrives AFTER a smaller one, can the smaller one ever be a window max again?',
+   120→        tags: 'dsa, sliding-window, monotonic-deque, frequently-asked',
+   121→        difficulty: 'HARD',
+   122→        codeExample:
+   123→          'public int[] maxSlidingWindow(int[] nums, int k) {\n    int n = nums.length;\n    int[] res = new int[n - k + 1];\n    Deque<Integer> dq = new ArrayDeque<>(); // indices, values decreasing\n    for (int i = 0; i < n; i++) {\n        if (!dq.isEmpty() && dq.peekFirst() <= i - k) dq.pollFirst(); // expired\n        while (!dq.isEmpty() && nums[dq.peekLast()] < nums[i]) dq.pollLast(); // smaller → useless\n        dq.offerLast(i);\n        if (i >= k - 1) res[i - k + 1] = nums[dq.peekFirst()];\n    }\n    return res;\n}',
+   124→      },
+   125→    ],
+   126→  },
+   127→  {
+   128→    name: '14. DSA: Stack',
+   129→    description: 'NeetCode 150 — Stack: matching pairs, monotonic stack for next-greater problems, expression evaluation.',
+   130→    color: 'orange',
+   131→    icon: 'layers',
+   132→    order: 14,
+   133→    questions: [
+   134→      {
+   135→        question: 'Valid Parentheses (LC 20) — is the string of brackets (), {}, [] properly nested?',
+   136→        answer:
+   137→          'Push every OPENING bracket; on a CLOSING bracket, the stack top must be its matching opener — pop it. Empty stack on closing, or leftover opens at the end → false. O(n) time, O(n) space. Map closing → opening to keep code clean.',
+   138→        answerHi:
+   139→          'Opening bracket aaye to stack pe push karo. Closing bracket aaye to check karo — stack ke TOP pe uska matching opener hona chahiye, phir pop. Closing pe stack khaali mila, ya end mein kuch opening bacha — false. O(n).',
+   140→        explanation:
+   141→          'Pattern: LIFO matching — most recent open must close first, which is literally a stack. Same idea powers Generate Parentheses, Decode String, and parser design. Interview trap: odd-length string → immediately false.',
+   142→        explanationHi:
+   143→          'Pattern: LIFO matching — sabse naya khula bracket pehle band hoga, stack hi to hai. Odd length pe turant false return karo — chhoti si optimization.',
+   144→        diagram:
+   145→          's = "{[()]}"\n\npush {   stack: {\npush [   stack: { [\npush (   stack: { [ (\n) matches ( → pop\n] matches [ → pop\n} matches { → pop\n\nend: stack empty → TRUE',
+   146→        memoryHook: 'Last opened, first closed — stack is born for this.',
+   147→        hint: 'Which bracket must a closing bracket match — the oldest open or the newest?',
+   148→        tags: 'dsa, stack, frequently-asked',
+   149→        difficulty: 'EASY',
+   150→        codeExample:
+   151→          'public boolean isValid(String s) {\n    Map<Character, Character> closeToOpen = Map.of(\')\', \'(\', \']\', \'[\', \'}\', \'{\');\n    Deque<Character> stack = new ArrayDeque<>();\n    for (char c : s.toCharArray()) {\n        if (closeToOpen.containsKey(c)) {\n            if (stack.isEmpty() || stack.pop() != closeToOpen.get(c)) return false;\n        } else {\n            stack.push(c);\n        }\n    }\n    return stack.isEmpty();\n}',
+   152→      },
+   153→      {
+   154→        question: 'Min Stack (LC 155) — design a stack with push/pop/top and getMin all in O(1).',
+   155→        answer:
+   156→          'Pair each value with the current minimum: push (x, min(x, prevMin)). getMin reads the top pair\'s min; pop just removes the pair. O(1) for everything, O(n) space. Alternative one-stack version pushes the new min twice or tracks a separate min-stack only when the min changes — same idea.',
+   157→        answerHi:
+   158→          'Har push ke saath current minimum bhi store karo — pair (value, min). Push karte waqt min = min(naya value, pichla min). getMin bas top ka min padhta hai, pop pair hata deta hai. Sab O(1), space O(n).',
+   159→        explanation:
+   160→          'Pattern: carry state with the element — snapshot the invariant at push time so pop automatically restores it. No recomputation ever. This "augmented stack" idea reappears in LFU/LRU design questions.',
+   161→        explanationHi:
+   162→          'Pattern: element ke saath state carry karo — push ke time min snapshot ho jata hai, pop pe apne aap restore. Dobara compute karne ki zaroorat nahi.',
+   163→        diagram:
+   164→          'push 5 → stack: (5, 5)\npush 2 → stack: (2, 2)(5, 5)   ← min becomes 2\npush 7 → stack: (7, 2)(2, 2)(5, 5)\ngetMin → 2 (top pair)\npop    → removes (7, 2), min STILL 2 ✓',
+   165→        memoryHook: 'Every element remembers the min of its era. Pop = time travel to the old min.',
+   166→        hint: 'If each entry knew the minimum at the time it was pushed, what does the top entry tell you?',
+   167→        tags: 'dsa, stack, design',
+   168→        difficulty: 'MEDIUM',
+   169→        codeExample:
+   170→          'class MinStack {\n    private final Deque<long[]> stack = new ArrayDeque<>(); // {value, minSoFar}\n\n    public void push(int val) {\n        long min = stack.isEmpty() ? val : Math.min(val, stack.peek()[1]);\n        stack.push(new long[]{val, min});\n    }\n    public void pop() { stack.pop(); }\n    public int top() { return (int) stack.peek()[0]; }\n    public int getMin() { return (int) stack.peek()[1]; }\n}',
+   171→      },
+   172→      {
+   173→        question: 'Evaluate Reverse Polish Notation (LC 150) — evaluate postfix token list like ["2","1","+","3","*"].',
+   174→        answer:
+   175→          'Scan tokens left to right: numbers get pushed; an operator pops two operands (careful: second pop is the LEFT operand), computes, pushes the result. Final answer = the single remaining stack value. O(n). Integer division truncates toward zero in Java — handle negatives with Math.round or long math.',
+   176→        answerHi:
+   177→          'Left se right scan karo: number mile to push; operator mile to do values pop karo (dhyan — pehla pop RIGHT operand hota hai, doosra LEFT), result compute karke push kar do. End mein stack pe jo akela value bacha wahi answer. Java mein division truncate toward zero hota hai — negative numbers pe dhyan.',
+   178→        explanation:
+   179→          'Pattern: postfix evaluation is the CLASSIC stack application (compilers evaluate expressions this way after Shunting-Yard). Trap: operand order for - and / (b a - means a - b). Trap 2: Java integer division of negatives truncates toward zero, not floor.',
+   180→        explanationHi:
+   181→          'Postfix evaluation stack ka sabse classic use case hai. Do traps: operand order (- aur / pe), aur negative division ka truncation behavior.',
+   182→        diagram:
+   183→          'tokens = ["2","1","+","3","*"]\n\n 2    → [2]\n 1    → [2,1]\n +    → pop 1,2 → 2+1=3 → [3]\n 3    → [3,3]\n *    → pop 3,3 → 9 → [9]\n\nanswer 9',
+   184→        memoryHook: 'Numbers wait in line; an operator grabs the last two and replaces them with the result.',
+   185→        hint: 'When you pop twice for subtraction, which popped value is the left operand?',
+   186→        tags: 'dsa, stack',
+   187→        difficulty: 'MEDIUM',
+   188→        codeExample:
+   189→          'public int evalRPN(String[] tokens) {\n    Deque<Integer> stack = new ArrayDeque<>();\n    for (String t : tokens) {\n        switch (t) {\n            case "+" -> stack.push(stack.pop() + stack.pop());\n            case "*" -> stack.push(stack.pop() * stack.pop());\n            case "-" -> { int b = stack.pop(), a = stack.pop(); stack.push(a - b); }\n            case "/" -> { int b = stack.pop(), a = stack.pop(); stack.push(a / b); }\n            default  -> stack.push(Integer.parseInt(t));\n        }\n    }\n    return stack.pop();\n}',
+   190→      },
+   191→      {
+   192→        question: 'Generate Parentheses (LC 22) — generate all valid combinations of n pairs of parentheses.',
+   193→        answer:
+   194→          'Backtracking with two constraints: add "(" while open < n, add ")" while close < open (a close must always have an unmatched open). When length hits 2n, collect. The close < open invariant guarantees validity — no validity check needed at the end. O(4^n / sqrt(n)) — Catalan number growth.',
+   195→        answerHi:
+   196→          'Backtracking: string banao, do rules ke saath — (1) open brackets abhi n se kam hain to "(" laga sakte ho, (2) closing tabhi laga sakte ho jab abhi tak ke open > close hain (band karne ke liye khula bracket hona chahiye). Length 2n ho gayi to answer mein daalo. Rules ke wajah se har string pakka valid hai.',
+   197→        explanation:
+   198→          'Pattern: constrained backtracking — prune by construction, not by post-checking. The (open, close) state machine IS the validity certificate. Catalan numbers count the results. Compare with Letter Combinations (same skeleton, different alphabet).',
+   199→        explanationHi:
+   200→          'Pattern: constrained backtracking — rule todte hi branch band. End mein validity check karne ki zaroorat nahi, kyunki rules hi validity guarantee karte hain. Count Catalan number hota hai.',
+   201→        diagram:
+   202→          'n = 2, decision tree:\n\n            ""\n           /\n          "("\n         /    \\\n      "(("    "()"\n        |      |\n     "(()"   "()("\n        |      |\n     "(())"  "()()"\n        ✓        ✓   (both valid — tree only grows valid prefixes)',
+   203→        memoryHook: 'Open while you can, close only what is open. Never break the balance.',
+   204→        hint: 'What two conditions must hold BEFORE you may append each type of bracket?',
+   205→        tags: 'dsa, stack, backtracking',
+   206→        difficulty: 'MEDIUM',
+   207→        codeExample:
+   208→          'public List<String> generateParenthesis(int n) {\n    List<String> res = new ArrayList<>();\n    backtrack(res, new StringBuilder(), 0, 0, n);\n    return res;\n}\n\nprivate void backtrack(List<String> res, StringBuilder sb, int open, int close, int n) {\n    if (sb.length() == 2 * n) { res.add(sb.toString()); return; }\n    if (open < n)     { sb.append(\'(\'); backtrack(res, sb, open + 1, close, n); sb.deleteCharAt(sb.length() - 1); }\n    if (close < open) { sb.append(\')\'); backtrack(res, sb, open, close + 1, n); sb.deleteCharAt(sb.length() - 1); }\n}',
+   209→      },
+   210→      {
+   211→        question: 'Daily Temperatures (LC 739) — for each day, how many days until a warmer temperature?',
+   212→        answer:
+   213→          'Monotonic decreasing stack of indices: while today is warmer than the stack top, pop it — today IS that day\'s answer (i - popped index). Push today. Leftover indices never see warmer → 0. O(n): every index pushed and popped at most once.',
+   214→        answerHi:
+   215→          'Stack mein indices rakho (temperatures decreasing order mein). Har naye din pe: aaj ka temperature stack ke top se BADA hai to top wale din ka answer mil gaya — aaj minus woh din. Pop karte jao jab tak chhota milta hai. Phir aaj ka index push karo. End tak stack mein bache = unhe kabhi garmi nahi mili → 0. O(n).',
+   216→        explanation:
+   217→          'Pattern: monotonic stack for "next greater element" — the single most reusable stack pattern (NGE I/II, Stock Span, Largest Rectangle). Why it works: colder days are "buried" under the first warmer day that comes after them. Brute force is O(n^2); this is the standard follow-up optimization.',
+   218→        explanationHi:
+   219→          'Pattern: next-greater-element wala monotonic stack — sabse zyada reusable stack pattern. Chhote din pehle bade din ke neeche dabe rehte hain. Brute force O(n^2) hota hai, yeh optimization follow-up mein expect ki jaati hai.',
+   220→        diagram:
+   221→          'temps = [73,74,75,71,69,72,76,73]\n\nday 0 (73): stack empty → push [0]\nday 1 (74): 74>73 → pop 0 (answer 1-0=1) → push [1]\nday 2 (75): 75>74 → pop 1 (answer 1) → push [2]\nday 3 (71): colder → push [2,3]\nday 4 (69): colder → push [2,3,4]\nday 5 (72): >69 →pop 4(1), >71 →pop 3(2) → push [2,5]\nday 6 (76): pops all → answers ... \nfinal: [1,1,4,2,1,1,0,0]',
+   222→        memoryHook: 'Stack holds the still-waiting days; a warm day resolves everyone colder instantly.',
+   223→        hint: 'When a warmer day arrives, which previous days does it immediately answer?',
+   224→        tags: 'dsa, stack, monotonic-stack, frequently-asked',
+   225→        difficulty: 'MEDIUM',
+   226→        codeExample:
+   227→          'public int[] dailyTemperatures(int[] temperatures) {\n    int[] res = new int[temperatures.length];\n    Deque<Integer> stack = new ArrayDeque<>(); // indices, temp decreasing\n    for (int i = 0; i < temperatures.length; i++) {\n        while (!stack.isEmpty() && temperatures[i] > temperatures[stack.peek()]) {\n            int prev = stack.pop();\n            res[prev] = i - prev;\n        }\n        stack.push(i);\n    }\n    return res; // leftovers stay 0\n}',
+   228→      },
+   229→      {
+   230→        question: 'Car Fleet (LC 853) — cars at positions with speeds, same direction, no passing: how many fleets arrive at target?',
+   231→        answer:
+   232→          'Sort cars by position DESCENDING (closest to target first). Compute each car\'s time-to-target = (target - pos) / speed. Walk outward from target: a car catches the fleet ahead if its time <= that fleet\'s time — it merges (fleet time = max, i.e., the slower leading time). A car with a bigger time starts a NEW fleet. Count fleets. O(n log n) for sort.',
+   233→        answerHi:
+   234→          'Cars ko position ke hisaab se utaarne order mein sort karo (target ke sabse paas wala pehle). Har car ka target pahunchne ka time nikalo = (target - pos) / speed. Target se door ki taraf chalo: agar car ka time pichle fleet ke time se KAM ya barabar hai to woh fleet ko pakad lega (merge). Zyada time = nayi fleet. Fleet count karo.',
+   235→        explanation:
+   236→          'Pattern: process from the DESTINATION outward — the car nearest the target defines the "leader" times. A stack is optional; a single running "current fleet time" variable suffices. Trap: float precision — compare doubles or use cross-multiplication with longs.',
+   237→        explanationHi:
+   238→          'Pattern: destination se bahar ki taraf process karo. Stack ki zaroorat nahi, bas current fleet time variable kaafi hai. Float precision ka dhyan rakho.',
+   239→        diagram:
+   240→          'target=10, cars: pos [0,3,5,8] speed [1,3,1,3]\n\ntimes:  (10-0)/1=10   (10-3)/3≈2.33   (10-5)/1=5   (10-8)/3≈0.67\n\nsorted by pos desc: 8(0.67) 5(5) 3(2.33) 0(10)\n\nfleet1: pos8 t=0.67\npos5 t=5 > 0.67 → NEW fleet (fleet2)\npos3 t=2.33 ≤ 5 → joins fleet2\npos0 t=10 > 5 → NEW fleet (fleet3)\n\nanswer 3',
+   241→        memoryHook: 'You are the target, watching fleets form: slower time in front = a car joins it; slower behind = new fleet.',
+   242→        hint: 'If the car AHEAD of you reaches the target later than you, what happens when you catch up?',
+   243→        tags: 'dsa, stack, sorting',
+   244→        difficulty: 'MEDIUM',
+   245→        codeExample:
+   246→          'public int carFleet(int target, int[] position, int[] speed) {\n    int n = position.length;\n    int[][] cars = new int[n][2];\n    for (int i = 0; i < n; i++) cars[i] = new int[]{position[i], speed[i]};\n    Arrays.sort(cars, (a, b) -> b[0] - a[0]); // nearest target first\n\n    int fleets = 0;\n    double curFleetTime = 0;\n    for (int[] car : cars) {\n        double time = (double) (target - car[0]) / car[1];\n        if (time > curFleetTime) { // cannot catch the fleet ahead → new fleet\n            fleets++;\n            curFleetTime = time;\n        }\n    }\n    return fleets;\n}',
+   247→      },
+   248→      {
+   249→        question: 'Largest Rectangle in Histogram (LC 84) — biggest rectangle under the histogram.',
+   250→        answer:
+   251→          'Monotonic increasing stack of indices. When a bar SHORTER than the stack top arrives, pop: the popped bar\'s height × (width from element below it in stack to current index - 1) is a candidate area — the popped bar is the limiting (shortest) height. Append a sentinel height 0 at the end to flush the stack. O(n).',
+   252→        answerHi:
+   253→          'Bar heights ka increasing stack banao. Jab CHHOTA bar aaye: pop karo — popped bar ki height × width (width = stack mein uske neeche wale ke baad se current index tak). Popped bar hi rectangle ki limiting height hai. End mein sab flush karne ke liye ek 0-height sentinel add karo. O(n).',
+   254→        explanation:
+   255→          'Pattern: for each bar, find how FAR it can extend left and right while remaining the minimum — monotonic stack gives both borders in one pass. THE hardest classic stack problem; also the core of Maximal Rectangle (LC 85, which runs this on each matrix row). Sentinel trick (append 0) removes the special end-of-array case.',
+   256→        explanationHi:
+   257→          'Pattern: har bar ke liye kitna door tak woh minimum reh sakti hai — stack dono borders ek hi pass mein deta hai. Sabse mushkil classic stack problem. Sentinel (0 append karna) end-case hata deta hai. Maximal Rectangle isi pe bana hai.',
+   258→        diagram:
+   259→          'heights = [2,1,5,6,2,3] + sentinel 0\n\n      █\n    █ █\n    █ █   █\n█   █ █ █ █\n█ █ █ █ █ █\n2 1 5 6 2 3\n\npop 6 (h=6, width 1) → 6\npop 5 (h=5, width 2) → 10 ← answer\npop 2,3 → 6, 8...  max = 10',
+   260→        memoryHook: 'Every bar dreams of being the shortest — the stack finds its kingdom (left border, right border).',
+   261→        hint: 'When bar X gets popped by a shorter bar, the shorter bar is X\'s RIGHT border — what is the LEFT border?',
+   262→        tags: 'dsa, stack, monotonic-stack, frequently-asked',
+   263→        difficulty: 'HARD',
+   264→        codeExample:
+   265→          'public int largestRectangleArea(int[] heights) {\n    Deque<Integer> stack = new ArrayDeque<>();\n    int best = 0, n = heights.length;\n    for (int i = 0; i <= n; i++) {\n        int h = (i == n) ? 0 : heights[i];         // sentinel flush\n        while (!stack.isEmpty() && heights[stack.peek()] > h) {\n            int height = heights[stack.pop()];\n            int left = stack.isEmpty() ? -1 : stack.peek();\n            best = Math.max(best, height * (i - left - 1));\n        }\n        stack.push(i);\n    }\n    return best;\n}',
+   266→      },
+   267→    ],
+   268→  },
+   269→]
+   270→

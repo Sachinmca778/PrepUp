@@ -22,6 +22,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import CodeBlock from './CodeBlock'
+import RichContent from './RichContent'
+import { useLang } from './lang'
 import { difficultyStyle } from './helpers'
 import type { Topic } from './types'
 
@@ -31,7 +33,9 @@ type QuizQuestion = {
   id: number
   question: string
   answer: string
+  answerHi: string | null
   explanation: string | null
+  explanationHi: string | null
   codeExample: string | null
   difficulty: string
   topic: { name: string }
@@ -44,6 +48,7 @@ export default function MockTest({
   topics: Topic[]
   onAttemptSaved: () => void
 }) {
+  const { pick } = useLang()
   const [phase, setPhase] = useState<Phase>('setup')
   const [topicId, setTopicId] = useState('all')
   const [difficulty, setDifficulty] = useState('all')
@@ -270,13 +275,16 @@ export default function MockTest({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <p className="text-sm leading-relaxed rounded-lg bg-muted/60 p-4 whitespace-pre-wrap">
-                    {q.answer}
-                  </p>
-                  {q.explanation && (
-                    <p className="text-sm leading-relaxed rounded-lg bg-amber-50 dark:bg-amber-950/30 p-4 whitespace-pre-wrap">
-                      💡 {q.explanation}
-                    </p>
+                  <div className="rounded-lg bg-muted/60 p-4">
+                    <RichContent content={pick(q.answer, q.answerHi)} />
+                  </div>
+                  {pick(q.explanation, q.explanationHi) && (
+                    <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 p-4">
+                      <RichContent
+                        content={pick(q.explanation, q.explanationHi)}
+                        className="text-amber-900 dark:text-amber-100/90"
+                      />
+                    </div>
                   )}
                   {q.codeExample && <CodeBlock code={q.codeExample} />}
 

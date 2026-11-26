@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import CodeBlock from './CodeBlock'
 import DiagramBlock from './DiagramBlock'
+import RichContent from './RichContent'
 import QuestionFormDialog from './QuestionFormDialog'
 import { useLang } from './lang'
 import { colorStyle, difficultyStyle } from './helpers'
@@ -251,9 +252,7 @@ export default function QuestionCard({
                     </span>
                   )}
                 </h4>
-                <p className="text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
-                  {pick(question.answer, question.answerHi)}
-                </p>
+                <RichContent content={pick(question.answer, question.answerHi)} className="text-foreground/90" />
               </div>
 
               {pick(question.explanation, question.explanationHi) && (
@@ -261,9 +260,10 @@ export default function QuestionCard({
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">
                     {lang === 'hi' && question.explanationHi ? 'Simple Samjhaana (Hinglish)' : 'Simple Explanation'}
                   </h4>
-                  <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-100/90 whitespace-pre-wrap">
-                    {pick(question.explanation, question.explanationHi)}
-                  </p>
+                  <RichContent
+                    content={pick(question.explanation, question.explanationHi)}
+                    className="text-amber-900 dark:text-amber-100/90"
+                  />
                 </div>
               )}
 

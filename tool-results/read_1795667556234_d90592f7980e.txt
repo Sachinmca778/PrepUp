@@ -1,0 +1,242 @@
+     1→import type { SeedTopic } from './types'
+     2→
+     3→export const part6: SeedTopic[] = [
+     4→  {
+     5→    name: '10. Microservices & System Design',
+     6→    description: 'Spring Cloud, resilience patterns, messaging, saga/outbox, tracing, Docker/CI-CD, and how to answer design questions.',
+     7→    color: 'violet',
+     8→    icon: 'briefcase',
+     9→    order: 10,
+    10→    questions: [
+    11→      {
+    12→        question: 'Monolith vs microservices — real tradeoffs and when each is the right call?',
+    13→        answer:
+    14→          'Monolith: one deployable, one DB, simple dev/debug/testing, transactions are free — right for small teams and early products. Microservices: independent deploy/scaling/tech choices per service, team autonomy, fault isolation — at the cost of distributed-systems pain: network failures, eventual consistency, distributed tracing, operational complexity (k8s, service discovery, observability stack). Decision rule: split along business capabilities (Order, Payment, Inventory) ONLY when team size/ scaling needs demand it — a modular monolith (clear module boundaries inside one app) is often the smart middle step.',
+    15→        explanation:
+    16→          'Interview stance that lands: "start modular monolith, extract services when you feel real pain — independent release cadence or wildly different scaling profiles." Microservices are an organizational solution first, technical second (Conway\u2019s law).',
+    17→        memoryHook: 'Monolith = one house (easy until family grows). Modular monolith = rooms. Microservices = separate buildings (plumbing gets real).',
+    18→        hint: 'What does it cost you the day you split into 10 services?',
+    19→        tags: 'architecture, frequently-asked',
+    20→        difficulty: 'MEDIUM',
+    21→      },
+    22→      {
+    23→        question: 'What do service discovery, config server, and API gateway each solve in Spring Cloud?',
+    24→        answer:
+    25→          'Service discovery (Eureka/Consul): services register with name + IP; clients look up instances by logical name instead of hardcoded URLs — handles dynamic IPs in k8s/cloud (in k8s itself, DNS often replaces Eureka). Config server: central externalized config (git-backed) served to all services at startup with profiles — one place to rotate settings; Bus + refresh or k8s configmaps push changes. API gateway (Spring Cloud Gateway): single entry — routing, TLS termination, auth token validation, rate limiting, CORS, response shaping — so backends stay pure business logic.',
+    26→        explanation:
+    27→          'Modern k8s reality: Ingress/Gateway-API often replaces Spring Cloud Gateway, DNS replaces Eureka, ConfigMaps/secret managers replace config server — but interviewers still expect the classic stack roles. Spring Cloud Gateway is reactive (Netty) — WebFlux based, do not block inside filters.',
+    28→        memoryHook: 'Discovery = phonebook, Config = central settings, Gateway = front desk (auth + routing + limits).',
+    29→        hint: 'Which component should validate JWTs before traffic even reaches services?',
+    30→        tags: 'microservices, spring-cloud',
+    31→        difficulty: 'MEDIUM',
+    32→      },
+    33→      {
+    34→        question: 'What are the responsibilities of an API gateway, and what belongs in it vs the service?',
+    35→        answer:
+    36→          'Gateway owns: routing to services, authentication (JWT validation/termination), rate limiting, TLS, CORS, request logging/metrics at the edge, response caching, canary/weighted routing, request/response shaping, retry policies. Services own: authorization (business-level — is THIS user allowed to cancel THIS order), business validation, transactions. Anti-patterns: business rules in gateway filters (untestable mess), gateway doing everything (single point of complexity) or nothing (every service repeats auth/limits).',
+    37→        explanation:
+    38→          'Auth split to remember: gateway authenticates WHO (validates token, forwards X-User-Id header), service authorizes WHAT (business permissions). Spring Cloud Gateway implements this with GlobalFilter/RouteLocator; scg loads routes from yml or Java DSL.',
+    39→        memoryHook: 'Gateway = who + how much + where. Service = what is allowed for this data.',
+    40→        hint: 'Who checks that a user owns the order — gateway or order service?',
+    41→        tags: 'microservices, architecture',
+    42→        difficulty: 'MEDIUM',
+    43→      },
+    44→      {
+    45→        question: 'RestTemplate vs WebClient vs RestClient vs OpenFeign — how should services call each other?',
+    46→        answer:
+    47→          'RestTemplate: legacy, synchronous, in maintenance mode — know it, do not start with it. WebClient: reactive (WebFlux), non-blocking, fluent — the choice for reactive stacks or streaming. RestClient (Boot 3.2+, Spring 6.1): modern SYNCHRONOUS fluent client — RestClient.create() or builder bean with baseUrl, interceptors (auth header), timeouts; the new default for blocking services. OpenFeign (Spring Cloud): declarative clients — @FeignClient(name = "inventory") interface methods become HTTP calls, integrates load balancing + Eureka + easy contracts; best for many inter-service calls with consistent patterns.',
+    48→        explanation:
+    49→          'Must-mention regardless of client: timeouts (connect + read) ALWAYS set (default infinity hangs threads), retries with backoff + idempotency awareness, circuit breaker around remote calls, connection pooling, and DTO contracts via shared client module or OpenAPI-generated clients.',
+    50→        memoryHook: 'RestTemplate = retired. RestClient = modern sync. WebClient = reactive. Feign = declarative.',
+    51→        hint: 'Which Boot 3.2 client replaced RestTemplate for blocking calls?',
+    52→        tags: 'microservices, frequently-asked',
+    53→        difficulty: 'MEDIUM',
+    54→        codeExample:
+    55→          '@Bean\nRestClient inventoryClient(RestClient.Builder b) {\n  return b.baseUrl("http://inventory")\n      .requestInterceptor(authForwardingInterceptor())\n      .build();\n}\nStockDto stock = inventoryClient.get()\n    .uri("/api/stock/{sku}", sku)\n    .retrieve()\n    .body(StockDto.class);',
+    56→      },
+    57→      {
+    58→        question: 'Explain the Circuit Breaker pattern and Resilience4j states and configuration.',
+    59→        answer:
+    60→          'Problem: a slow downstream service makes callers wait → caller threads pile up → cascading failure across the platform. Circuit breaker wraps the call: CLOSED (normal) counts failures in a sliding window (count/time-based, e.g., 50% failures of last 100 calls) → OPEN (all calls fail fast with CallNotPermittedException or fallback, no network hit) → after waitDuration HALF_OPEN (limited trial calls) → success closes, failure reopens. Resilience4j: @CircuitBreaker(name = "inventory", fallbackMethod = "stockFallback") — fallback returns cached/default/degraded data. Stack with @Retry (transient errors), @TimeLimiter (cap hangs), @Bulkhead (limit concurrent), @RateLimiter.',
+    61→        explanation:
+    62→          'Order of decorators matters (Resilience4j applies outermost-last): Retry(CircuitBreaker(TimeLimiter(Bulkhead(method)))). Metrics: breaker state exposed via Micrometer → alert on OPEN. Fallback rules: only for degradation you can honestly serve (cache, defaults) — never swallow a payment failure as "default ok".',
+    63→        memoryHook: 'Closed → Open (fail fast) → Half-open (probe). Fallback = honest degraded mode.',
+    64→        hint: 'Why does failing fast protect the whole platform?',
+    65→        tags: 'microservices, resilience, frequently-asked',
+    66→        difficulty: 'HARD',
+    67→        codeExample:
+    68→          '@CircuitBreaker(name = "inventory", fallbackMethod = "fallback")\n@Retry(name = "inventory")\n@TimeLimiter(name = "inventory")\npublic CompletableFuture<Stock> check(String sku) { ... }\n\npublic CompletableFuture<Stock> fallback(String sku, Throwable t) {\n  return CompletableFuture.completedFuture(Stock.unknown(sku));\n}',
+    69→      },
+    70→      {
+    71→        question: 'What is the outbox pattern, and why is calling Kafka inside a @Transactional method wrong?',
+    72→        answer:
+    73→          'Wrong: save to DB and kafkaTemplate.send() in the same method — if commit fails after the send, consumers see a phantom event; if the app crashes between commit and send, the event is lost. Outbox: write the event to an outbox TABLE in the SAME transaction (atomic), then a relay publishes: (a) simple @Scheduled poller selecting unsent rows, (b) Debezium CDC tailing the WAL — no polling load, near-real-time. Delivery is at-least-once → consumers must be idempotent (dedup key, upsert). Deletion/marking after publish confirmed.',
+    74→        explanation:
+    75→          'This is the standard answer for "how do services react to another service\u2019s data changes reliably". Combine with idempotency keys and ordering notes: per-key ordering (partition by aggregate id), never global ordering promises.',
+    76→        memoryHook: 'Event rides in the same transaction (outbox row). Relay publishes. Consumer dedupes.',
+    77→        hint: 'What table guarantees the event lives or dies with the business row?',
+    78→        tags: 'microservices, messaging, frequently-asked',
+    79→        difficulty: 'HARD',
+    80→      },
+    81→      {
+    82→        question: 'When do you choose messaging (Kafka/RabbitMQ) over synchronous REST between services?',
+    83→        answer:
+    84→          'Choose messaging when: the consumer action is not needed for the HTTP response (order placed → send email), you need temporal decoupling (producer alive when consumer down), load leveling (spikes absorbed by queue), event broadcasting (multiple consumers of one fact), or ordered/high-volume pipelines. Keep REST when: caller needs the answer NOW (stock check before order), simple request-response, low volume. Danger zone: request-response over messaging (request/reply pattern) adds correlation complexity — only worth it for long-running jobs.',
+    85→        explanation:
+    86→          'Tradeoff checklist: debugging harder (no single stack trace — need correlation ids), eventual consistency in read models, poison messages need DLQ, exactly-once is a myth (at-least-once + idempotency). Spring: @KafkaListener/@RabbitListener, DeadLetterQueue, retry with backoff via container config.',
+    87→        memoryHook: 'Response not needed now? Message. Need the answer now? REST. Never request-response casually.',
+    88→        hint: 'Why is "place order" synchronous but "send confirmation email" asynchronous?',
+    89→        tags: 'microservices, messaging, frequently-asked',
+    90→        difficulty: 'MEDIUM',
+    91→      },
+    92→      {
+    93→        question: 'Kafka fundamentals — topics, partitions, consumer groups, ordering, delivery semantics.',
+    94→        answer:
+    95→          'Topic = named log; partitions = parallel shards, each an ordered append-only log with offsets. Ordering guaranteed ONLY within a partition — publish with a KEY (order id) to route related events to one partition. Consumer group = load-balanced set of consumers; partitions are assigned so ONE partition has exactly one active consumer per group (parallelism = partition count). Rebalancing happens when members join/leave (can pause consumption — static membership + cooperative sticky reduce disruption). Delivery: at-least-once (default with manual commit after processing → duplicates possible → idempotent consumers), exactly-once via transactions/idempotent producer (Kafka 0.11+, between Kafka apps). Retention is time/size-based, not consumer-based — replay by seeking.',
+    96→        explanation:
+    97→          'Spring: @KafkaListener(groupId, topics), manual ack modes (MANUAL_ACK after success), DefaultErrorHandler with backoff + DeadLetterTopic for poison messages. Interview classic: "why did my ordering break?" — multiple partitions, no key.',
+    98→        memoryHook: 'Order lives per partition. Key = same order, same partition. Group = one partition, one consumer. Idempotency = your safety net.',
+    99→        hint: 'What breaks when the same orderId is published without a key?',
+   100→        tags: 'microservices, kafka, frequently-asked',
+   101→        difficulty: 'HARD',
+   102→      },
+   103→      {
+   104→        question: 'RabbitMQ vs Kafka — architecture and use-case differences.',
+   105→        answer:
+   106→          'RabbitMQ: message BROKER — smart broker, dumb queues; exchanges route messages to queues (direct/topic/fanout/headers), consumers ACK to delete, per-message TTL/priority, routing flexibility, good for work queues, RPC-ish request/reply, complex routing rules; message deleted after consumption. Kafka: distributed LOG — dumb broker, smart consumers; messages retained (days-weeks) regardless of consumption, consumers own offsets and can rewind/replay, high throughput (sequential disk IO, batching), partitions for parallelism, good for event streaming, event sourcing, CDC pipelines, replayable audit trails.',
+   107→        explanation:
+   108→          'Rule of thumb: RabbitMQ for commands and routing-heavy workflows ("do this job"), Kafka for events and streams ("this happened, whoever cares can replay"). Both need idempotent consumers; both integrate with Spring via starters; DLQ strategies differ (Rabbit DLX exchange, Kafka dead-letter topic).',
+   109→        memoryHook: 'Rabbit = post office (deliver and gone). Kafka = security camera recording (rewind anytime).',
+   110→        hint: 'Which one lets a NEW consumer read last week\u2019s messages?',
+   111→        tags: 'microservices, messaging',
+   112→        difficulty: 'MEDIUM',
+   113→      },
+   114→      {
+   115→        question: 'Explain the Saga pattern — choreography vs orchestration, with a real order-payment-inventory example.',
+   116→        answer:
+   117→          'A saga = a sequence of LOCAL transactions across services with compensating actions for rollback (no distributed ACID). Choreography: services react to each other\u2019s events — Order created → Payment debits → Inventory reserves → Shipping books; on Inventory failure it emits InventoryFailed → Payment compensates (refund) → Order marks cancelled. Simple, loosely coupled, but flow logic is scattered (hard to see the whole journey). Orchestration: an OrderSaga orchestrator commands each step and handles failures centrally — clear visibility, easier to modify, but the orchestrator is a coordination point. Compensations must be idempotent, retry-safe, and designed for partial failure (refund may need its own retry).',
+   118→        explanation:
+   119→          'Pick: few steps (2-3), stable flow → choreography; many steps, conditional branches, timeouts → orchestration (Temporal/Camunda or hand-rolled state machine persisted in DB). Always answer with the failure example — interviewers want compensation thinking, not diagram names.',
+   120→        memoryHook: 'Saga = local commits + undo steps. Choreography = events whisper to each other. Orchestration = conductor with the score.',
+   121→        hint: 'Payment succeeded but inventory failed — what exactly happens next?',
+   122→        tags: 'microservices, distributed, frequently-asked',
+   123→        difficulty: 'HARD',
+   124→      },
+   125→      {
+   126→        question: 'What is database-per-service, and how do you query data owned by another service?',
+   127→        answer:
+   128→          'Each service owns its schema exclusively — no direct SQL into another service\u2019s DB (that couples releases, schemas, and failure domains). To access foreign data: (1) API call when you need it fresh and small; (2) LOCAL READ MODEL — consume the other service\u2019s events and maintain your own replica table (e.g., Order service keeps customer_name snapshot) — fast reads, eventual consistency; (3) CQRS-style: separate write model + read projections; (4) data federation/API composition at gateway or BFF for multi-service views. Consistency: outbox + idempotent consumers; reconciliation jobs detect drift.',
+   129→        explanation:
+   130→          'Interview follow-up "how do you join orders with customers now?" — answer with read model/BFF, NOT distributed joins. Mention reporting/analytics: stream everything to a warehouse (Kafka → warehouse) instead of cross-service queries.',
+   131→        memoryHook: 'Own your schema. Need foreign data? Subscribe and keep your own snapshot. Joins = read models, not cross-DB SQL.',
+   132→        hint: 'Why is SELECT from another service\u2019s database considered a production bug?',
+   133→        tags: 'microservices, architecture, frequently-asked',
+   134→        difficulty: 'MEDIUM',
+   135→      },
+   136→      {
+   137→        question: 'How does distributed tracing work — trace, span, propagation headers?',
+   138→        answer:
+   139→          'A TRACE is the whole journey of one request across services; a SPAN is one unit of work inside it (HTTP handler, DB query, Kafka send). Spans record start/end, tags (http.status, db.statement), and parent span ids — building a tree you visualize in Jaeger/Zipkin/Tempo. Propagation: the CURRENT trace context travels in W3C traceparent/tracestate headers (Boot 3/Micrometer Tracing default; older B3 X-Benta...) — each service extracts context, creates child spans, injects headers when calling onward — including through Kafka headers. Sampling controls cost (100% dev, 1-10% prod with tail-based sampling for errors).',
+   140→        explanation:
+   141→          'Spring Boot 3: micrometer-tracing-bridge-otel + zipkin reporter; traceId appears in logs via MDC — the tie-in to debugging. Missing trace segments usually mean a library does not propagate context (async executor, manual HTTP client) — wrap it or use context-propagation library.',
+   142→        memoryHook: 'Trace = journey, span = step, traceparent header = baton. Logs carry traceId.',
+   143→        hint: 'Which HTTP header carries the trace context in Boot 3?',
+   144→        tags: 'microservices, observability',
+   145→        difficulty: 'MEDIUM',
+   146→      },
+   147→      {
+   148→        question: 'How does service discovery + health checking work with Eureka (or k8s DNS)?',
+   149→        answer:
+   150→          'Services self-register (name, IP, port, health) at startup and send heartbeats (default every 30s); Eureka evicts after missing N heartbeats (self-preservation mode resists network flaps). Clients fetch the registry (every 30s) and round-robin via Spring Cloud LoadBalancer — resilient to new/dead instances within TTL windows. Health: actuator /health integrated — DOWN flips the instance status and Eureka pulls it from rotation. In Kubernetes: Services + DNS replace Eureka (kube-proxy routes to ready pods; readiness probes control traffic) — mention both and when each applies.',
+   151→        explanation:
+   152→          'Interview nuance: Eureka is AP (available, eventually consistent) — stale registry entries during partitions; k8s is stronger on consistency via API server. Caching windows mean dead instances can get traffic for ~30-60s → clients still need timeouts + retries + circuit breakers.',
+   153→        memoryHook: 'Register, heartbeat, evict, fetch registry, round-robin. Health = traffic switch.',
+   154→        hint: 'Why can traffic still hit a dead instance for 30 seconds?',
+   155→        tags: 'microservices, spring-cloud',
+   156→        difficulty: 'MEDIUM',
+   157→      },
+   158→      {
+   159→        question: 'How do you dockerize a Spring Boot app properly (layered jars, multi-stage)?',
+   160→        answer:
+   161→          'Fat jar by itself rebuilds the whole image layer on every code change. Better: Spring Boot layered jars — java -Djarmode=layertools -jar app.jar extract → COPY dependencies, spring-boot-loader, snapshot, then application layers separately → code-only changes reuse cached dependency layers. Or Boot 3 buildpacks: mvn spring-boot:build-image (Paketo, zero Dockerfile, security updates). Multi-stage build: builder stage with JDK builds, runtime stage with JRE-only base (eclipse-temurin:21-jre) — smaller, fewer CVEs. Run as non-root user, set JAVA_TOOL_OPTIONS for memory (-XX:MaxRAMPercentage), add HEALTHCHECK or k8s probes against /actuator/health.',
+   162→        explanation:
+   163→          'Extras worth naming: JVM container awareness (uses cgroup limits), graceful shutdown env (server.shutdown=graceful) for rolling deploys, one process per container, logs to stdout (no files), config via env vars (12-factor).',
+   164→        memoryHook: 'Layered jar = cache dependencies. JRE-only runtime, non-root, stdout logs, env config.',
+   165→        hint: 'Why does rebuilding your jar invalidate the whole Docker cache without layering?',
+   166→        tags: 'microservices, deployment, frequently-asked',
+   167→        difficulty: 'MEDIUM',
+   168→        codeExample:
+   169→          'FROM eclipse-temurin:21-jdk AS build\nWORKDIR /app\nCOPY . .\nRUN ./mvnw -q package -DskipTests\n\nFROM eclipse-temurin:21-jre\nWORKDIR /app\nRUN java -Djarmode=layertools -jar target/app.jar extract\nCOPY --from=build /app/dependencies .\nCOPY --from=build /app/spring-boot-loader .\nCOPY --from=build /app/snapshot-dependencies .\nCOPY --from=build /app/application .\nUSER 1001\nENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]',
+   170→      },
+   171→      {
+   172→        question: 'What does a production CI/CD pipeline for a Spring Boot service look like?',
+   173→        answer:
+   174→          'Stages: (1) build + unit tests (fast fail, <5 min); (2) static analysis (SonarQube quality gate, dependency CVE scan — OWASP dependency-check/Trivy); (3) integration tests with Testcontainers (real Postgres); (4) build Docker image (layered/buildpacks), tag with git SHA + semantic version; (5) push to registry; (6) deploy to staging automatically — smoke tests + contract tests; (7) deploy to prod via canary or rolling (k8s) — readiness gates on /actuator/health, automatic rollback on error-rate spike (metrics-based); (8) post-deploy: dashboards, alerts. Migrations (Flyway) run BEFORE the new version starts, designed to be backward-compatible with the OLD app version still running (expand-contract pattern).',
+   175→        explanation:
+   176→          'Expand-contract detail impresses: add column (expand) → deploy app that writes both → backfill → switch reads → drop old column (contract) in a later release. Never run a breaking migration while the old version serves traffic.',
+   177→        memoryHook: 'Tests → image → staging → canary → prod. Migrations backward-compatible, expand-contract.',
+   178→        hint: 'How do you add a column without downtime while two app versions run?',
+   179→        tags: 'microservices, devops, production',
+   180→        difficulty: 'HARD',
+   181→      },
+   182→      {
+   183→        question: 'How would you design a URL shortener (or similar) end-to-end? A repeatable framework for system design rounds.',
+   184→        answer:
+   185→          'Framework: (1) CLARIFY: scale (100M URLs, 10k writes/s), latency (<50ms reads), features (custom aliases, expiry, analytics); (2) ESTIMATE: read-heavy 100:1 → 10k rps reads, storage 100M * 500B ≈ 50GB/year; (3) API: POST /shorten, GET /{code} → 301/302 redirect (302 for analytics tracking); (4) CODE GENERATION: base62 of a counter or hash (6 chars = 62^6 ≈ 56B); uniqueness via pre-generated range allocation per server; (5) STORAGE: key-value (DynamoDB/Redis for hot keys + Postgres for durable) — GET by code is a point lookup; (6) CACHING: Redis in front, cache 301s aggressively, CDN for static; (7) SCALING: stateless services behind LB, cache-aside, rate limiting per IP, analytics async via Kafka → click stream pipeline; (8) FAILURE: cache stampede protection, key collision handling, hot-key replication.',
+   186→        explanation:
+   187→          'The framework transfers to any design question: clarify → estimate → API → data model → core flow → scale bottlenecks → failure modes → tradeoffs spoken aloud. For Spring-specific roles, end with: "I would build this as two services (shorten + redirect) with Redis + Postgres, virtual threads for redirect throughput, and cache-first redirect path."',
+   188→        memoryHook: 'Clarify → Estimate → API → Data → Flow → Scale → Fail → Tradeoffs. Base62 + cache-first redirect.',
+   189→        hint: 'Why 302 redirect instead of 301 for a shortener that tracks clicks?',
+   190→        tags: 'system-design, frequently-asked',
+   191→        difficulty: 'HARD',
+   192→      },
+   193→      {
+   194→        question: 'What are the 12-factor principles and which ones hit Spring Boot apps hardest?',
+   195→        answer:
+   196→          'Codebase (one repo per service), Dependencies (declare — starters), Config (in environment — env vars, never in code — Boot externalized config nails this), Backing services (attach via URL/creds — DB, Redis as resources), Build-release-run (immutable images, config at deploy), Processes (stateless, share nothing — enables scaling; sessions in Redis if needed), Port binding (self-contained — Boot embedded server), Concurrency (scale by process/replica — not threads inside), Disposability (fast start, graceful shutdown — Boot 3 graceful), Dev/prod parity (Testcontainers, same images), Logs (stdout stream — collected by platform), Admin processes (one-off jobs as separate runs).',
+   197→        explanation:
+   198→          'Hardest in practice: Processes/statelessness (people stash things in static fields/sessions — breaks on replicas) and Config (hardcoded secrets/URLs). Mention that Boot + k8s basically implement 12-factor when used properly.',
+   199→        memoryHook: 'Stateless processes, env config, stdout logs, disposable + parity. Spring Boot was born 12-factor.',
+   200→        hint: 'Storing user state in a HashMap field — which factor does that violate?',
+   201→        tags: 'architecture, deployment',
+   202→        difficulty: 'MEDIUM',
+   203→      },
+   204→      {
+   205→        question: 'How do you make a message consumer idempotent (and why must you)?',
+   206→        answer:
+   207→          'Messaging delivers at-least-once — retries, rebalances, and publisher duplicates mean the SAME message can arrive twice; a non-idempotent consumer double-charges or double-increments. Techniques: (1) dedup table — store processed message id/uuid with unique constraint; insert first, skip on DuplicateKey; (2) natural idempotency — upsert/set semantics (SET status = PAID) or conditional updates (qty - 1 WHERE qty >= 1); (3) versioned/entity-keyed operations (optimistic version from event payload); (4) outbox event ids as the dedup key. Keep dedup rows with TTL/cleanup. Combine with ordering: same-key messages processed serially per key to avoid out-of-order side effects.',
+   208→        explanation:
+   209→          'Interview framing: "exactly-once delivery does not exist across arbitrary systems — exactly-once EFFECT does, via idempotency." Kafka transactional producers only cover Kafka-to-Kafka; the DB side always needs your idempotency.',
+   210→        memoryHook: 'Duplicates WILL come. Dedup table or natural idempotency = exactly-once effects.',
+   211→        hint: 'What happens when a retry hits an INSERT without a unique key?',
+   212→        tags: 'microservices, messaging, frequently-asked',
+   213→        difficulty: 'HARD',
+   214→        codeExample:
+   215→          '@Transactional\nvoid on(OrderPlaced e) {\n  try {\n    processedRepo.insert(new ProcessedMessage(e.id()));  // unique constraint\n  } catch (DataIntegrityViolationException dup) {\n    return; // already handled - idempotent skip\n  }\n  orderService.apply(e); // real work\n}',
+   216→      },
+   217→      {
+   218→        question: 'Blue-green vs canary vs rolling deployment — which for a Spring Boot service on k8s?',
+   219→        answer:
+   220→          'Rolling (k8s default): replace pods gradually — zero extra capacity, but two versions coexist → needs backward-compatible API + DB (expand-contract). Blue-green: full new environment (green) verified, then switch traffic — instant rollback (switch back), 2x cost during deploy, DB migrations must serve both versions. Canary: route 1-5% traffic to new version, watch metrics (error rate, p95, business KPIs), progressively increase or auto-rollback — best risk control, needs good observability + traffic splitting (gateway/Istio). Pick: default rolling for low-risk services, canary for high-traffic/critical, blue-green when you need atomic switch (or for schema-heavy deploys via shadow traffic).',
+   221→        explanation:
+   222→          'The underlying rule interviewers want: ANY strategy assumes version N and N+1 run SIMULTANEOUSLY — so API stability, Flyway expand-contract, and feature flags are prerequisites, not extras.',
+   223→        memoryHook: 'Rolling = gradual default. Canary = 1% first + metrics. Blue-green = instant switchback. All need N+1 compatibility.',
+   224→        hint: 'What makes it safe that two versions run at once during a rolling update?',
+   225→        tags: 'deployment, production',
+   226→        difficulty: 'MEDIUM',
+   227→      },
+   228→      {
+   229→        question: 'How do you version contracts between microservices (and shared client libraries) without breaking consumers?',
+   230→        answer:
+   231→          'Rules: producers never break consumers — additive changes only (new optional fields; consumers ignore unknown fields — Jackson default FAIL_ON_UNKNOWN_PROPERTIES=false in Boot); semantic versioning for shared client/DTO artifacts; for breaking changes: new endpoint or new message schema version (v2 topic/channel or CloudEvents schema version), dual-write during migration, consumer-driven contract tests (Spring Cloud Contract/Pact) so producer CI runs against consumer expectations — a consumer raising expectations fails the PRODUCER build, preventing accidental breakage. Deprecate with warnings + Sunset headers, track consumers, then remove after the agreed window.',
+   232→        explanation:
+   233→          'Schema registry (Confluent) enforces compatibility modes for Kafka payloads (BACKWARD: new schema reads old data). Mention OpenAPI generation for clients (springdoc + openapi-generator) as the contract source of truth.',
+   234→        memoryHook: 'Additive only. Contract tests = consumer rules producer CI. Breaking = new version + dual-write.',
+   235→        hint: 'Whose CI fails when a consumer needs a new field the producer does not send?',
+   236→        tags: 'microservices, architecture',
+   237→        difficulty: 'HARD',
+   238→      },
+   239→    ],
+   240→  },
+   241→]
+   242→

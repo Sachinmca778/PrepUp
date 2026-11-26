@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select'
 import CodeBlock from './CodeBlock'
 import DiagramBlock from './DiagramBlock'
+import RichContent from './RichContent'
 import { useLang } from './lang'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import type { Question, Topic } from './types'
@@ -293,9 +294,7 @@ export default function Flashcards({
                           {current?.question}
                         </p>
                       ) : (
-                        <p className="text-xs sm:text-sm leading-relaxed text-left whitespace-pre-wrap">
-                          {current ? pick(current.answer, current.answerHi) : ''}
-                        </p>
+                        <RichContent compact content={current ? pick(current.answer, current.answerHi) : null} />
                       )}
                       {!reverse && current?.hint && (
                         <div className="mt-3 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900 p-3">
@@ -311,11 +310,13 @@ export default function Flashcards({
                           </p>
                         </div>
                       )}
-                      {!reverse && current?.explanation && (
+                      {!reverse && pick(current?.explanation, current?.explanationHi) && (
                         <div className="mt-3 rounded-lg bg-white/70 dark:bg-black/30 p-3">
-                          <p className="text-xs sm:text-sm leading-relaxed text-left italic whitespace-pre-wrap">
-                            💡 {pick(current.explanation, current.explanationHi)}
-                          </p>
+                          <RichContent
+                            compact
+                            content={pick(current.explanation, current.explanationHi)}
+                            className="text-amber-900 dark:text-amber-100/90"
+                          />
                         </div>
                       )}
                       {!reverse && current?.diagram && (
