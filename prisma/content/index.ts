@@ -1,4 +1,4 @@
-import type { SeedTopic } from './types'
+import type { SeedTopic, SeedQuestion } from './types'
 // Spring Boot 3 content (rewritten: easy language, rich formatting, Hinglish, diagrams)
 import { s1 } from './s1'
 import { s2 } from './s2'
@@ -31,6 +31,12 @@ import { qa5 } from './qa5'
 import { qa6 } from './qa6'
 import { qa7 } from './qa7'
 import { qa8 } from './qa8'
+// QA Engineer extra questions, appended to the matching topics by name
+import { qa9 } from './qa9'
+import { qa10 } from './qa10'
+import { qa11 } from './qa11'
+import { qa12 } from './qa12'
+import { qa13 } from './qa13'
 
 export const springBootContent: SeedTopic[] = [...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7, ...s8, ...s9, ...s10]
 
@@ -38,8 +44,13 @@ export const dsaContent: SeedTopic[] = [
   ...dsa1, ...dsa2, ...dsa3, ...dsa4, ...dsa5, ...dsa6, ...dsa7, ...dsa8, ...dsa9, ...dsa10, ...dsa11,
 ]
 
-export const qaContent: SeedTopic[] = [
-  ...qa1, ...qa2, ...qa3, ...qa4, ...qa5, ...qa6, ...qa7, ...qa8,
-]
+const qaExtraMaps: Record<string, SeedQuestion[]>[] = [qa9, qa10, qa11, qa12, qa13]
+
+const qaBase: SeedTopic[] = [...qa1, ...qa2, ...qa3, ...qa4, ...qa5, ...qa6, ...qa7, ...qa8]
+
+export const qaContent: SeedTopic[] = qaBase.map((t) => {
+  const extra = qaExtraMaps.flatMap((m) => m[t.name] ?? [])
+  return extra.length ? { ...t, questions: [...t.questions, ...extra] } : t
+})
 
 export const allContent: SeedTopic[] = [...springBootContent, ...dsaContent, ...qaContent]
