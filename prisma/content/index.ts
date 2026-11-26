@@ -22,6 +22,15 @@ import { dsa8 } from './dsa8'
 import { dsa9 } from './dsa9'
 import { dsa10 } from './dsa10'
 import { dsa11 } from './dsa11'
+// QA Engineer content (manual, API, SQL, Selenium, TestNG, Playwright, CI/CD, perf, process)
+import { qa1 } from './qa1'
+import { qa2 } from './qa2'
+import { qa3 } from './qa3'
+import { qa4 } from './qa4'
+import { qa5 } from './qa5'
+import { qa6 } from './qa6'
+import { qa7 } from './qa7'
+import { qa8 } from './qa8'
 
 export const springBootContent: SeedTopic[] = [...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7, ...s8, ...s9, ...s10]
 
@@ -29,4 +38,8 @@ export const dsaContent: SeedTopic[] = [
   ...dsa1, ...dsa2, ...dsa3, ...dsa4, ...dsa5, ...dsa6, ...dsa7, ...dsa8, ...dsa9, ...dsa10, ...dsa11,
 ]
 
-export const allContent: SeedTopic[] = [...springBootContent, ...dsaContent]
+export const qaContent: SeedTopic[] = [
+  ...qa1, ...qa2, ...qa3, ...qa4, ...qa5, ...qa6, ...qa7, ...qa8,
+]
+
+export const allContent: SeedTopic[] = [...springBootContent, ...dsaContent, ...qaContent]
