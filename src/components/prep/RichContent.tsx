@@ -255,19 +255,23 @@ function applyUserHl(segs: Seg[], hls: HighlightItem[]): Seg[] {
   for (const s of segs) {
     const sEnd = pos + s.text.length
     const hits = ranges.filter((r) => r.start < sEnd && r.end > pos).sort((a, b) => a.start - b.start)
-    if (!hits.length) {
+    if (hits.length) {
+      let cursor = pos
+      for (const r of hits) {
+        const rStart = Math.max(r.start, pos)
+        const rEnd = Math.min(r.end, sEnd)
+        if (rStart > cursor) out.push({ text: full.slice(cursor, rStart), cls: s.cls })
+        out.push({ text: full.slice(rStart, rEnd), cls: s.cls, userHl: r.hl })
+        cursor = rEnd
+      }
+      if (cursor < sEnd) out.push({ text: full.slice(cursor, sEnd), cls: s.cls })
+    } else {
       out.push(s)
-      continue
     }
-    let cursor = pos
-    for (const r of hits) {
-      const rStart = Math.max(r.start, pos)
-      const rEnd = Math.min(r.end, sEnd)
-      if (rStart > cursor) out.push({ text: full.slice(cursor, rStart), cls: s.cls })
-      out.push({ text: full.slice(rStart, rEnd), cls: s.cls, userHl: r.hl })
-      cursor = rEnd
-    }
-    if (cursor < sEnd) out.push({ text: full.slice(cursor, sEnd), cls: s.cls })
+    // ALWAYS advance — a `continue` here used to skip this update, which
+    // desynced the position bookkeeping for every following segment and
+    // duplicated/lost text around highlights (e.g. a code chip rendered
+    // twice, "SQL right now" disappearing).
     pos = sEnd
   }
   return out
