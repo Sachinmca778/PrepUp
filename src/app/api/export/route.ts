@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { gzipTextResponse } from '@/lib/gzip-response'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,7 +11,7 @@ function csvCell(value: string | null | undefined): string {
 
 // GET — Anki-friendly CSV export of the whole bank
 // Columns: Front, Back, Explanation, Hint, Memory hook, Tags, Topic, Difficulty, Box
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const rows = await db.question.findMany({
       orderBy: [{ topicId: 'asc' }, { id: 'asc' }],
@@ -37,11 +38,10 @@ export async function GET() {
     )
     const csv = '\uFEFF' + [header, ...lines].join('\r\n') // BOM so Excel opens it cleanly
 
-    return new NextResponse(csv, {
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="preppup-anki-${new Date().toISOString().slice(0, 10)}.csv"`,
-      },
+    // Gzipped: the full-bank CSV is multi-MB; gzip keeps it well under
+    // proxy response limits. Browsers decompress on download automatically.
+    return gzipTextResponse(req, csv, 'text/csv; charset=utf-8', {
+      'Content-Disposition': `attachment; filename="preppup-anki-${new Date().toISOString().slice(0, 10)}.csv"`,
     })
   } catch (e) {
     console.error('export error', e)

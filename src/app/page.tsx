@@ -76,12 +76,24 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   }, [])
 
   const loadQuestions = useCallback(async () => {
+    // The question bank is a large payload; retry once on transient
+    // network/proxy hiccups before showing the error toast.
+    const attempts = 2
     try {
-      const res = await fetch('/api/questions')
-      if (!res.ok) throw new Error()
-      setQuestions(await res.json())
-    } catch {
-      toast({ title: 'Failed to load questions', variant: 'destructive' })
+      for (let i = 0; i < attempts; i++) {
+        try {
+          const res = await fetch('/api/questions')
+          if (!res.ok) throw new Error()
+          setQuestions(await res.json())
+          return
+        } catch {
+          if (i < attempts - 1) {
+            await new Promise((r) => setTimeout(r, 1500))
+            continue
+          }
+          toast({ title: 'Failed to load questions', variant: 'destructive' })
+        }
+      }
     } finally {
       setLoadingQuestions(false)
     }

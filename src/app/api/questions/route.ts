@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { gzipTextResponse } from '@/lib/gzip-response'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,13 +10,19 @@ const questionInclude = {
   notes: { orderBy: { createdAt: 'desc' as const } },
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const questions = await db.question.findMany({
       orderBy: { id: 'asc' },
       include: questionInclude,
     })
-    return NextResponse.json(questions)
+    // Gzipped: ~3.2 MB question bank compresses to ~0.9 MB so it passes
+    // through reverse proxies / preview tunnels without choking them.
+    return gzipTextResponse(
+      req,
+      JSON.stringify(questions),
+      'application/json; charset=utf-8'
+    )
   } catch (e) {
     console.error('questions GET error', e)
     return NextResponse.json({ error: 'Failed to load questions' }, { status: 500 })
