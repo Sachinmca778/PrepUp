@@ -8,6 +8,7 @@ export const mcqSeleniumTopic: SeedTopic = {
   color: 'green',
   icon: 'globe',
   order: 45,
+  questions: [],
   category: 'QA Engineering',
 }
 

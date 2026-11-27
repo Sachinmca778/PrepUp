@@ -1,4 +1,4 @@
-import type { SeedTopic, SeedQuestion } from './types'
+import type { SeedTopic, SeedQuestion, SeedMcqQuestion } from './types'
 // Spring Boot 3 content (rewritten: easy language, rich formatting, Hinglish, diagrams)
 import { s1 } from './s1'
 import { s2 } from './s2'
@@ -37,8 +37,15 @@ import { qa10 } from './qa10'
 import { qa11 } from './qa11'
 import { qa12 } from './qa12'
 import { qa13 } from './qa13'
-// SQL MCQ practice pack
+// SQL content: MCQ pack + full study guide
 import { sqlMcqTopic, sqlMcqs } from './sqlmcq'
+import { sqlStudyTopic, sqlStudyContent } from './sqlStudy'
+// MCQ packs: DSA, Java, Spring Boot, Selenium, QA
+import { mcqDsaTopic, mcqDsa } from './mcqDsa'
+import { mcqJavaTopic, mcqJava } from './mcqJava'
+import { mcqBackendTopic, mcqBackend } from './mcqBackend'
+import { mcqSeleniumTopic, mcqSelenium } from './mcqSelenium'
+import { mcqQaTopic, mcqQa } from './mcqQa'
 
 const CATEGORY_BACKEND = 'Backend Development'
 const CATEGORY_DSA = 'DSA & Problem Solving'
@@ -63,11 +70,25 @@ export const qaContent: SeedTopic[] = qaBase
   })
   .map((t) => ({ ...t, category: CATEGORY_QA }))
 
+// ---------------- MCQ packs (topics with attached MCQ banks) ----------------
+
+export type McqPack = { topic: SeedTopic; mcqs: SeedMcqQuestion[] }
+
+export const mcqPacks: McqPack[] = [
+  { topic: { ...sqlMcqTopic, questions: [] }, mcqs: sqlMcqs },
+  { topic: mcqDsaTopic, mcqs: mcqDsa },
+  { topic: mcqJavaTopic, mcqs: mcqJava },
+  { topic: mcqBackendTopic, mcqs: mcqBackend },
+  { topic: mcqSeleniumTopic, mcqs: mcqSelenium },
+  { topic: mcqQaTopic, mcqs: mcqQa },
+]
+
 export { sqlMcqTopic, sqlMcqs }
 
 export const allContent: SeedTopic[] = [
   ...springBootContent,
   ...dsaContent,
   ...qaContent,
-  { ...sqlMcqTopic, questions: [] },
+  { ...sqlStudyTopic, questions: sqlStudyContent },
+  ...mcqPacks.map((p) => ({ ...p.topic, questions: [] })),
 ]

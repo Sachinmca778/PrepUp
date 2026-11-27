@@ -8,6 +8,7 @@ export const mcqDsaTopic: SeedTopic = {
   color: 'indigo',
   icon: 'binary',
   order: 42,
+  questions: [],
   category: 'DSA & Problem Solving',
 }
 

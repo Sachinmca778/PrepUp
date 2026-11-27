@@ -6,10 +6,10 @@ const fs = require('fs')
 const src = fs.readFileSync('/home/z/my-project/src/lib/sqlLab.ts', 'utf8')
 
 function extractArraySection(src) {
-  // parse problems via a tiny TS-free eval: transform to JS object literal
   const start = src.indexOf('export const SQL_PROBLEMS')
   const body = src.slice(start)
-  const objStart = body.indexOf('[')
+  const eq = body.indexOf('=')
+  const objStart = body.indexOf('[', eq)
   // find matching closing bracket
   let depth = 0, end = -1
   for (let i = objStart; i < body.length; i++) {

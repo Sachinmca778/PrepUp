@@ -13,6 +13,7 @@ import {
   Settings,
   MoreHorizontal,
   ListChecks,
+  Database,
 } from 'lucide-react'
 import {
   Sheet,
@@ -28,6 +29,7 @@ export const NAV_ITEMS = [
   { key: 'questions', label: 'Questions', icon: BookOpen },
   { key: 'study', label: 'Smart Study', icon: Zap },
   { key: 'mcq', label: 'MCQ Test', icon: ListChecks },
+  { key: 'sql', label: 'SQL Lab', icon: Database },
   { key: 'cards', label: 'Cards', icon: Layers },
   { key: 'games', label: 'Games', icon: Gamepad2 },
   { key: 'insights', label: 'Insights', icon: BarChart3 },

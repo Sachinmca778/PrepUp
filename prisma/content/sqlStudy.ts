@@ -10,6 +10,7 @@ export const sqlStudyTopic: SeedTopic = {
   color: 'cyan',
   icon: 'database',
   order: 41,
+  questions: [],
   category: 'SQL & Database',
 }
 

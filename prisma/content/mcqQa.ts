@@ -8,6 +8,7 @@ export const mcqQaTopic: SeedTopic = {
   color: 'violet',
   icon: 'check-circle',
   order: 46,
+  questions: [],
   category: 'QA Engineering',
 }
 

@@ -8,6 +8,7 @@ export const mcqBackendTopic: SeedTopic = {
   color: 'emerald',
   icon: 'leaf',
   order: 44,
+  questions: [],
   category: 'Backend Development',
 }
 

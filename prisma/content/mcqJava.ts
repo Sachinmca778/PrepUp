@@ -8,6 +8,7 @@ export const mcqJavaTopic: SeedTopic = {
   color: 'orange',
   icon: 'coffee',
   order: 43,
+  questions: [],
   category: 'Backend Development',
 }
 

@@ -15,6 +15,7 @@ import {
   Flame,
   Sparkles,
   ListChecks,
+  Database,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
@@ -25,6 +26,7 @@ import SmartStudy from '@/components/prep/SmartStudy'
 import Flashcards from '@/components/prep/Flashcards'
 import GamesHub from '@/components/prep/GamesHub'
 import McqTest from '@/components/prep/McqTest'
+import SqlPlayground from '@/components/prep/SqlPlayground'
 import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
@@ -281,6 +283,10 @@ function HomeInner() {
                 <ListChecks className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">MCQ Test</span>
               </TabsTrigger>
+              <TabsTrigger value="sql" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <Database className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">SQL Lab</span>
+              </TabsTrigger>
               <TabsTrigger value="games" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
                 <Gamepad2 className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Games</span>
@@ -353,6 +359,10 @@ function HomeInner() {
               initialTopicId={mcqTopic}
               onAttemptSaved={refreshAll}
             />
+          </TabsContent>
+
+          <TabsContent value="sql" className="mt-0">
+            <SqlPlayground onSolved={loadStats} />
           </TabsContent>
 
           <TabsContent value="games" className="mt-0">

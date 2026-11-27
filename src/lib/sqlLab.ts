@@ -60,7 +60,7 @@ INSERT INTO employees (id, first_name, last_name, email, hire_date, salary, depa
   (3,  'Rahul',  'Verma',    'rahul.verma@prepup.dev',   '2019-01-21', 480000, 1,    2,    'Bengaluru',  'ACTIVE'),
   (4,  'Sneha',  'Iyer',     'sneha.iyer@prepup.dev',    '2020-05-11', 430000, 1,    2,    'Bengaluru',  'ACTIVE'),
   (5,  'Karan',  'Patel',    'karan.patel@prepup.dev',   '2021-11-30', 390000, 1,    2,    'Pune',       'ACTIVE'),
-  (6,  'Divya',  'Nair',     'divya.nair@prepup.dev',    '2018-09-05', 460000, 1,    2,    'Bengaluru',  'ACTIVE'),
+  (6,  'Divya',  'Nair',     'divya.nair@prepup.dev',    '2018-09-05', 650000, 1,    2,    'Bengaluru',  'ACTIVE'),
   (7,  'Vikram', 'Singh',    'vikram.singh@prepup.dev',  '2015-06-20', 550000, 2,    1,    'Mumbai',     'ACTIVE'),
   (8,  'Ananya', 'Reddy',    'ananya.reddy@prepup.dev',  '2020-02-17', 350000, 2,    7,    'Mumbai',     'ACTIVE'),
   (9,  'Rohit',  'Kumar',    'rohit.kumar@prepup.dev',   '2022-04-04', 300000, 2,    7,    'Delhi',      'ACTIVE'),
