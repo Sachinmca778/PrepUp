@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 export const dynamic = 'force-dynamic'
 
 const questionInclude = {
-  topic: { select: { id: true, name: true, color: true, icon: true } },
+  topic: { select: { id: true, name: true, color: true, icon: true, category: true } },
   progress: true,
   notes: { orderBy: { createdAt: 'desc' as const } },
 }

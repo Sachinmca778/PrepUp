@@ -14,7 +14,57 @@ import {
   PenLine,
   FileText,
   Wrench,
+  Server,
+  Bug,
+  Boxes,
 } from 'lucide-react'
+
+// ---------------- Categories ----------------
+
+export const CATEGORY_STYLES: Record<
+  string,
+  { icon: ElementType; chip: string; bar: string; gradient: string; border: string }
+> = {
+  'Backend Development': {
+    icon: Server,
+    chip: 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300',
+    bar: 'bg-violet-500',
+    gradient: 'from-violet-500 to-purple-600',
+    border: 'border-violet-200 dark:border-violet-900',
+  },
+  'DSA & Problem Solving': {
+    icon: Brain,
+    chip: 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300',
+    bar: 'bg-orange-500',
+    gradient: 'from-orange-500 to-amber-600',
+    border: 'border-orange-200 dark:border-orange-900',
+  },
+  'QA Engineering': {
+    icon: Bug,
+    chip: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300',
+    bar: 'bg-cyan-500',
+    gradient: 'from-cyan-500 to-teal-600',
+    border: 'border-cyan-200 dark:border-cyan-900',
+  },
+  'SQL & Database': {
+    icon: Database,
+    chip: 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300',
+    bar: 'bg-teal-500',
+    gradient: 'from-teal-500 to-emerald-600',
+    border: 'border-teal-200 dark:border-teal-900',
+  },
+  General: {
+    icon: Boxes,
+    chip: 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300',
+    bar: 'bg-zinc-500',
+    gradient: 'from-zinc-500 to-slate-600',
+    border: 'border-zinc-200 dark:border-zinc-800',
+  },
+}
+
+export function categoryStyle(category: string) {
+  return CATEGORY_STYLES[category] ?? CATEGORY_STYLES.General
+}
 
 export const TOPIC_ICONS: Record<string, ElementType> = {
   book: Book,

@@ -15,6 +15,7 @@ export async function PATCH(
     if (typeof body.description === 'string') data.description = body.description.trim()
     if (typeof body.color === 'string') data.color = body.color
     if (typeof body.icon === 'string') data.icon = body.icon
+    if (typeof body.category === 'string' && body.category.trim()) data.category = body.category.trim()
 
     const topic = await db.topic.update({ where: { id: Number(id) }, data })
     return NextResponse.json(topic)

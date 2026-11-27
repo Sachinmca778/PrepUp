@@ -14,6 +14,7 @@ import {
   BrainCircuit,
   Flame,
   Sparkles,
+  ListChecks,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
@@ -23,6 +24,7 @@ import QuestionBank from '@/components/prep/QuestionBank'
 import SmartStudy from '@/components/prep/SmartStudy'
 import Flashcards from '@/components/prep/Flashcards'
 import GamesHub from '@/components/prep/GamesHub'
+import McqTest from '@/components/prep/McqTest'
 import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
@@ -44,6 +46,7 @@ function HomeInner() {
   const [topicFilter, setTopicFilter] = useState('all')
   const [jumpSearch, setJumpSearch] = useState('')
   const [studyDrill, setStudyDrill] = useState(false)
+  const [mcqTopic, setMcqTopic] = useState('all')
   const { lang, setLang } = useLang()
   const { toast } = useToast()
 
@@ -196,6 +199,9 @@ function HomeInner() {
       setTopicFilter(String(topicId))
       setJumpSearch('')
     }
+    if (tab === 'mcq' && topicId !== undefined) {
+      setMcqTopic(String(topicId))
+    }
     if (tab === 'study') setStudyDrill(opts?.drillWeak ?? false)
     setActiveTab(tab)
   }
@@ -271,6 +277,10 @@ function HomeInner() {
                 <Layers className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Cards</span>
               </TabsTrigger>
+              <TabsTrigger value="mcq" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <ListChecks className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">MCQ Test</span>
+              </TabsTrigger>
               <TabsTrigger value="games" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
                 <Gamepad2 className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Games</span>
@@ -303,6 +313,7 @@ function HomeInner() {
                 loadStats()
               }}
               onGoToQuestions={goToQuestions}
+              onGoToMcq={(topicId) => goTo('mcq', topicId)}
             />
           </TabsContent>
 
@@ -333,6 +344,15 @@ function HomeInner() {
 
           <TabsContent value="cards" className="mt-0">
             <Flashcards questions={questions} topics={topics} loading={loadingQuestions} />
+          </TabsContent>
+
+          <TabsContent value="mcq" className="mt-0">
+            <McqTest
+              key={activeTab === 'mcq' ? `mcq-${mcqTopic}` : 'mcq-idle'}
+              topics={topics}
+              initialTopicId={mcqTopic}
+              onAttemptSaved={refreshAll}
+            />
           </TabsContent>
 
           <TabsContent value="games" className="mt-0">

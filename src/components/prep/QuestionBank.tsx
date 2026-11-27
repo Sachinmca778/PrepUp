@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown } from 'lucide-react'
+import { Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -45,6 +47,8 @@ export default function QuestionBank({
   const [difficulty, setDifficulty] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [tagFilter, setTagFilter] = useState('')
+  const [starFilter, setStarFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('default')
   const [search, setSearch] = useState(initialSearch)
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -69,12 +73,27 @@ export default function QuestionBank({
     return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0])
   }, [questions])
 
+  // topics grouped by category for the dropdown
+  const topicsByCategory = useMemo(() => {
+    const map = new Map<string, Topic[]>()
+    for (const t of topics) {
+      const cat = t.category || 'General'
+      if (!map.has(cat)) map.set(cat, [])
+      map.get(cat)!.push(t)
+    }
+    return [...map.entries()]
+  }, [topics])
+
   const filtered = useMemo(() => {
     let list = questions
     if (topic !== 'all') list = list.filter((q) => String(q.topic.id) === topic)
     if (difficulty !== 'all') list = list.filter((q) => q.difficulty === difficulty)
     if (statusFilter === 'none') list = list.filter((q) => !q.progress)
     else if (statusFilter !== 'all') list = list.filter((q) => q.progress?.status === statusFilter)
+    if (starFilter !== 'all') {
+      const min = Number(starFilter)
+      list = list.filter((q) => (q.starRating ?? 0) >= min)
+    }
     if (tagFilter) list = list.filter((q) => q.tags.toLowerCase().split(',').map((t) => t.trim()).includes(tagFilter))
     if (search.trim()) {
       const s = search.toLowerCase()
@@ -87,8 +106,17 @@ export default function QuestionBank({
           q.tags.toLowerCase().includes(s)
       )
     }
-    return list
-  }, [questions, topic, difficulty, statusFilter, tagFilter, search])
+
+    const diffRank: Record<string, number> = { EASY: 0, MEDIUM: 1, HARD: 2 }
+    const sorted = [...list]
+    if (sortBy === 'newest') sorted.sort((a, b) => b.id - a.id)
+    else if (sortBy === 'oldest') sorted.sort((a, b) => a.id - b.id)
+    else if (sortBy === 'az') sorted.sort((a, b) => a.question.localeCompare(b.question))
+    else if (sortBy === 'difficult') sorted.sort((a, b) => (diffRank[b.difficulty] ?? 1) - (diffRank[a.difficulty] ?? 1))
+    else if (sortBy === 'easy') sorted.sort((a, b) => (diffRank[a.difficulty] ?? 1) - (diffRank[b.difficulty] ?? 1))
+    else if (sortBy === 'stars') sorted.sort((a, b) => (b.starRating ?? 0) - (a.starRating ?? 0))
+    return sorted
+  }, [questions, topic, difficulty, statusFilter, tagFilter, starFilter, sortBy, search])
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -139,15 +167,22 @@ export default function QuestionBank({
         <div className="flex flex-wrap items-center gap-2">
           <ListFilter className="h-4 w-4 text-muted-foreground" />
           <Select value={topic} onValueChange={setTopic}>
-            <SelectTrigger className="w-[160px] sm:w-[190px] h-9 text-sm">
+            <SelectTrigger className="w-[170px] sm:w-[200px] h-9 text-sm">
               <SelectValue placeholder="Topic" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Topics</SelectItem>
-              {topics.map((t) => (
-                <SelectItem key={t.id} value={String(t.id)}>
-                  {t.name}
-                </SelectItem>
+              {topicsByCategory.map(([cat, list]) => (
+                <SelectGroup key={cat}>
+                  <SelectLabel className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                    {cat}
+                  </SelectLabel>
+                  {list.map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)} className="text-[13px]">
+                      {t.name} ({t.totalQuestions})
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>
@@ -174,6 +209,37 @@ export default function QuestionBank({
               <SelectItem value="REVISE">↻ Revise</SelectItem>
               <SelectItem value="BOOKMARK">★ Saved</SelectItem>
               <SelectItem value="none">○ New</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={starFilter} onValueChange={setStarFilter}>
+            <SelectTrigger className="w-[110px] h-9 text-sm">
+              <Star className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+              <SelectValue placeholder="Stars" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Any rating</SelectItem>
+              <SelectItem value="1">★ 1+ stars</SelectItem>
+              <SelectItem value="2">★★ 2+ stars</SelectItem>
+              <SelectItem value="3">★★★ 3+ stars</SelectItem>
+              <SelectItem value="4">★★★★ 4+ stars</SelectItem>
+              <SelectItem value="5">★★★★★ 5 stars</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={sortBy} onValueChange={setSortBy}>
+            <SelectTrigger className="w-[140px] h-9 text-sm">
+              <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Sort" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">Default order</SelectItem>
+              <SelectItem value="newest">Newest first</SelectItem>
+              <SelectItem value="oldest">Oldest first</SelectItem>
+              <SelectItem value="az">A → Z</SelectItem>
+              <SelectItem value="difficult">Hardest first</SelectItem>
+              <SelectItem value="easy">Easiest first</SelectItem>
+              <SelectItem value="stars">Top rated</SelectItem>
             </SelectContent>
           </Select>
 
@@ -207,7 +273,7 @@ export default function QuestionBank({
         <p className="text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">{filtered.length}</span> questions
         </p>
-        {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all') && (
+        {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || starFilter !== 'all' || sortBy !== 'default') && (
           <button
             onClick={() => {
               setSearch('')
@@ -215,6 +281,8 @@ export default function QuestionBank({
               setTopic('all')
               setDifficulty('all')
               setStatusFilter('all')
+              setStarFilter('all')
+              setSortBy('default')
             }}
             className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
           >

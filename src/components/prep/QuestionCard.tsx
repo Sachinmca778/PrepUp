@@ -18,6 +18,7 @@ import {
   Hand,
   Copy,
   Loader2,
+  Star,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -71,12 +72,34 @@ export default function QuestionCard({
   const [aiLoading, setAiLoading] = useState<AiActionKey | null>(null)
   const [aiResult, setAiResult] = useState<{ action: AiActionKey; label: string; text: string } | null>(null)
   const [aiApplying, setAiApplying] = useState(false)
+  const [starSaving, setStarSaving] = useState(false)
   const { pick, lang } = useLang()
   const { toast } = useToast()
   const status = question.progress?.status
 
   const setStatus = (s: string) => {
     onProgressUpdate(question.id, status === s ? 'CLEAR' : s)
+  }
+
+  const setStars = async (n: number) => {
+    if (starSaving) return
+    const next = question.starRating === n ? null : n
+    setStarSaving(true)
+    try {
+      const res = await fetch(`/api/questions/${question.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ starRating: next }),
+      })
+      if (!res.ok) throw new Error()
+      const updated: Question = await res.json()
+      onQuestionUpdated(updated)
+      toast({ title: next ? `Marked ${n} star${n > 1 ? 's' : ''} — filterable in Questions` : 'Rating cleared' })
+    } catch {
+      toast({ title: 'Failed to save rating', variant: 'destructive' })
+    } finally {
+      setStarSaving(false)
+    }
   }
 
   const addNote = async () => {
@@ -199,6 +222,13 @@ export default function QuestionCard({
           {status === 'LEARNED' && <Badge className="text-xs bg-emerald-600 text-white">✓ Learned</Badge>}
           {status === 'REVISE' && <Badge className="text-xs bg-amber-600 text-white">↻ Revise</Badge>}
           {status === 'BOOKMARK' && <Badge className="text-xs bg-zinc-700 text-white">★ Saved</Badge>}
+          {question.starRating != null && question.starRating > 0 && (
+            <Badge className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-0 gap-0.5">
+              {Array.from({ length: question.starRating }).map((_, i) => (
+                <Star key={i} className="h-3 w-3 fill-amber-500 text-amber-500" />
+              ))}
+            </Badge>
+          )}
           {question.tags &&
             question.tags
               .split(',')
@@ -313,6 +343,41 @@ export default function QuestionCard({
                   <CodeBlock code={question.codeExample} />
                 </div>
               )}
+
+              {/* importance rating */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <Star className="h-3.5 w-3.5 text-amber-500" />
+                  My rating:
+                </span>
+                <div className="flex gap-0.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      onClick={() => setStars(n)}
+                      disabled={starSaving}
+                      className="p-0.5 rounded transition-transform hover:scale-125 disabled:opacity-50"
+                      aria-label={`Rate ${n} star${n > 1 ? 's' : ''}`}
+                      title={n === 5 ? '5 stars — must revise before interview' : `${n} star${n > 1 ? 's' : ''}`}
+                    >
+                      <Star
+                        className={`h-[18px] w-[18px] transition-colors ${
+                          (question.starRating ?? 0) >= n
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-muted-foreground/40 hover:text-amber-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] text-muted-foreground">
+                  {question.starRating
+                    ? question.starRating >= 4
+                      ? 'High priority — shows in 4★+ filter'
+                      : 'Rated — filterable in Questions'
+                    : 'Mark importance (1–5) — filter them later'}
+                </span>
+              </div>
 
               <div className="flex flex-wrap gap-2 pt-1">
                 {Object.entries(statusConfig).map(([key, cfg]) => {

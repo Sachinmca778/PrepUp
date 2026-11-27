@@ -5,7 +5,9 @@ export type Topic = {
   color: string
   icon: string
   order: number
+  category: string
   totalQuestions: number
+  mcqCount: number
   learned: number
   revise: number
   due: number
@@ -16,6 +18,7 @@ export type TopicStats = {
   name: string
   color: string
   icon: string
+  category?: string
   total: number
   learned: number
   revise: number
@@ -71,9 +74,53 @@ export type Question = {
   tags: string
   codeExample: string | null
   difficulty: 'EASY' | 'MEDIUM' | 'HARD'
-  topic: { id: number; name: string; color: string; icon: string }
+  starRating: number | null
+  topic: { id: number; name: string; color: string; icon: string; category?: string }
   progress: ProgressInfo | null
   notes: Note[]
+}
+
+// ---------------- MCQ ----------------
+
+export type McqQuestion = {
+  id: number
+  question: string
+  optionA: string
+  optionB: string
+  optionC: string
+  optionD: string
+  codeExample: string | null
+  difficulty: string
+  tags: string
+  topic: { id: number; name: string; color: string; icon: string; category: string }
+}
+
+export type McqCheckResult = {
+  questionId: number
+  correct: boolean
+  correctIndex: number
+  explanation: string | null
+  explanationHi: string | null
+}
+
+export type McqSubmitResult = {
+  attemptId: number
+  total: number
+  answered: number
+  correct: number
+  scorePct: number
+  timeTakenSec: number
+  xpGained: number
+  totalXp: number
+  level: LevelInfo
+  results: {
+    questionId: number
+    choice: number | null
+    correctIndex: number | null
+    correct: boolean
+    explanation: string | null
+    explanationHi: string | null
+  }[]
 }
 
 export type StudyCard = {

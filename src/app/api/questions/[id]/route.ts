@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 export const dynamic = 'force-dynamic'
 
 const questionInclude = {
-  topic: { select: { id: true, name: true, color: true, icon: true } },
+  topic: { select: { id: true, name: true, color: true, icon: true, category: true } },
   progress: true,
   notes: { orderBy: { createdAt: 'desc' as const } },
 }
@@ -31,6 +31,10 @@ export async function PATCH(
     if ('codeExample' in body) data.codeExample = body.codeExample?.trim() || null
     if (typeof body.difficulty === 'string') data.difficulty = body.difficulty
     if (body.topicId) data.topicId = Number(body.topicId)
+    if ('starRating' in body) {
+      const sr = Number(body.starRating)
+      data.starRating = Number.isFinite(sr) && sr >= 1 && sr <= 5 ? Math.round(sr) : null
+    }
 
     const updated = await db.question.update({
       where: { id: Number(id) },

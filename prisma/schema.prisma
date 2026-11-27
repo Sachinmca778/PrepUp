@@ -14,9 +14,11 @@ model Topic {
   color       String        @default("emerald")
   icon        String        @default("book")
   order       Int           @default(0)
+  category    String        @default("General")
   createdAt   DateTime      @default(now())
   questions   Question[]
   attempts    QuizAttempt[]
+  mcqQuestions McqQuestion[]
 }
 
 model Question {
@@ -34,11 +36,32 @@ model Question {
   tags        String    @default("")
   codeExample String?
   difficulty  String       @default("MEDIUM")
+  starRating  Int?
   createdAt   DateTime     @default(now())
   progress    Progress?
   notes       Note[]
   highlights  Highlight[]
   reviewLogs  ReviewLog[]
+}
+
+model McqQuestion {
+  id          Int      @id @default(autoincrement())
+  topicId     Int
+  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  question    String
+  optionA     String
+  optionB     String
+  optionC     String
+  optionD     String
+  correctIndex Int     @default(0)
+  explanation String?
+  explanationHi String?
+  codeExample String?
+  difficulty  String   @default("MEDIUM")
+  tags        String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([topicId])
 }
 
 model Highlight {
@@ -81,6 +104,7 @@ model QuizAttempt {
   totalQuestions Int
   correct        Int
   timeTakenSec   Int
+  mode           String   @default("MOCK")
   createdAt      DateTime @default(now())
 }
 

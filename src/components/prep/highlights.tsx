@@ -185,11 +185,57 @@ export function useQuestionHighlights(questionId: number | undefined) {
 // ---------------- component ----------------
 
 type MenuState =
-  | { mode: 'sel'; x: number; y: number; text: string; multiBlock: boolean }
+  | { mode: 'sel'; x: number; y: number; text: string; blockTexts: string[] }
   | { mode: 'mark'; x: number; y: number; id: number; text: string; color: string }
   | null
 
 const BLOCK_SELECTOR = 'p, li, td, th, h1, h2, h3, h4, h5, pre'
+
+/**
+ * Split a selection into per-block texts so a selection spanning several
+ * paragraphs behaves like a real document highlighter: every paragraph gets
+ * its own mark.
+ *
+ * NOTE on compareBoundaryPoints (DOM spec naming is confusing):
+ *   START_TO_END compares THIS range's END with the other's START
+ *   END_TO_START compares THIS range's START with the other's END
+ */
+function getPerBlockTexts(content: HTMLElement, sel: Range): { texts: string[]; full: string } {
+  const blocks = Array.from(content.querySelectorAll(BLOCK_SELECTOR)) as HTMLElement[]
+  const texts: string[] = []
+
+  // selection intersects block  <=>  sel.start < block.end  AND  sel.end > block.start
+  const intersectsBlock = (block: Range) =>
+    sel.compareBoundaryPoints(Range.END_TO_START, block) < 0 &&
+    sel.compareBoundaryPoints(Range.START_TO_END, block) > 0
+
+  for (const blockEl of blocks) {
+    const blockRange = document.createRange()
+    blockRange.selectNodeContents(blockEl)
+    if (!intersectsBlock(blockRange)) continue
+
+    const r = document.createRange()
+    // start = later of (selection start, block start)
+    if (sel.compareBoundaryPoints(Range.START_TO_START, blockRange) >= 0) {
+      r.setStart(sel.startContainer, sel.startOffset)
+    } else {
+      r.setStart(blockEl, 0)
+    }
+    // end = earlier of (selection end, block end)
+    if (sel.compareBoundaryPoints(Range.END_TO_END, blockRange) <= 0) {
+      r.setEnd(sel.endContainer, sel.endOffset)
+    } else {
+      r.setEnd(blockEl, blockEl.childNodes.length)
+    }
+    const text = r.toString().replace(/\s+/g, ' ').trim()
+    if (text.length >= 2 && text.length <= 400) texts.push(text)
+  }
+
+  const full = sel.toString().replace(/\s+/g, ' ').trim()
+  // if no block boundaries matched (rare), fall back to the whole selection
+  if (texts.length === 0 && full.length >= 2 && full.length <= 400) texts.push(full)
+  return { texts: [...new Set(texts)], full }
+}
 
 export function useEverHighlighted(): boolean {
   return useSyncExternalStore(
@@ -251,7 +297,7 @@ export default function Highlightable({
       if (!content.contains(range.commonAncestorContainer)) return
       const rawText = sel.toString()
       const text = rawText.replace(/\s+/g, ' ').trim()
-      if (!text || text.length < 2 || text.length > 400) return
+      if (!text || text.length < 2 || text.length > 900) return
       const anchor =
         range.commonAncestorContainer.nodeType === 3
           ? range.commonAncestorContainer.parentElement
@@ -259,10 +305,9 @@ export default function Highlightable({
       // only bail for genuinely interactive elements — a card wrapper with
       // role="button" (flashcards) must still allow text selection
       if (anchor?.closest('button, a, input, textarea, select')) return
-      // only single-block selections can be marked (p, li, td...)
-      const inOneBlock = !!anchor?.closest(BLOCK_SELECTOR)
       const rect = range.getBoundingClientRect()
-      setMenu({ mode: 'sel', x: rect.left + rect.width / 2, y: rect.top, text, multiBlock: !inOneBlock })
+      const { texts } = getPerBlockTexts(content as HTMLElement, range)
+      setMenu({ mode: 'sel', x: rect.left + rect.width / 2, y: rect.top, text, blockTexts: texts })
     }
     document.addEventListener('selectionchange', onSelect)
     return () => document.removeEventListener('selectionchange', onSelect)
@@ -320,18 +365,24 @@ export default function Highlightable({
   )
 
   const applyColor = async (color: string) => {
-    if (!questionId || !menu || menu.mode !== 'sel' || menu.multiBlock) return
-    const text = menu.text
+    if (!questionId || !menu || menu.mode !== 'sel' || menu.blockTexts.length === 0) return
+    const texts = menu.blockTexts
     setMenu(null)
     window.getSelection()?.removeAllRanges()
-    const ok = await add(questionId, field, text, color)
-    if (ok) {
+    let ok = 0
+    for (const t of texts) {
+      if (await add(questionId, field, t, color)) ok++
+    }
+    if (ok > 0) {
       try {
         localStorage.setItem('preppup-hl-seen', '1')
       } catch {
         /* ignore */
       }
       window.dispatchEvent(new CustomEvent('preppup-hl-created'))
+      if (ok < texts.length) {
+        toast({ title: `Highlighted ${ok}/${texts.length} sections` })
+      }
     } else {
       toast({ title: 'Could not save highlight', variant: 'destructive' })
     }
@@ -377,7 +428,7 @@ export default function Highlightable({
       {hint && !ever && totalCount === 0 && (
         <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground/80 select-none">
           <Highlighter className="h-3 w-3 text-amber-500" />
-          Tip: select any text to highlight it in your favourite color
+          Tip: select any text — even across paragraphs — to highlight it like a document
         </p>
       )}
 
@@ -408,74 +459,73 @@ export default function Highlightable({
             onMouseDown={stop}
             onClick={stop}
           >
-            {menu.mode === 'sel' && menu.multiBlock ? (
-              <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground whitespace-nowrap">
-                One paragraph or bullet at a time 🙂
-              </p>
-            ) : (
-              <div className="flex items-center gap-1">
-                {menu.mode === 'sel' ? (
-                  <>
-                    {HL_COLOR_KEYS.map((c) => (
-                      <button
-                        key={c}
-                        aria-label={`Highlight ${HL_COLORS[c].label}`}
-                        title={`Highlight ${HL_COLORS[c].label}`}
-                        className={`h-7 w-7 rounded-full ${HL_COLORS[c].dot} transition-transform hover:scale-110 ring-2 ring-transparent hover:ring-foreground/20`}
-                        onClick={() => applyColor(c)}
-                      />
-                    ))}
-                    <span className="mx-0.5 h-5 w-px bg-border" />
+            <div className="flex items-center gap-1">
+              {menu.mode === 'sel' ? (
+                <>
+                  {menu.blockTexts.length > 1 && (
+                    <span className="px-1.5 text-[10px] font-semibold text-muted-foreground whitespace-nowrap self-center">
+                      {menu.blockTexts.length} sections
+                    </span>
+                  )}
+                  {HL_COLOR_KEYS.map((c) => (
                     <button
-                      aria-label="Copy selected text"
-                      title="Copy"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-muted"
-                      onClick={() => copyText(menu.text)}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {HL_COLOR_KEYS.map((c) => (
-                      <button
-                        key={c}
-                        aria-label={`Recolor ${HL_COLORS[c].label}`}
-                        title={HL_COLORS[c].label}
-                        className={`h-7 w-7 rounded-full ${HL_COLORS[c].dot} transition-transform hover:scale-110 ${
-                          menu.color === c ? 'ring-2 ring-foreground/50 ring-offset-1' : 'ring-2 ring-transparent'
-                        }`}
-                        onClick={() => recolorMark(c)}
-                      />
-                    ))}
-                    <span className="mx-0.5 h-5 w-px bg-border" />
+                      key={c}
+                      aria-label={`Highlight ${HL_COLORS[c].label}`}
+                      title={`Highlight ${HL_COLORS[c].label}${menu.blockTexts.length > 1 ? ` (${menu.blockTexts.length} sections)` : ''}`}
+                      className={`h-7 w-7 rounded-full ${HL_COLORS[c].dot} transition-transform hover:scale-110 ring-2 ring-transparent hover:ring-foreground/20`}
+                      onClick={() => applyColor(c)}
+                    />
+                  ))}
+                  <span className="mx-0.5 h-5 w-px bg-border" />
+                  <button
+                    aria-label="Copy selected text"
+                    title="Copy"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-muted"
+                    onClick={() => copyText(menu.text)}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  {HL_COLOR_KEYS.map((c) => (
                     <button
-                      aria-label="Copy highlighted text"
-                      title="Copy"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-muted"
-                      onClick={() => copyText(menu.text)}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      aria-label="Remove highlight"
-                      title="Remove highlight"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
-                      onClick={removeMark}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      aria-label="Close"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-muted"
-                      onClick={() => setMenu(null)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+                      key={c}
+                      aria-label={`Recolor ${HL_COLORS[c].label}`}
+                      title={HL_COLORS[c].label}
+                      className={`h-7 w-7 rounded-full ${HL_COLORS[c].dot} transition-transform hover:scale-110 ${
+                        menu.color === c ? 'ring-2 ring-foreground/50 ring-offset-1' : 'ring-2 ring-transparent'
+                      }`}
+                      onClick={() => recolorMark(c)}
+                    />
+                  ))}
+                  <span className="mx-0.5 h-5 w-px bg-border" />
+                  <button
+                    aria-label="Copy highlighted text"
+                    title="Copy"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-muted"
+                    onClick={() => copyText(menu.text)}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    aria-label="Remove highlight"
+                    title="Remove highlight"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                    onClick={removeMark}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    aria-label="Close"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-muted"
+                    onClick={() => setMenu(null)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+            </div>
           </div>,
           document.body
         )}

@@ -16,6 +16,7 @@ import {
   BarChart3,
   Sparkles,
   Crosshair,
+  ListChecks,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -371,7 +372,14 @@ export default function Dashboard({
       </Card>
 
       {/* quick actions */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <button
+          onClick={() => onGoTo('mcq')}
+          className="flex items-center gap-2.5 rounded-xl border-2 border-teal-500/50 bg-teal-50/50 dark:bg-teal-950/20 p-4 hover:border-teal-500 transition-colors"
+        >
+          <ListChecks className="h-5 w-5 text-teal-600" />
+          <span className="text-sm font-semibold">MCQ Test</span>
+        </button>
         <button
           onClick={() => onGoTo('questions')}
           className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
@@ -402,7 +410,7 @@ export default function Dashboard({
         </button>
         <button
           onClick={() => onGoTo('insights')}
-          className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors col-span-2 sm:col-span-1"
+          className="flex items-center gap-2.5 rounded-xl border p-4 hover:border-emerald-400 transition-colors"
         >
           <BarChart3 className="h-5 w-5 text-violet-600" />
           <span className="text-sm font-medium">Insights</span>

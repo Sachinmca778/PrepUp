@@ -37,20 +37,37 @@ import { qa10 } from './qa10'
 import { qa11 } from './qa11'
 import { qa12 } from './qa12'
 import { qa13 } from './qa13'
+// SQL MCQ practice pack
+import { sqlMcqTopic, sqlMcqs } from './sqlmcq'
 
-export const springBootContent: SeedTopic[] = [...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7, ...s8, ...s9, ...s10]
+const CATEGORY_BACKEND = 'Backend Development'
+const CATEGORY_DSA = 'DSA & Problem Solving'
+const CATEGORY_QA = 'QA Engineering'
+
+export const springBootContent: SeedTopic[] = [...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7, ...s8, ...s9, ...s10].map(
+  (t) => ({ ...t, category: CATEGORY_BACKEND })
+)
 
 export const dsaContent: SeedTopic[] = [
   ...dsa1, ...dsa2, ...dsa3, ...dsa4, ...dsa5, ...dsa6, ...dsa7, ...dsa8, ...dsa9, ...dsa10, ...dsa11,
-]
+].map((t) => ({ ...t, category: CATEGORY_DSA }))
 
 const qaExtraMaps: Record<string, SeedQuestion[]>[] = [qa9, qa10, qa11, qa12, qa13]
 
 const qaBase: SeedTopic[] = [...qa1, ...qa2, ...qa3, ...qa4, ...qa5, ...qa6, ...qa7, ...qa8]
 
-export const qaContent: SeedTopic[] = qaBase.map((t) => {
-  const extra = qaExtraMaps.flatMap((m) => m[t.name] ?? [])
-  return extra.length ? { ...t, questions: [...t.questions, ...extra] } : t
-})
+export const qaContent: SeedTopic[] = qaBase
+  .map((t) => {
+    const extra = qaExtraMaps.flatMap((m) => m[t.name] ?? [])
+    return extra.length ? { ...t, questions: [...t.questions, ...extra] } : t
+  })
+  .map((t) => ({ ...t, category: CATEGORY_QA }))
 
-export const allContent: SeedTopic[] = [...springBootContent, ...dsaContent, ...qaContent]
+export { sqlMcqTopic, sqlMcqs }
+
+export const allContent: SeedTopic[] = [
+  ...springBootContent,
+  ...dsaContent,
+  ...qaContent,
+  { ...sqlMcqTopic, questions: [] },
+]

@@ -12,6 +12,7 @@ import {
   StickyNote,
   Settings,
   MoreHorizontal,
+  ListChecks,
 } from 'lucide-react'
 import {
   Sheet,
@@ -26,6 +27,7 @@ export const NAV_ITEMS = [
   { key: 'topics', label: 'Topics', icon: FolderOpen },
   { key: 'questions', label: 'Questions', icon: BookOpen },
   { key: 'study', label: 'Smart Study', icon: Zap },
+  { key: 'mcq', label: 'MCQ Test', icon: ListChecks },
   { key: 'cards', label: 'Cards', icon: Layers },
   { key: 'games', label: 'Games', icon: Gamepad2 },
   { key: 'insights', label: 'Insights', icon: BarChart3 },
@@ -33,7 +35,7 @@ export const NAV_ITEMS = [
   { key: 'settings', label: 'Settings', icon: Settings },
 ] as const
 
-const PRIMARY = ['dashboard', 'study', 'cards', 'games'] as const
+const PRIMARY = ['dashboard', 'study', 'mcq', 'games'] as const
 
 export default function BottomNav({
   active,

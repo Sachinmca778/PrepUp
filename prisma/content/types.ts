@@ -20,5 +20,20 @@ export interface SeedTopic {
   color: string
   icon: string
   order: number
+  category?: string
   questions: SeedQuestion[]
+}
+
+export interface SeedMcqQuestion {
+  question: string
+  optionA: string
+  optionB: string
+  optionC: string
+  optionD: string
+  correctIndex: number
+  explanation?: string
+  explanationHi?: string
+  codeExample?: string
+  difficulty: Difficulty
+  tags?: string
 }

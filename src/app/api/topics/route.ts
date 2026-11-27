@@ -12,6 +12,7 @@ export async function GET() {
         questions: {
           include: { progress: { select: { status: true, nextReviewAt: true } } },
         },
+        _count: { select: { mcqQuestions: true } },
       },
     })
 
@@ -31,7 +32,9 @@ export async function GET() {
         color: t.color,
         icon: t.icon,
         order: t.order,
+        category: t.category,
         totalQuestions: t.questions.length,
+        mcqCount: t._count.mcqQuestions,
         learned,
         revise,
         due,
@@ -59,6 +62,7 @@ export async function POST(req: NextRequest) {
         color: body.color || 'emerald',
         icon: body.icon || 'book',
         order: (last?.order ?? 0) + 1,
+        category: body.category?.trim() || 'General',
       },
     })
     return NextResponse.json(topic, { status: 201 })
