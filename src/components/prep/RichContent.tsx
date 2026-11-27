@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, type ReactNode } from 'react'
+import { useHL, HL_COLORS, type HighlightItem } from './highlights'
 
 /**
  * Lightweight rich-text renderer for answers & explanations.
@@ -15,6 +16,10 @@ import { Fragment, type ReactNode } from 'react'
  *   **bold**             -> strong emphasis
  *   ==highlight==        -> marker highlight (yellow)
  *   ~code~               -> inline code chip
+ *
+ * User highlights (from the Highlightable wrapper context) are matched
+ * against the rendered text of each block and wrapped in colored <mark>
+ * elements — pure React rendering, no DOM surgery.
  */
 
 type Block =
@@ -184,38 +189,160 @@ function parseBlocks(src: string): Block[] {
 const INLINE_RE =
   /(\*\*[^*\n]+\*\*|==[^\s=](?:[^=\n]|=(?!=))*(?<![\s=])==|~[^\s~](?:[^~\n]*[^\s~])?~)/g
 
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+type SegCls = 'plain' | 'bold' | 'em' | 'code'
+type Seg = { text: string; cls: SegCls; userHl?: HighlightItem }
+
+function parseInlineSegs(text: string): Seg[] {
   const parts = text.split(INLINE_RE).filter((p) => p !== '')
-  return parts.map((p, idx) => {
-    const key = `${keyPrefix}-${idx}`
+  const segs: Seg[] = []
+  for (const p of parts) {
     if (p.length > 4 && p.startsWith('**') && p.endsWith('**')) {
-      return (
-        <strong key={key} className="font-bold text-foreground">
-          {p.slice(2, -2)}
-        </strong>
-      )
+      segs.push({ text: p.slice(2, -2), cls: 'bold' })
+    } else if (p.length > 4 && p.startsWith('==') && p.endsWith('==')) {
+      segs.push({ text: p.slice(2, -2), cls: 'em' })
+    } else if (p.length > 2 && p.startsWith('~') && p.endsWith('~')) {
+      segs.push({ text: p.slice(1, -1), cls: 'code' })
+    } else {
+      segs.push({ text: p, cls: 'plain' })
     }
-    if (p.length > 4 && p.startsWith('==') && p.endsWith('==')) {
-      return (
-        <mark
-          key={key}
-          className="rounded-sm bg-yellow-200/90 px-1 font-semibold text-amber-950 dark:bg-yellow-400/25 dark:text-yellow-100"
-        >
-          {p.slice(2, -2)}
-        </mark>
-      )
+  }
+  return segs
+}
+
+/**
+ * Match user highlights against the *rendered* text of one block item
+ * (markers stripped, segments joined). Whitespace runs are normalized so a
+ * selection made across a bold/code boundary still matches. Overlapping
+ * highlights are resolved longest-first; only the first occurrence per
+ * highlight is marked.
+ */
+function applyUserHl(segs: Seg[], hls: HighlightItem[]): Seg[] {
+  if (!hls.length || !segs.length) return segs
+  const full = segs.map((s) => s.text).join('')
+  if (!full) return segs
+
+  // normalized string + index map (collapse whitespace runs to single space)
+  const mapIdx: number[] = []
+  let norm = ''
+  for (let i = 0; i < full.length; i++) {
+    const ch = full[i]
+    if (/\s/.test(ch)) {
+      if (norm.length && norm[norm.length - 1] === ' ') continue
+      norm += ' '
+      mapIdx.push(i)
+    } else {
+      norm += ch
+      mapIdx.push(i)
     }
-    if (p.length > 2 && p.startsWith('~') && p.endsWith('~')) {
+  }
+  mapIdx.push(full.length)
+
+  const ranges: { start: number; end: number; hl: HighlightItem }[] = []
+  for (const hl of [...hls].sort((a, b) => b.text.length - a.text.length)) {
+    const needle = hl.text.replace(/\s+/g, ' ').trim()
+    if (needle.length < 2) continue
+    const ni = norm.indexOf(needle)
+    if (ni === -1) continue
+    const start = mapIdx[ni]
+    const end = mapIdx[ni + needle.length - 1] + 1
+    if (ranges.some((r) => start < r.end && end > r.start)) continue
+    ranges.push({ start, end, hl })
+  }
+  if (!ranges.length) return segs
+
+  const out: Seg[] = []
+  let pos = 0
+  for (const s of segs) {
+    const sEnd = pos + s.text.length
+    const hits = ranges.filter((r) => r.start < sEnd && r.end > pos).sort((a, b) => a.start - b.start)
+    if (!hits.length) {
+      out.push(s)
+      continue
+    }
+    let cursor = pos
+    for (const r of hits) {
+      const rStart = Math.max(r.start, pos)
+      const rEnd = Math.min(r.end, sEnd)
+      if (rStart > cursor) out.push({ text: full.slice(cursor, rStart), cls: s.cls })
+      out.push({ text: full.slice(rStart, rEnd), cls: s.cls, userHl: r.hl })
+      cursor = rEnd
+    }
+    if (cursor < sEnd) out.push({ text: full.slice(cursor, sEnd), cls: s.cls })
+    pos = sEnd
+  }
+  return out
+}
+
+function UserMark({
+  hl,
+  onClick,
+  children,
+}: {
+  hl: HighlightItem
+  onClick?: (e: React.MouseEvent, hl: HighlightItem) => void
+  children: ReactNode
+}) {
+  return (
+    <mark
+      data-hl={hl.id}
+      className={`cursor-pointer transition-colors ${HL_COLORS[hl.color]?.mark ?? HL_COLORS.yellow.mark}`}
+      onClick={(e) => onClick?.(e, hl)}
+      title="Click to change color or remove"
+    >
+      {children}
+    </mark>
+  )
+}
+
+function renderSegs(
+  segs: Seg[],
+  keyPrefix: string,
+  onMarkClick?: (e: React.MouseEvent, hl: HighlightItem) => void
+): ReactNode[] {
+  return segs.map((s, i) => {
+    const key = `${keyPrefix}-${i}`
+    if (s.cls === 'code') {
       return (
         <code
           key={key}
           className="rounded bg-black/[0.06] px-1.5 py-0.5 font-mono text-[0.82em] font-medium dark:bg-white/10"
         >
-          {p.slice(1, -1)}
+          {s.userHl ? (
+            <UserMark hl={s.userHl} onClick={onMarkClick}>
+              {s.text}
+            </UserMark>
+          ) : (
+            s.text
+          )}
         </code>
       )
     }
-    return <Fragment key={key}>{p}</Fragment>
+    let inner: ReactNode = s.text
+    if (s.userHl) {
+      inner = (
+        <UserMark hl={s.userHl} onClick={onMarkClick}>
+          {s.text}
+        </UserMark>
+      )
+    }
+    if (s.cls === 'bold') {
+      return (
+        <strong key={key} className="font-bold text-foreground">
+          {inner}
+        </strong>
+      )
+    }
+    if (s.cls === 'em') {
+      return (
+        <mark
+          key={key}
+          className="rounded-sm bg-yellow-200/90 px-1 font-semibold text-amber-950 dark:bg-yellow-400/25 dark:text-yellow-100"
+        >
+          {inner}
+        </mark>
+      )
+    }
+    return <Fragment key={key}>{inner}</Fragment>
   })
 }
 
@@ -228,7 +355,14 @@ export default function RichContent({
   compact?: boolean
   className?: string
 }) {
+  const hlCtx = useHL()
   if (!content) return null
+  const hls = hlCtx?.items ?? []
+  const onMarkClick = hlCtx?.onMarkClick
+
+  const renderInline = (text: string, keyPrefix: string) =>
+    renderSegs(applyUserHl(parseInlineSegs(text), hls), keyPrefix, onMarkClick)
+
   const blocks = parseBlocks(content)
   const gap = compact ? 'space-y-2' : 'space-y-2.5'
   const textCls = compact ? 'text-xs sm:text-[13px]' : 'text-sm'

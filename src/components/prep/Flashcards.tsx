@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronLeft,
@@ -24,6 +24,7 @@ import {
 import CodeBlock from './CodeBlock'
 import DiagramBlock from './DiagramBlock'
 import RichContent from './RichContent'
+import Highlightable from './highlights'
 import { useLang } from './lang'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import type { Question, Topic } from './types'
@@ -41,6 +42,7 @@ export default function Flashcards({
   const [difficulty, setDifficulty] = useState('all')
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  const touchStart = useRef<{ x: number; y: number; t: number } | null>(null)
   const { pick } = useLang()
   const [order, setOrder] = useState<number[] | null>(null)
   const [speaking, setSpeaking] = useState(false)
@@ -100,6 +102,27 @@ export default function Flashcards({
     const text = flipped ? `${current.question}. ${current.answer}` : current.question
     const ok = speakText(text, () => setSpeaking(false))
     setSpeaking(ok)
+  }
+
+  // swipe left/right on touch devices
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    touchStart.current = { x: t.clientX, y: t.clientY, t: Date.now() }
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = touchStart.current
+    touchStart.current = null
+    if (!s || deck.length === 0) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - s.x
+    const dy = t.clientY - s.y
+    const dt = Date.now() - s.t
+    if (dt > 700 || Math.abs(dx) < 60 || Math.abs(dy) > 50) return
+    // ignore swipes that ended in a text selection
+    const sel = window.getSelection()
+    if (sel && sel.toString().trim().length > 0) return
+    if (dx < 0) next()
+    else prev()
   }
 
   // keyboard: arrows to navigate, space/enter to flip
@@ -237,9 +260,18 @@ export default function Flashcards({
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.18 }}
               >
-                <button
-                  onClick={() => setFlipped(!flipped)}
-                  className="relative w-full block cursor-pointer focus:outline-none"
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    // don't flip while the user is selecting text to highlight
+                    const sel = window.getSelection()
+                    if (sel && sel.toString().trim().length > 0) return
+                    setFlipped(!flipped)
+                  }}
+                  onTouchStart={onTouchStart}
+                  onTouchEnd={onTouchEnd}
+                  className="relative w-full block cursor-pointer focus:outline-none select-text [touch-action:pan-y]"
                   aria-label={flipped ? 'Show question' : 'Show answer'}
                 >
                   <motion.div
@@ -294,7 +326,12 @@ export default function Flashcards({
                           {current?.question}
                         </p>
                       ) : (
-                        <RichContent compact content={current ? pick(current.answer, current.answerHi) : null} />
+                        <Highlightable
+                          questionId={current?.id}
+                          field="answer"
+                        >
+                          <RichContent compact content={current ? pick(current.answer, current.answerHi) : null} />
+                        </Highlightable>
                       )}
                       {!reverse && current?.hint && (
                         <div className="mt-3 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900 p-3">
@@ -312,11 +349,16 @@ export default function Flashcards({
                       )}
                       {!reverse && pick(current?.explanation, current?.explanationHi) && (
                         <div className="mt-3 rounded-lg bg-white/70 dark:bg-black/30 p-3">
-                          <RichContent
-                            compact
-                            content={pick(current.explanation, current.explanationHi)}
-                            className="text-amber-900 dark:text-amber-100/90"
-                          />
+                          <Highlightable
+                            questionId={current?.id}
+                            field="explanation"
+                          >
+                            <RichContent
+                              compact
+                              content={pick(current.explanation, current.explanationHi)}
+                              className="text-amber-900 dark:text-amber-100/90"
+                            />
+                          </Highlightable>
                         </div>
                       )}
                       {!reverse && current?.diagram && (
@@ -331,7 +373,7 @@ export default function Flashcards({
                       )}
                     </div>
                   </motion.div>
-                </button>
+                </div>
               </motion.div>
             </AnimatePresence>
           </div>

@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast'
 import CodeBlock from './CodeBlock'
 import DiagramBlock from './DiagramBlock'
 import RichContent from './RichContent'
+import Highlightable from './highlights'
 import QuestionFormDialog from './QuestionFormDialog'
 import { useLang } from './lang'
 import { colorStyle, difficultyStyle } from './helpers'
@@ -252,7 +253,13 @@ export default function QuestionCard({
                     </span>
                   )}
                 </h4>
-                <RichContent content={pick(question.answer, question.answerHi)} className="text-foreground/90" />
+                <Highlightable
+                  questionId={question.id}
+                  field="answer"
+                  meta
+                >
+                  <RichContent content={pick(question.answer, question.answerHi)} className="text-foreground/90" />
+                </Highlightable>
               </div>
 
               {pick(question.explanation, question.explanationHi) && (
@@ -260,10 +267,15 @@ export default function QuestionCard({
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">
                     {lang === 'hi' && question.explanationHi ? 'Simple Samjhaana (Hinglish)' : 'Simple Explanation'}
                   </h4>
-                  <RichContent
-                    content={pick(question.explanation, question.explanationHi)}
-                    className="text-amber-900 dark:text-amber-100/90"
-                  />
+                  <Highlightable
+                    questionId={question.id}
+                    field="explanation"
+                  >
+                    <RichContent
+                      content={pick(question.explanation, question.explanationHi)}
+                      className="text-amber-900 dark:text-amber-100/90"
+                    />
+                  </Highlightable>
                 </div>
               )}
 

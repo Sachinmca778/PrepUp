@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select'
 import CodeBlock from './CodeBlock'
 import RichContent from './RichContent'
+import Highlightable from './highlights'
 import { useLang } from './lang'
 import { difficultyStyle } from './helpers'
 import type { Topic } from './types'
@@ -352,9 +353,11 @@ export default function MockTest({
                 {wrong.map((w) => (
                   <div key={w.id} className="rounded-lg border p-4">
                     <p className="font-medium text-sm mb-2">{w.question}</p>
-                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                      {w.answer}
-                    </p>
+                    <Highlightable questionId={w.id} field="answer">
+                      <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
+                        {w.answer}
+                      </p>
+                    </Highlightable>
                   </div>
                 ))}
               </div>

@@ -22,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea'
 import CodeBlock from './CodeBlock'
 import DiagramBlock from './DiagramBlock'
 import RichContent from './RichContent'
+import Highlightable from './highlights'
 import { useLang } from './lang'
 import FocusTimer from './FocusTimer'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
@@ -620,14 +621,24 @@ export default function SmartStudy({
                 </p>
               )}
               <div className="rounded-lg bg-muted/60 p-4">
-                <RichContent content={card ? pick(card.answer, card.answerHi) : null} />
+                <Highlightable
+                  questionId={card?.id}
+                  field="answer"
+                >
+                  <RichContent content={card ? pick(card.answer, card.answerHi) : null} />
+                </Highlightable>
               </div>
               {pick(card?.explanation, card?.explanationHi) && (
                 <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 p-4">
-                  <RichContent
-                    content={pick(card.explanation, card.explanationHi)}
-                    className="text-amber-900 dark:text-amber-100/90"
-                  />
+                  <Highlightable
+                    questionId={card?.id}
+                    field="explanation"
+                  >
+                    <RichContent
+                      content={pick(card.explanation, card.explanationHi)}
+                      className="text-amber-900 dark:text-amber-100/90"
+                    />
+                  </Highlightable>
                 </div>
               )}
               {card?.diagram && <DiagramBlock diagram={card.diagram} />}

@@ -35,6 +35,19 @@ export type Note = {
   }
 }
 
+export type HighlightNote = {
+  id: number
+  questionId: number
+  field: string
+  text: string
+  color: string
+  createdAt: string
+  question: {
+    question: string
+    topic: { id: number; name: string; color: string }
+  }
+}
+
 export type ProgressInfo = {
   status: string
   box: number

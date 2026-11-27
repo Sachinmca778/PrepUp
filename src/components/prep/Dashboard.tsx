@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { colorStyle, topicIcon } from './helpers'
 import DailyChallenge from './DailyChallenge'
 import ExamCountdown from './ExamCountdown'
+import ReadinessCard from './ReadinessCard'
 import type { Stats } from './types'
 
 export default function Dashboard({
@@ -161,6 +162,9 @@ export default function Dashboard({
           </Button>
         </div>
       </motion.div>
+
+      {/* Interview readiness */}
+      <ReadinessCard stats={stats} onGoTo={onGoTo} />
 
       {/* Daily challenge + exam countdown */}
       <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">

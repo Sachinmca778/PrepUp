@@ -21,6 +21,7 @@ export default function QuestionBank({
   questions,
   loading,
   initialTopicId,
+  initialSearch = '',
   onQuestionsChange,
   onRefresh,
   onProgressUpdate,
@@ -32,6 +33,7 @@ export default function QuestionBank({
   questions: Question[]
   loading: boolean
   initialTopicId: string
+  initialSearch?: string
   onQuestionsChange: (q: Question[]) => void
   onRefresh: () => void
   onProgressUpdate: (questionId: number, status: string) => void
@@ -43,13 +45,17 @@ export default function QuestionBank({
   const [difficulty, setDifficulty] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [tagFilter, setTagFilter] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
   useEffect(() => {
     setTopic(initialTopicId)
   }, [initialTopicId])
+
+  useEffect(() => {
+    if (initialSearch) setSearch(initialSearch)
+  }, [initialSearch])
 
   // all distinct tags across the bank (most used first)
   const allTags = useMemo(() => {

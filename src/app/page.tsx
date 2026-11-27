@@ -27,8 +27,9 @@ import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
 import { LangProvider, useLang } from '@/components/prep/lang'
+import BottomNav from '@/components/prep/BottomNav'
 import { Languages } from 'lucide-react'
-import type { Question, Topic, Stats, Note } from '@/components/prep/types'
+import type { Question, Topic, Stats, Note, HighlightNote } from '@/components/prep/types'
 
 function HomeInner() {
   const [activeTab, setActiveTab] = useState('dashboard')
@@ -36,10 +37,12 @@ function HomeInner() {
   const [questions, setQuestions] = useState<Question[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
   const [notes, setNotes] = useState<Note[]>([])
+  const [highlights, setHighlights] = useState<HighlightNote[]>([])
   const [loadingQuestions, setLoadingQuestions] = useState(true)
   const [loadingTopics, setLoadingTopics] = useState(true)
   const [loadingNotes, setLoadingNotes] = useState(true)
   const [topicFilter, setTopicFilter] = useState('all')
+  const [jumpSearch, setJumpSearch] = useState('')
   const [studyDrill, setStudyDrill] = useState(false)
   const { lang, setLang } = useLang()
   const { toast } = useToast()
@@ -90,24 +93,40 @@ function HomeInner() {
     }
   }, [])
 
+  const loadHighlights = useCallback(async () => {
+    try {
+      const res = await fetch('/api/highlights')
+      if (!res.ok) throw new Error()
+      setHighlights(await res.json())
+    } catch {
+      /* silent */
+    }
+  }, [])
+
   useEffect(() => {
     loadTopics()
     loadQuestions()
     loadStats()
     loadNotes()
+    loadHighlights()
     const onRefresh = () => {
       loadStats()
       loadTopics()
     }
     window.addEventListener('preppup-refresh', onRefresh)
-    return () => window.removeEventListener('preppup-refresh', onRefresh)
-  }, [loadTopics, loadQuestions, loadStats, loadNotes])
+    window.addEventListener('preppup-highlights-changed', loadHighlights)
+    return () => {
+      window.removeEventListener('preppup-refresh', onRefresh)
+      window.removeEventListener('preppup-highlights-changed', loadHighlights)
+    }
+  }, [loadTopics, loadQuestions, loadStats, loadNotes, loadHighlights])
 
   const refreshAll = () => {
     loadQuestions()
     loadTopics()
     loadStats()
     loadNotes()
+    loadHighlights()
   }
 
   const handleProgressUpdate = async (questionId: number, status: string) => {
@@ -162,11 +181,21 @@ function HomeInner() {
 
   const goToQuestions = (topicId?: number | string) => {
     setTopicFilter(topicId !== undefined ? String(topicId) : 'all')
+    setJumpSearch('')
+    setActiveTab('questions')
+  }
+
+  const goToQuestion = (_questionId: number, questionText: string) => {
+    setTopicFilter('all')
+    setJumpSearch(questionText.slice(0, 80))
     setActiveTab('questions')
   }
 
   const goTo = (tab: string, topicId?: number, opts?: { drillWeak?: boolean }) => {
-    if (tab === 'questions' && topicId !== undefined) setTopicFilter(String(topicId))
+    if (tab === 'questions' && topicId !== undefined) {
+      setTopicFilter(String(topicId))
+      setJumpSearch('')
+    }
     if (tab === 'study') setStudyDrill(opts?.drillWeak ?? false)
     setActiveTab(tab)
   }
@@ -218,10 +247,10 @@ function HomeInner() {
       </header>
 
       {/* MAIN */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8 pb-24 sm:pb-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6">
-            <TabsList className="w-full grid grid-cols-5 sm:inline-flex h-auto p-1 gap-0.5 overflow-x-auto">
+          <div className="hidden sm:block sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6">
+            <TabsList className="w-full sm:inline-flex h-auto p-1 gap-0.5 overflow-x-auto">
               <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
                 <LayoutDashboard className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Dashboard</span>
@@ -283,6 +312,7 @@ function HomeInner() {
               questions={questions}
               loading={loadingQuestions}
               initialTopicId={topicFilter}
+              initialSearch={jumpSearch}
               onQuestionsChange={setQuestions}
               onRefresh={refreshAll}
               onProgressUpdate={handleProgressUpdate}
@@ -320,9 +350,12 @@ function HomeInner() {
           <TabsContent value="notes" className="mt-0">
             <NotesPanel
               notes={notes}
+              highlights={highlights}
               loading={loadingNotes}
               onNoteDeleted={(id) => setNotes((ns) => ns.filter((n) => n.id !== id))}
+              onHighlightDeleted={(id) => setHighlights((hs) => hs.filter((h) => h.id !== id))}
               onGoToQuestions={() => goToQuestions('all')}
+              onGoToQuestion={goToQuestion}
             />
           </TabsContent>
 
@@ -333,7 +366,7 @@ function HomeInner() {
       </main>
 
       {/* FOOTER */}
-      <footer className="border-t bg-background mt-auto">
+      <footer className="border-t bg-background mt-auto pb-20 sm:pb-0">
         <div className="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm text-muted-foreground">
           <p className="flex items-center gap-1.5">
             <BrainCircuit className="h-3.5 w-3.5 text-emerald-600" />
@@ -342,6 +375,9 @@ function HomeInner() {
           <p>Consistency beats intensity — a few cards every day 💪</p>
         </div>
       </footer>
+
+      {/* MOBILE BOTTOM NAV */}
+      <BottomNav active={activeTab} onChange={setActiveTab} />
     </div>
   )
 }
