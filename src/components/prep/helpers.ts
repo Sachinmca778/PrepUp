@@ -17,6 +17,10 @@ import {
   Server,
   Bug,
   Boxes,
+  Binary,
+  Coffee,
+  Leaf,
+  CheckCircle2,
 } from 'lucide-react'
 
 // ---------------- Categories ----------------
@@ -81,6 +85,10 @@ export const TOPIC_ICONS: Record<string, ElementType> = {
   pen: PenLine,
   file: FileText,
   wrench: Wrench,
+  binary: Binary,
+  coffee: Coffee,
+  leaf: Leaf,
+  'check-circle': CheckCircle2,
 }
 
 export const TOPIC_ICON_OPTIONS = Object.keys(TOPIC_ICONS)

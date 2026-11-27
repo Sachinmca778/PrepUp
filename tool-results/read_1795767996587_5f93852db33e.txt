@@ -1,0 +1,695 @@
+     1→'use client'
+     2→
+     3→import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+     4→import { motion, AnimatePresence } from 'framer-motion'
+     5→import {
+     6→  ListChecks,
+     7→  Play,
+     8→  Timer,
+     9→  CheckCircle2,
+    10→  XCircle,
+    11→  ChevronLeft,
+    12→  ChevronRight,
+    13→  Trophy,
+    14→  RotateCcw,
+    15→  Loader2,
+    16→  Zap,
+    17→  Flame,
+    18→  Target,
+    19→  Send,
+    20→} from 'lucide-react'
+    21→import { Button } from '@/components/ui/button'
+    22→import { Badge } from '@/components/ui/badge'
+    23→import {
+    24→  Select,
+    25→  SelectContent,
+    26→  SelectItem,
+    27→  SelectTrigger,
+    28→  SelectValue,
+    29→} from '@/components/ui/select'
+    30→import CodeBlock from './CodeBlock'
+    31→import { useLang } from './lang'
+    32→import { difficultyStyle } from './helpers'
+    33→import type { Topic, McqQuestion, McqCheckResult, McqSubmitResult } from './types'
+    34→
+    35→type Mode = 'practice' | 'exam'
+    36→type Phase = 'setup' | 'running' | 'result'
+    37→
+    38→const LETTERS = ['A', 'B', 'C', 'D']
+    39→
+    40→export default function McqTest({
+    41→  topics,
+    42→  onAttemptSaved,
+    43→  initialTopicId = 'all',
+    44→}: {
+    45→  topics: Topic[]
+    46→  onAttemptSaved: () => void
+    47→  initialTopicId?: string
+    48→}) {
+    49→  const { pick, lang } = useLang()
+    50→  const [phase, setPhase] = useState<Phase>('setup')
+    51→  const [mode, setMode] = useState<Mode>('practice')
+    52→  const [topicId, setTopicId] = useState(initialTopicId)
+    53→  const [difficulty, setDifficulty] = useState('all')
+    54→  const [count, setCount] = useState('10')
+    55→  const [questions, setQuestions] = useState<McqQuestion[]>([])
+    56→  const [current, setCurrent] = useState(0)
+    57→  const [loading, setLoading] = useState(false)
+    58→
+    59→  // practice state
+    60→  const [checks, setChecks] = useState<Record<number, { choice: number; result: McqCheckResult }>>({})
+    61→  const [checking, setChecking] = useState(false)
+    62→  const [streak, setStreak] = useState(0)
+    63→  const [bestStreak, setBestStreak] = useState(0)
+    64→
+    65→  // exam state
+    66→  const [choices, setChoices] = useState<Record<number, number>>({})
+    67→
+    68→  // result
+    69→  const [result, setResult] = useState<McqSubmitResult | null>(null)
+    70→  const [submitting, setSubmitting] = useState(false)
+    71→
+    72→  const [elapsed, setElapsed] = useState(0)
+    73→  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+    74→
+    75→  const mcqTopics = useMemo(() => topics.filter((t) => t.mcqCount > 0), [topics])
+    76→  const totalMcqAvailable = useMemo(
+    77→    () => mcqTopics.reduce((n, t) => n + t.mcqCount, 0),
+    78→    [mcqTopics]
+    79→  )
+    80→
+    81→  useEffect(() => setTopicId(initialTopicId), [initialTopicId])
+    82→
+    83→  useEffect(() => {
+    84→    if (phase === 'running' && timerRef.current === null) {
+    85→      timerRef.current = setInterval(() => setElapsed((e) => e + 1), 1000)
+    86→    }
+    87→    if (phase !== 'running' && timerRef.current) {
+    88→      clearInterval(timerRef.current)
+    89→      timerRef.current = null
+    90→    }
+    91→    return () => {
+    92→      if (timerRef.current) {
+    93→        clearInterval(timerRef.current)
+    94→        timerRef.current = null
+    95→      }
+    96→    }
+    97→  }, [phase])
+    98→
+    99→  const startTest = async () => {
+   100→    setLoading(true)
+   101→    try {
+   102→      const res = await fetch('/api/mcq', {
+   103→        method: 'POST',
+   104→        headers: { 'Content-Type': 'application/json' },
+   105→        body: JSON.stringify({ action: 'test', topicId, difficulty, count: Number(count) }),
+   106→      })
+   107→      if (!res.ok) throw new Error()
+   108→      const data: { questions: McqQuestion[]; available: number } = await res.json()
+   109→      if (!data.questions.length) {
+   110→        alert('No MCQs match this filter.')
+   111→        return
+   112→      }
+   113→      setQuestions(data.questions)
+   114→      setCurrent(0)
+   115→      setChecks({})
+   116→      setChoices({})
+   117→      setStreak(0)
+   118→      setBestStreak(0)
+   119→      setElapsed(0)
+   120→      setResult(null)
+   121→      setPhase('running')
+   122→    } catch {
+   123→      alert('Failed to start the test, try again')
+   124→    } finally {
+   125→      setLoading(false)
+   126→    }
+   127→  }
+   128→
+   129→  const checkAnswer = useCallback(
+   130→    async (choice: number) => {
+   131→      const q = questions[current]
+   132→      if (!q || checking || checks[q.id]) return
+   133→      setChecking(true)
+   134→      try {
+   135→        const res = await fetch('/api/mcq', {
+   136→          method: 'POST',
+   137→          headers: { 'Content-Type': 'application/json' },
+   138→          body: JSON.stringify({ action: 'check', questionId: q.id, choice }),
+   139→        })
+   140→        if (!res.ok) throw new Error()
+   141→        const result: McqCheckResult = await res.json()
+   142→        setChecks((c) => ({ ...c, [q.id]: { choice, result } }))
+   143→        if (result.correct) {
+   144→          setStreak((s) => {
+   145→            const ns = s + 1
+   146→            setBestStreak((b) => Math.max(b, ns))
+   147→            return ns
+   148→          })
+   149→        } else {
+   150→          setStreak(0)
+   151→        }
+   152→      } catch {
+   153→        alert('Could not check the answer — try again')
+   154→      } finally {
+   155→        setChecking(false)
+   156→      }
+   157→    },
+   158→    [questions, current, checking, checks]
+   159→  )
+   160→
+   161→  const answeredCount = useMemo(
+   162→    () => (mode === 'practice' ? Object.keys(checks).length : Object.keys(choices).length),
+   163→    [mode, checks, choices]
+   164→  )
+   165→
+   166→  const practiceScore = useMemo(() => {
+   167→    const vals = Object.values(checks)
+   168→    return vals.filter((v) => v.result.correct).length
+   169→  }, [checks])
+   170→
+   171→  const finish = useCallback(async () => {
+   172→    setSubmitting(true)
+   173→    try {
+   174→      const answers =
+   175→        mode === 'exam'
+   176→          ? questions.map((q) => ({ questionId: q.id, choice: choices[q.id] ?? null }))
+   177→          : questions.map((q) => ({
+   178→              questionId: q.id,
+   179→              choice: checks[q.id]?.choice ?? null,
+   180→            }))
+   181→      const res = await fetch('/api/mcq', {
+   182→        method: 'POST',
+   183→        headers: { 'Content-Type': 'application/json' },
+   184→        body: JSON.stringify({ action: 'submit', answers, timeTakenSec: elapsed, topicId }),
+   185→      })
+   186→      if (!res.ok) throw new Error()
+   187→      const data: McqSubmitResult = await res.json()
+   188→      setResult(data)
+   189→      setPhase('result')
+   190→      onAttemptSaved()
+   191→    } catch {
+   192→      alert('Failed to submit — try again')
+   193→    } finally {
+   194→      setSubmitting(false)
+   195→    }
+   196→  }, [mode, questions, choices, checks, elapsed, topicId, onAttemptSaved])
+   197→
+   198→  // keyboard shortcuts while running
+   199→  useEffect(() => {
+   200→    if (phase !== 'running') return
+   201→    const onKey = (e: KeyboardEvent) => {
+   202→      if (['1', '2', '3', '4'].includes(e.key)) {
+   203→        const idx = Number(e.key) - 1
+   204→        const q = questions[current]
+   205→        if (!q) return
+   206→        if (mode === 'practice') checkAnswer(idx)
+   207→        else setChoices((c) => ({ ...c, [q.id]: idx }))
+   208→      } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+   209→        if (current + 1 < questions.length) setCurrent((c) => c + 1)
+   210→      } else if (e.key === 'ArrowLeft') {
+   211→        if (current > 0) setCurrent((c) => c - 1)
+   212→      }
+   213→    }
+   214→    window.addEventListener('keydown', onKey)
+   215→    return () => window.removeEventListener('keydown', onKey)
+   216→  }, [phase, current, questions, mode, checkAnswer])
+   217→
+   218→  const mm = String(Math.floor(elapsed / 60)).padStart(2, '0')
+   219→  const ss = String(elapsed % 60).padStart(2, '0')
+   220→  const q = questions[current]
+   221→  const checked = q ? checks[q.id] : undefined
+   222→
+   223→  const optionState = (idx: number): 'idle' | 'chosen' | 'right' | 'wrong' | 'dim' => {
+   224→    if (mode === 'practice') {
+   225→      if (!checked) return 'idle'
+   226→      if (idx === checked.result.correctIndex) return 'right'
+   227→      if (idx === checked.choice) return 'wrong'
+   228→      return 'dim'
+   229→    }
+   230→    const chosen = q ? choices[q.id] : undefined
+   231→    return chosen === idx ? 'chosen' : 'idle'
+   232→  }
+   233→
+   234→  const optionCls: Record<string, string> = {
+   235→    idle: 'border-border bg-card hover:border-teal-400 hover:shadow-sm cursor-pointer',
+   236→    chosen: 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 ring-1 ring-teal-500 cursor-pointer',
+   237→    right: 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-500',
+   238→    wrong: 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 ring-1 ring-rose-500',
+   239→    dim: 'border-border bg-card opacity-50',
+   240→  }
+   241→
+   242→  // ---------------- SETUP ----------------
+   243→  if (phase === 'setup') {
+   244→    return (
+   245→      <div className="space-y-5">
+   246→        <div className="text-center">
+   247→          <div className="inline-flex p-3 rounded-full bg-gradient-to-br from-teal-500 to-cyan-600 text-white mb-3">
+   248→            <ListChecks className="h-6 w-6" />
+   249→          </div>
+   250→          <h2 className="text-xl font-bold">MCQ Test</h2>
+   251→          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
+   252→            Solve multiple-choice questions — Practice for instant explanations, Exam for a real
+   253→            timed test.
+   254→          </p>
+   255→        </div>
+   256→
+   257→        {totalMcqAvailable === 0 ? (
+   258→          <div className="max-w-xl mx-auto text-center py-12 rounded-xl border border-dashed">
+   259→            <p className="text-4xl mb-3">🧩</p>
+   260→            <p className="font-medium mb-1">No MCQs yet</p>
+   261→            <p className="text-sm text-muted-foreground">
+   262→              MCQ packs (like the SQL 50) appear here automatically.
+   263→            </p>
+   264→          </div>
+   265→        ) : (
+   266→          <div className="max-w-xl mx-auto rounded-2xl border bg-card p-5 sm:p-7 space-y-5">
+   267→            {/* mode toggle */}
+   268→            <div className="grid grid-cols-2 gap-3">
+   269→              {(
+   270→                [
+   271→                  {
+   272→                    key: 'practice',
+   273→                    title: 'Practice',
+   274→                    desc: 'Instant right/wrong + explanation after every question',
+   275→                    icon: Zap,
+   276→                  },
+   277→                  {
+   278→                    key: 'exam',
+   279→                    title: 'Exam',
+   280→                    desc: 'Answer all, navigate freely, submit for the score',
+   281→                    icon: Timer,
+   282→                  },
+   283→                ] as const
+   284→              ).map((m) => {
+   285→                const Icon = m.icon
+   286→                const active = mode === m.key
+   287→                return (
+   288→                  <button
+   289→                    key={m.key}
+   290→                    onClick={() => setMode(m.key)}
+   291→                    className={`rounded-xl border-2 p-4 text-left transition-all ${
+   292→                      active
+   293→                        ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 shadow-sm'
+   294→                        : 'border-border bg-card hover:border-teal-300'
+   295→                    }`}
+   296→                  >
+   297→                    <div className="flex items-center gap-2 mb-1.5">
+   298→                      <Icon className={`h-4 w-4 ${active ? 'text-teal-600 dark:text-teal-400' : 'text-muted-foreground'}`} />
+   299→                      <span className="font-bold text-sm">{m.title}</span>
+   300→                      {active && <CheckCircle2 className="h-4 w-4 text-teal-600 dark:text-teal-400 ml-auto" />}
+   301→                    </div>
+   302→                    <p className="text-[11px] leading-relaxed text-muted-foreground">{m.desc}</p>
+   303→                  </button>
+   304→                )
+   305→              })}
+   306→            </div>
+   307→
+   308→            <div className="grid sm:grid-cols-3 gap-3">
+   309→              <div>
+   310→                <label className="text-xs font-medium mb-1.5 block">Topic</label>
+   311→                <Select value={topicId} onValueChange={setTopicId}>
+   312→                  <SelectTrigger>
+   313→                    <SelectValue />
+   314→                  </SelectTrigger>
+   315→                  <SelectContent>
+   316→                    <SelectItem value="all">All MCQs ({totalMcqAvailable})</SelectItem>
+   317→                    {mcqTopics.map((t) => (
+   318→                      <SelectItem key={t.id} value={String(t.id)}>
+   319→                        {t.name} ({t.mcqCount})
+   320→                      </SelectItem>
+   321→                    ))}
+   322→                  </SelectContent>
+   323→                </Select>
+   324→              </div>
+   325→              <div>
+   326→                <label className="text-xs font-medium mb-1.5 block">Difficulty</label>
+   327→                <Select value={difficulty} onValueChange={setDifficulty}>
+   328→                  <SelectTrigger>
+   329→                    <SelectValue />
+   330→                  </SelectTrigger>
+   331→                  <SelectContent>
+   332→                    <SelectItem value="all">Mixed</SelectItem>
+   333→                    <SelectItem value="EASY">Easy</SelectItem>
+   334→                    <SelectItem value="MEDIUM">Medium</SelectItem>
+   335→                    <SelectItem value="HARD">Hard</SelectItem>
+   336→                  </SelectContent>
+   337→                </Select>
+   338→              </div>
+   339→              <div>
+   340→                <label className="text-xs font-medium mb-1.5 block">Questions</label>
+   341→                <Select value={count} onValueChange={setCount}>
+   342→                  <SelectTrigger>
+   343→                    <SelectValue />
+   344→                  </SelectTrigger>
+   345→                  <SelectContent>
+   346→                    <SelectItem value="5">5 (quick)</SelectItem>
+   347→                    <SelectItem value="10">10 (standard)</SelectItem>
+   348→                    <SelectItem value="20">20 (serious)</SelectItem>
+   349→                    <SelectItem value="50">50 (full pack)</SelectItem>
+   350→                  </SelectContent>
+   351→                </Select>
+   352→              </div>
+   353→            </div>
+   354→
+   355→            <Button
+   356→              onClick={startTest}
+   357→              disabled={loading}
+   358→              className="w-full h-11 bg-gradient-to-r from-teal-500 to-cyan-600 hover:opacity-90 text-white"
+   359→            >
+   360→              {loading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <Play className="h-5 w-5 mr-2" />}
+   361→              Start {mode === 'practice' ? 'Practice' : 'Exam'}
+   362→            </Button>
+   363→            <p className="text-xs text-center text-muted-foreground">
+   364→              Tip: use keys <b>1–4</b> to pick an option, <b>← →</b> to move around.
+   365→            </p>
+   366→          </div>
+   367→        )}
+   368→      </div>
+   369→    )
+   370→  }
+   371→
+   372→  // ---------------- RUNNING ----------------
+   373→  if (phase === 'running' && q) {
+   374→    const isLast = current === questions.length - 1
+   375→    return (
+   376→      <div className="max-w-2xl mx-auto space-y-4">
+   377→        {/* progress row */}
+   378→        <div className="flex items-center gap-3">
+   379→          <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+   380→            <motion.div
+   381→              animate={{ width: `${(answeredCount / questions.length) * 100}%` }}
+   382→              className="h-full bg-gradient-to-r from-teal-500 to-cyan-600"
+   383→            />
+   384→          </div>
+   385→          <span className="text-xs font-mono text-muted-foreground whitespace-nowrap">
+   386→            {current + 1}/{questions.length}
+   387→          </span>
+   388→          <Badge variant="outline" className="font-mono gap-1">
+   389→            <Timer className="h-3 w-3" /> {mm}:{ss}
+   390→          </Badge>
+   391→          {mode === 'practice' && streak >= 2 && (
+   392→            <Badge className="gap-1 bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300">
+   393→              <Flame className="h-3 w-3" /> {streak}
+   394→            </Badge>
+   395→          )}
+   396→          {mode === 'exam' && (
+   397→            <Badge variant="secondary" className="font-mono">
+   398→              {answeredCount} answered
+   399→            </Badge>
+   400→          )}
+   401→        </div>
+   402→
+   403→        {/* question */}
+   404→        <AnimatePresence mode="wait">
+   405→          <motion.div
+   406→            key={q.id}
+   407→            initial={{ opacity: 0, x: 30 }}
+   408→            animate={{ opacity: 1, x: 0 }}
+   409→            exit={{ opacity: 0, x: -30 }}
+   410→            transition={{ duration: 0.18 }}
+   411→            className="rounded-2xl border-2 border-teal-500/30 bg-card p-5 sm:p-7"
+   412→          >
+   413→            <div className="flex flex-wrap gap-2 mb-3">
+   414→              <Badge variant="outline" className="text-xs">
+   415→                {q.topic.name}
+   416→              </Badge>
+   417→              <Badge className={`text-xs ${difficultyStyle[q.difficulty] ?? ''}`}>{q.difficulty}</Badge>
+   418→            </div>
+   419→            <h3 className="text-base sm:text-lg font-bold leading-relaxed mb-4">{q.question}</h3>
+   420→            {q.codeExample && (
+   421→              <div className="mb-4">
+   422→                <CodeBlock code={q.codeExample} />
+   423→              </div>
+   424→            )}
+   425→
+   426→            <div className="space-y-2.5">
+   427→              {[q.optionA, q.optionB, q.optionC, q.optionD].map((opt, idx) => {
+   428→                const st = optionState(idx)
+   429→                const clickable =
+   430→                  (mode === 'practice' && !checked && !checking) ||
+   431→                  (mode === 'exam')
+   432→                return (
+   433→                  <button
+   434→                    key={idx}
+   435→                    disabled={!clickable}
+   436→                    onClick={() =>
+   437→                      mode === 'practice' ? checkAnswer(idx) : setChoices((c) => ({ ...c, [q.id]: idx }))
+   438→                    }
+   439→                    className={`w-full flex items-start gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm leading-relaxed transition-all ${optionCls[st]} ${
+   440→                      clickable ? '' : 'cursor-default'
+   441→                    }`}
+   442→                  >
+   443→                    <span
+   444→                      className={`shrink-0 mt-0.5 flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${
+   445→                        st === 'right'
+   446→                          ? 'bg-emerald-600 text-white'
+   447→                          : st === 'wrong'
+   448→                            ? 'bg-rose-600 text-white'
+   449→                            : st === 'chosen'
+   450→                              ? 'bg-teal-600 text-white'
+   451→                              : 'bg-muted text-foreground'
+   452→                      }`}
+   453→                    >
+   454→                      {st === 'right' ? <CheckCircle2 className="h-3.5 w-3.5" /> : st === 'wrong' ? <XCircle className="h-3.5 w-3.5" /> : LETTERS[idx]}
+   455→                    </span>
+   456→                    <span className="min-w-0">{opt}</span>
+   457→                  </button>
+   458→                )
+   459→              })}
+   460→            </div>
+   461→
+   462→            {/* practice feedback */}
+   463→            {mode === 'practice' && checked && (
+   464→              <motion.div
+   465→                initial={{ opacity: 0, y: 8 }}
+   466→                animate={{ opacity: 1, y: 0 }}
+   467→                className={`mt-4 rounded-xl border p-4 ${
+   468→                  checked.result.correct
+   469→                    ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30'
+   470→                    : 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/30'
+   471→                }`}
+   472→              >
+   473→                <p className={`font-bold text-sm mb-2 flex items-center gap-1.5 ${checked.result.correct ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+   474→                  {checked.result.correct ? (
+   475→                    <>
+   476→                      <CheckCircle2 className="h-4 w-4" /> Correct!
+   477→                    </>
+   478→                  ) : (
+   479→                    <>
+   480→                      <XCircle className="h-4 w-4" /> Answer: {LETTERS[checked.result.correctIndex]}
+   481→                    </>
+   482→                  )}
+   483→                </p>
+   484→                {pick(checked.result.explanation, checked.result.explanationHi) && (
+   485→                  <p className="text-sm leading-relaxed text-foreground/80">
+   486→                    {pick(checked.result.explanation, checked.result.explanationHi)}
+   487→                  </p>
+   488→                )}
+   489→              </motion.div>
+   490→            )}
+   491→          </motion.div>
+   492→        </AnimatePresence>
+   493→
+   494→        {/* nav */}
+   495→        <div className="flex items-center justify-between gap-2">
+   496→          <Button variant="outline" onClick={() => setCurrent((c) => Math.max(0, c - 1))} disabled={current === 0}>
+   497→            <ChevronLeft className="h-4 w-4" /> Prev
+   498→          </Button>
+   499→
+   500→          {/* exam palette */}
+   501→          {mode === 'exam' && (
+   502→            <div className="hidden sm:flex flex-wrap gap-1.5 justify-center">
+   503→              {questions.map((qq, i) => (
+   504→                <button
+   505→                  key={qq.id}
+   506→                  onClick={() => setCurrent(i)}
+   507→                  className={`h-7 w-7 rounded-md text-[11px] font-bold transition-colors ${
+   508→                    i === current
+   509→                      ? 'bg-teal-600 text-white'
+   510→                      : choices[qq.id] !== undefined
+   511→                        ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300 hover:bg-teal-200'
+   512→                        : 'bg-muted text-muted-foreground hover:bg-muted/70'
+   513→                  }`}
+   514→                >
+   515→                  {i + 1}
+   516→                </button>
+   517→              ))}
+   518→            </div>
+   519→          )}
+   520→
+   521→          {isLast ? (
+   522→            <Button
+   523→              onClick={finish}
+   524→              disabled={submitting || (mode === 'practice' && answeredCount < questions.length)}
+   525→              className="bg-gradient-to-r from-teal-500 to-cyan-600 text-white"
+   526→            >
+   527→              {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Send className="h-4 w-4 mr-1.5" />}
+   528→              Submit
+   529→            </Button>
+   530→          ) : (
+   531→            <Button
+   532→              variant="outline"
+   533→              onClick={() => setCurrent((c) => Math.min(questions.length - 1, c + 1))}
+   534→              disabled={mode === 'practice' && !checked && current + 1 > answeredCount}
+   535→            >
+   536→              Next <ChevronRight className="h-4 w-4" />
+   537→            </Button>
+   538→          )}
+   539→        </div>
+   540→
+   541→        {/* mobile palette (exam) */}
+   542→        {mode === 'exam' && (
+   543→          <div className="sm:hidden flex flex-wrap gap-1.5 justify-center pt-1">
+   544→            {questions.map((qq, i) => (
+   545→              <button
+   546→                key={qq.id}
+   547→                onClick={() => setCurrent(i)}
+   548→                className={`h-7 w-7 rounded-md text-[11px] font-bold transition-colors ${
+   549→                  i === current
+   550→                    ? 'bg-teal-600 text-white'
+   551→                    : choices[qq.id] !== undefined
+   552→                      ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300'
+   553→                      : 'bg-muted text-muted-foreground'
+   554→                }`}
+   555→              >
+   556→                {i + 1}
+   557→              </button>
+   558→            ))}
+   559→          </div>
+   560→        )}
+   561→
+   562→        {mode === 'practice' && (
+   563→          <p className="text-xs text-center text-muted-foreground">
+   564→            Score so far: <b className="text-foreground">{practiceScore}/{answeredCount}</b>
+   565→            {bestStreak >= 3 && (
+   566→              <>
+   567→                {' '}· Best streak <b className="text-foreground">{bestStreak}</b> 🔥
+   568→              </>
+   569→            )}
+   570→          </p>
+   571→        )}
+   572→      </div>
+   573→    )
+   574→  }
+   575→
+   576→  // ---------------- RESULT ----------------
+   577→  if (phase === 'result' && result) {
+   578→    const p = result.scorePct
+   579→    const msg =
+   580→      p >= 80
+   581→        ? { t: 'Outstanding! 🏆', d: 'You are interview ready at this level.' }
+   582→        : p >= 50
+   583→          ? { t: 'Good going! 👍', d: 'A bit more practice and you are there.' }
+   584→          : { t: 'Keep going! 💪', d: 'Read the explanations below and retake.' }
+   585→    const byId = new Map(questions.map((qq) => [qq.id, qq]))
+   586→
+   587→    return (
+   588→      <motion.div
+   589→        initial={{ opacity: 0, scale: 0.97 }}
+   590→        animate={{ opacity: 1, scale: 1 }}
+   591→        className="max-w-2xl mx-auto space-y-5"
+   592→      >
+   593→        <div className="rounded-2xl border bg-card p-6 sm:p-8 text-center">
+   594→          <div className="inline-flex p-3 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white mb-4">
+   595→            <Trophy className="h-8 w-8" />
+   596→          </div>
+   597→          <h2 className="text-xl font-bold">{msg.t}</h2>
+   598→          <p className="text-sm text-muted-foreground mt-1">{msg.d}</p>
+   599→          <div className="text-5xl font-bold my-5 bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent">
+   600→            {result.correct}/{result.total}
+   601→          </div>
+   602→          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+   603→            <span className="text-muted-foreground">
+   604→              Score: <b className="text-foreground">{p}%</b>
+   605→            </span>
+   606→            <span className="text-muted-foreground">
+   607→              Time: <b className="text-foreground">
+   608→                {String(Math.floor(result.timeTakenSec / 60)).padStart(2, '0')}:
+   609→                {String(result.timeTakenSec % 60).padStart(2, '0')}
+   610→              </b>
+   611→            </span>
+   612→            {result.xpGained > 0 && (
+   613→              <span className="text-muted-foreground">
+   614→                XP: <b className="text-foreground">+{result.xpGained}</b>
+   615→              </span>
+   616→            )}
+   617→          </div>
+   618→        </div>
+   619→
+   620→        {/* review */}
+   621→        <div className="rounded-2xl border bg-card p-5 sm:p-6">
+   622→          <h3 className="font-bold mb-4 flex items-center gap-2">
+   623→            <Target className="h-4 w-4 text-teal-600" />
+   624→            Review all questions ({result.total})
+   625→          </h3>
+   626→          <div className="space-y-4 max-h-[28rem] overflow-y-auto pr-1">
+   627→            {result.results.map((r, i) => {
+   628→              const qq = byId.get(r.questionId)
+   629→              if (!qq) return null
+   630→              const opts = [qq.optionA, qq.optionB, qq.optionC, qq.optionD]
+   631→              return (
+   632→                <div
+   633→                  key={r.questionId}
+   634→                  className={`rounded-xl border-2 p-4 ${
+   635→                    r.correct
+   636→                      ? 'border-emerald-500/40'
+   637→                      : r.choice === null
+   638→                        ? 'border-amber-500/40'
+   639→                        : 'border-rose-500/40'
+   640→                  }`}
+   641→                >
+   642→                  <p className="font-semibold text-sm mb-2">
+   643→                    {i + 1}. {qq.question}
+   644→                  </p>
+   645→                  <div className="space-y-1.5 mb-2">
+   646→                    {opts.map((opt, idx) => (
+   647→                      <div
+   648→                        key={idx}
+   649→                        className={`flex items-start gap-2 text-xs leading-relaxed rounded-lg px-2.5 py-1.5 ${
+   650→                          idx === r.correctIndex
+   651→                            ? 'bg-emerald-100 dark:bg-emerald-950/50 font-semibold'
+   652→                            : idx === r.choice
+   653→                              ? 'bg-rose-100 dark:bg-rose-950/50'
+   654→                              : 'text-muted-foreground'
+   655→                        }`}
+   656→                      >
+   657→                        <span className="font-bold shrink-0">{LETTERS[idx]}.</span>
+   658→                        <span>{opt}</span>
+   659→                        {idx === r.correctIndex && (
+   660→                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 ml-auto mt-0.5" />
+   661→                        )}
+   662→                        {idx === r.choice && idx !== r.correctIndex && (
+   663→                          <XCircle className="h-3.5 w-3.5 text-rose-600 shrink-0 ml-auto mt-0.5" />
+   664→                        )}
+   665→                      </div>
+   666→                    ))}
+   667→                  </div>
+   668→                  {r.choice === null && (
+   669→                    <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400 mb-1.5">
+   670→                      Not answered
+   671→                    </p>
+   672→                  )}
+   673→                  {pick(r.explanation, r.explanationHi) && (
+   674→                    <p className="text-xs leading-relaxed text-foreground/75 border-l-2 border-teal-400 pl-3">
+   675→                      {pick(r.explanation, r.explanationHi)}
+   676→                    </p>
+   677→                  )}
+   678→                </div>
+   679→              )
+   680→            })}
+   681→          </div>
+   682→        </div>
+   683→
+   684→        <div className="flex justify-center gap-3">
+   685→          <Button onClick={() => setPhase('setup')} variant="outline">
+   686→            <RotateCcw className="h-4 w-4 mr-1.5" /> New Test
+   687→          </Button>
+   688→        </div>
+   689→      </motion.div>
+   690→    )
+   691→  }
+   692→
+   693→  return null
+   694→}
+   695→
