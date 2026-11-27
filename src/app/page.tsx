@@ -16,9 +16,20 @@ import {
   Sparkles,
   ListChecks,
   Database,
+  LogOut,
+  ChevronDown,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useToast } from '@/hooks/use-toast'
+import AuthScreen from '@/components/prep/AuthScreen'
 import Dashboard from '@/components/prep/Dashboard'
 import TopicsManager from '@/components/prep/TopicsManager'
 import QuestionBank from '@/components/prep/QuestionBank'
@@ -33,9 +44,9 @@ import SettingsPanel from '@/components/prep/SettingsPanel'
 import { LangProvider, useLang } from '@/components/prep/lang'
 import BottomNav from '@/components/prep/BottomNav'
 import { Languages } from 'lucide-react'
-import type { Question, Topic, Stats, Note, HighlightNote } from '@/components/prep/types'
+import type { Question, Topic, Stats, Note, HighlightNote, AuthUser } from '@/components/prep/types'
 
-function HomeInner() {
+function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [topics, setTopics] = useState<Topic[]>([])
   const [questions, setQuestions] = useState<Question[]>([])
@@ -124,7 +135,7 @@ function HomeInner() {
       window.removeEventListener('preppup-refresh', onRefresh)
       window.removeEventListener('preppup-highlights-changed', loadHighlights)
     }
-  }, [loadTopics, loadQuestions, loadStats, loadNotes, loadHighlights])
+  }, [])
 
   const refreshAll = () => {
     loadQuestions()
@@ -250,6 +261,36 @@ function HomeInner() {
               </span>
             )}
             <span className="hidden md:inline text-muted-foreground">{questions.length} Q</span>
+
+            {/* USER MENU */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 hover:bg-muted px-1.5 py-1 transition-colors"
+                  title="Account"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 text-[11px] font-bold text-white">
+                    {user.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden sm:inline max-w-[110px] truncate font-semibold">{user.name}</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel>
+                  <p className="text-sm font-semibold truncate">{user.name}</p>
+                  <p className="text-xs font-normal text-muted-foreground truncate">{user.email}</p>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={onLogout}
+                  className="text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/50 cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
@@ -390,7 +431,7 @@ function HomeInner() {
           </TabsContent>
 
           <TabsContent value="settings" className="mt-0">
-            <SettingsPanel dailyGoal={stats?.dailyGoal ?? 10} onRefresh={refreshAll} />
+            <SettingsPanel dailyGoal={stats?.dailyGoal ?? 10} onRefresh={refreshAll} user={user} onLogout={onLogout} />
           </TabsContent>
         </Tabs>
       </main>
@@ -413,9 +454,40 @@ function HomeInner() {
 }
 
 export default function Home() {
+  // undefined = still checking the session, null = logged out, user = logged in
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
+
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((r) => r.json())
+      .then((d) => setUser(d.user ?? null))
+      .catch(() => setUser(null))
+  }, [])
+
+  const logout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch {
+      /* ignore */
+    }
+    // full reload clears all in-memory caches (highlights, etc.)
+    window.location.reload()
+  }
+
   return (
     <LangProvider>
-      <HomeInner />
+      {user === undefined ? (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
+            <BrainCircuit className="h-6 w-6" />
+          </div>
+          <p className="text-sm text-muted-foreground animate-pulse">Loading PrepUp…</p>
+        </div>
+      ) : user === null ? (
+        <AuthScreen onAuth={setUser} />
+      ) : (
+        <HomeInner user={user} onLogout={logout} />
+      )}
     </LangProvider>
   )
 }

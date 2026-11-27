@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Download, Upload, Trash2, Target, Loader2, Check, FileSpreadsheet, Volume2, CalendarClock } from 'lucide-react'
+import { Download, Upload, Trash2, Target, Loader2, Check, FileSpreadsheet, Volume2, CalendarClock, UserRound, LogOut } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,9 +12,13 @@ import { useToast } from '@/hooks/use-toast'
 export default function SettingsPanel({
   dailyGoal,
   onRefresh,
+  user,
+  onLogout,
 }: {
   dailyGoal: number
   onRefresh: () => void
+  user?: { name: string; email: string } | null
+  onLogout?: () => void
 }) {
   const [goal, setGoal] = useState(String(dailyGoal))
   const [savingGoal, setSavingGoal] = useState(false)
@@ -171,6 +175,34 @@ export default function SettingsPanel({
 
   return (
     <div className="max-w-2xl mx-auto space-y-5">
+      {/* Account */}
+      {user && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <UserRound className="h-4 w-4 text-emerald-600" />
+              Account
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 text-sm font-bold text-white">
+                {user.name.charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate">{user.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+              </div>
+            </div>
+            {onLogout && (
+              <Button variant="outline" className="text-rose-600 border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950 shrink-0" onClick={onLogout}>
+                <LogOut className="h-4 w-4 mr-2" /> Log out
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Study preferences */}
       <Card>
         <CardHeader className="pb-3">
