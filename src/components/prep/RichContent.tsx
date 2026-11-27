@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from 'react'
 import { useHL, HL_COLORS, type HighlightItem } from './highlights'
+import CodeBlock from './CodeBlock'
 
 /**
  * Lightweight rich-text renderer for answers & explanations.
@@ -11,11 +12,14 @@ import { useHL, HL_COLORS, type HighlightItem } from './highlights'
  *   - item               -> bullet list
  *   1. item              -> numbered steps
  *   > TIP: text          -> callout box (TIP / WARNING / NOTE / INTERVIEW)
- *   | a | b | + |---|    -> table
+ *   | a | b | + |---|    -> table (\| escapes inside cells are supported)
  *   ~~~ ... ~~~          -> monospace block (dry runs, traces, ascii)
+ *   ```lang ... ```      -> fenced code block; known languages render with the
+ *                           syntax-highlighted CodeBlock, others as plain mono
  *   **bold**             -> strong emphasis
  *   ==highlight==        -> marker highlight (yellow)
- *   ~code~               -> inline code chip
+ *   ~code~  `code`       -> inline code chip
+ *   *italic*             -> italic emphasis (single asterisks)
  *
  * User highlights (from the Highlightable wrapper context) are matched
  * against the rendered text of each block and wrapped in colored <mark>
@@ -30,6 +34,21 @@ type Block =
   | { kind: 'callout'; tone: string; text: string }
   | { kind: 'table'; header: string[]; rows: string[][] }
   | { kind: 'mono'; text: string }
+  | { kind: 'code'; lang: string; text: string }
+
+/** Languages that render through the syntax-highlighted CodeBlock. */
+const CODE_LANGS = new Set([
+  'java', 'sql', 'xml', 'yaml', 'yml', 'json', 'properties', 'bash', 'shell',
+  'sh', 'kotlin', 'groovy', 'javascript', 'js', 'gradle', 'python', 'http',
+])
+
+/** Split a table row on UNESCAPED pipes only, then unescape \| in each cell. */
+function splitTableRow(row: string): string[] {
+  return row
+    .slice(1, -1)
+    .split(/(?<!\\)\|/)
+    .map((c) => c.trim().replace(/\\\|/g, '|'))
+}
 
 const CALLOUTS: Record<string, { label: string; box: string; title: string }> = {
   TIP: {
@@ -71,6 +90,7 @@ function parseBlocks(src: string): Block[] {
   let steps: string[] = []
   let table: string[][] = []
   let mono: string[] | null = null
+  let fence: { lang: string; lines: string[] } | null = null
 
   const flushPara = () => {
     if (para.length) {
@@ -119,6 +139,33 @@ function parseBlocks(src: string): Block[] {
       continue
     }
 
+    // ``` fenced code blocks (optional language tag after the opening fence)
+    if (t.startsWith('```')) {
+      const open = t.match(/^```\s*([A-Za-z0-9_+-]*)\s*$/)
+      if (open && fence === null) {
+        flushAll()
+        fence = { lang: open[1] ?? '', lines: [] }
+        continue
+      }
+      if (t === '```' && fence !== null) {
+        const text = fence.lines.join('\n')
+        if (text.trim()) blocks.push({ kind: 'code', lang: fence.lang, text })
+        fence = null
+        continue
+      }
+      // ```...``` on one line or stray marker — treat as text
+    }
+    if (fence !== null) {
+      fence.lines.push(raw)
+      continue
+    }
+
+    // standalone horizontal rule — separator only, render nothing
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
+      flushAll()
+      continue
+    }
+
     if (!t) {
       flushAll()
       continue
@@ -128,12 +175,7 @@ function parseBlocks(src: string): Block[] {
     if (t.startsWith('|') && t.endsWith('|') && t.length > 2) {
       flushPara()
       flushList()
-      table.push(
-        t
-          .slice(1, -1)
-          .split('|')
-          .map((c) => c.trim())
-      )
+      table.push(splitTableRow(t))
       continue
     }
     if (table.length) flushTable()
@@ -174,6 +216,9 @@ function parseBlocks(src: string): Block[] {
   }
 
   if (mono !== null && mono.length) blocks.push({ kind: 'mono', text: mono.join('\n') })
+  if (fence !== null && fence.lines.length) {
+    blocks.push({ kind: 'code', lang: fence.lang, text: fence.lines.join('\n') })
+  }
   flushAll()
   return blocks
 }
@@ -185,11 +230,13 @@ function parseBlocks(src: string): Block[] {
  *                   inside (e.g. "==401 = who are you?=="), but '==' never matches, so a
  *                   Java comparison like "a == b" can never be mistaken for a highlight
  *   ~code~        — inline code chip, no '~' inside
+ *   `code`        — inline code chip (standard markdown backticks), no '`' inside
+ *   *italic*      — italic emphasis, single asterisks (no space right after the opener)
  */
 const INLINE_RE =
-  /(\*\*[^*\n]+\*\*|==[^\s=](?:[^=\n]|=(?!=))*(?<![\s=])==|~[^\s~](?:[^~\n]*[^\s~])?~)/g
+  /(\*\*[^*\n]+\*\*|==[^\s=](?:[^=\n]|=(?!=))*(?<![\s=])==|~[^\s~](?:[^~\n]*[^\s~])?~|`[^`\n]+`|\*[^*\s][^*\n]*?\*)/g
 
-type SegCls = 'plain' | 'bold' | 'em' | 'code'
+type SegCls = 'plain' | 'bold' | 'em' | 'code' | 'italic'
 type Seg = { text: string; cls: SegCls; userHl?: HighlightItem }
 
 function parseInlineSegs(text: string): Seg[] {
@@ -202,6 +249,10 @@ function parseInlineSegs(text: string): Seg[] {
       segs.push({ text: p.slice(2, -2), cls: 'em' })
     } else if (p.length > 2 && p.startsWith('~') && p.endsWith('~')) {
       segs.push({ text: p.slice(1, -1), cls: 'code' })
+    } else if (p.length > 2 && p.startsWith('`') && p.endsWith('`')) {
+      segs.push({ text: p.slice(1, -1), cls: 'code' })
+    } else if (p.length > 2 && p.startsWith('*') && p.endsWith('*')) {
+      segs.push({ text: p.slice(1, -1), cls: 'italic' })
     } else {
       segs.push({ text: p, cls: 'plain' })
     }
@@ -336,6 +387,13 @@ function renderSegs(
         </strong>
       )
     }
+    if (s.cls === 'italic') {
+      return (
+        <em key={key} className="italic">
+          {inner}
+        </em>
+      )
+    }
     if (s.cls === 'em') {
       return (
         <mark
@@ -457,6 +515,20 @@ export default function RichContent({
                 {b.text}
               </pre>
             )
+          case 'code': {
+            const lang = b.lang.toLowerCase()
+            if (CODE_LANGS.has(lang)) {
+              return <CodeBlock key={i} code={b.text} language={lang === 'yml' ? 'yaml' : lang} />
+            }
+            return (
+              <pre
+                key={i}
+                className="overflow-x-auto whitespace-pre rounded-lg border border-amber-500/25 bg-black/[0.04] px-3 py-2.5 font-mono text-[11px] leading-[1.5] dark:border-amber-500/20 dark:bg-black/30"
+              >
+                {b.text}
+              </pre>
+            )
+          }
           default:
             return null
         }
