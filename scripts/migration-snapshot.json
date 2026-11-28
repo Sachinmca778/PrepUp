@@ -1,0 +1,102 @@
+{
+  "users": [
+    {
+      "id": 6,
+      "name": "Sachin Kumar",
+      "email": "sachin.k07022001@gmail.com",
+      "createdAt": "2026-11-27T16:31:43.498Z"
+    },
+    {
+      "id": 7,
+      "name": "QA Browser",
+      "email": "qa.browser@prepup.dev",
+      "createdAt": "2026-11-27T17:31:13.833Z"
+    }
+  ],
+  "settings": [
+    {
+      "key": "dailyGoal",
+      "value": "10"
+    },
+    {
+      "key": "xp",
+      "value": "35"
+    },
+    {
+      "key": "sql-lab-solved",
+      "value": "sel-1,sel-2"
+    }
+  ],
+  "studyLogs": [
+    {
+      "id": 35,
+      "date": "2026-11-27",
+      "reviewed": 1
+    },
+    {
+      "id": 41,
+      "date": "2026-11-28",
+      "reviewed": 1
+    }
+  ],
+  "highlights": [
+    {
+      "id": 14,
+      "questionId": 1610,
+      "field": "explanation",
+      "text": "finally + null checks + nested closes",
+      "color": "yellow",
+      "createdAt": "2026-11-27T12:40:05.207Z"
+    },
+    {
+      "id": 15,
+      "questionId": 1671,
+      "field": "answer",
+      "text": "JPA — marks for insert",
+      "color": "yellow",
+      "createdAt": "2026-11-27T13:26:58.296Z"
+    },
+    {
+      "id": 16,
+      "questionId": 1671,
+      "field": "answer",
+      "text": "same, plus pushes th",
+      "color": "yellow",
+      "createdAt": "2026-11-27T13:27:08.498Z"
+    },
+    {
+      "id": 20,
+      "questionId": 2106,
+      "field": "answer",
+      "text": "on mein autoboxin",
+      "color": "yellow",
+      "createdAt": "2026-11-28T04:10:20.869Z"
+    },
+    {
+      "id": 21,
+      "questionId": 2106,
+      "field": "answer",
+      "text": "object nahi hain",
+      "color": "yellow",
+      "createdAt": "2026-11-28T04:10:39.688Z"
+    },
+    {
+      "id": 22,
+      "questionId": 2106,
+      "field": "answer",
+      "text": "stack",
+      "color": "yellow",
+      "createdAt": "2026-11-28T04:10:50.943Z"
+    }
+  ],
+  "notes": [],
+  "progress": [],
+  "reviewLogs": [],
+  "quizAttempts": [],
+  "gameResults": [],
+  "counts": {
+    "topics": 101,
+    "questions": 1078,
+    "mcqs": 308
+  }
+}

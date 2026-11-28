@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
 import { XP_MOCK_PER_CORRECT, XP_MOCK_PERFECT_BONUS } from '@/lib/gamification'
+import { istDateString } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,6 +56,9 @@ export async function GET(req: NextRequest) {
 //  { action: 'submit', answers: [{questionId, choice}], timeTakenSec, topicId? } -> grade + save attempt
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const body = await req.json()
     const action = body.action as string
 
@@ -135,6 +140,7 @@ export async function POST(req: NextRequest) {
 
       const attempt = await db.quizAttempt.create({
         data: {
+          userId: user.id,
           topicId: body.topicId && body.topicId !== 'all' ? Number(body.topicId) : null,
           totalQuestions: total,
           correct,
@@ -143,12 +149,11 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      // daily study activity (streak + heatmap)
-      const d = new Date()
-      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      // daily study activity (streak + heatmap) — IST day bucket
+      const dateStr = istDateString()
       await db.studyLog.upsert({
-        where: { date: dateStr },
-        create: { date: dateStr, reviewed: total },
+        where: { userId_date: { userId: user.id, date: dateStr } },
+        create: { userId: user.id, date: dateStr, reviewed: total },
         update: { reviewed: { increment: total } },
       })
 
@@ -156,7 +161,7 @@ export async function POST(req: NextRequest) {
       const pct = total > 0 ? (correct / total) * 100 : 0
       const xpGained =
         correct * XP_MOCK_PER_CORRECT + (pct >= 90 && total >= 5 ? XP_MOCK_PERFECT_BONUS : 0)
-      const { totalXp, level } = await addXp(xpGained)
+      const { totalXp, level } = await addXp(user.id, xpGained)
 
       return NextResponse.json({
         attemptId: attempt.id,

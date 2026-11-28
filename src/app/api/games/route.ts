@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
 import { XP_GAME_PER_CORRECT } from '@/lib/gamification'
+import { istDateString } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,16 +13,12 @@ type GamePayload = {
   timeTakenSec?: number
 }
 
-function todayStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`
-}
-
-// POST — save a finished practice game: logs every card, awards XP
+// POST — save a finished practice game to the user's account
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const body = (await req.json()) as GamePayload
     const game = body?.game
     if (!['CLOZE', 'MATCH', 'SPEED'].includes(game)) {
@@ -38,6 +36,7 @@ export async function POST(req: NextRequest) {
     // log every card so weak-spot analytics picks up game mistakes
     await db.reviewLog.createMany({
       data: results.map((r) => ({
+        userId: user.id,
         questionId: Number(r.questionId),
         rating: r.correct ? 'GOOD' : 'AGAIN',
         recalled: !!r.correct,
@@ -45,18 +44,20 @@ export async function POST(req: NextRequest) {
       })),
     })
 
-    // count towards daily goal / streak / heatmap
+    // count towards daily goal / streak / heatmap — IST day bucket
+    const today = istDateString()
     await db.studyLog.upsert({
-      where: { date: todayStr() },
-      create: { date: todayStr(), reviewed: results.length },
+      where: { userId_date: { userId: user.id, date: today } },
+      create: { userId: user.id, date: today, reviewed: results.length },
       update: { reviewed: { increment: results.length } },
     })
 
     const xpGained = correct * XP_GAME_PER_CORRECT
-    const { totalXp, level } = await addXp(xpGained)
+    const { totalXp, level } = await addXp(user.id, xpGained)
 
     const saved = await db.gameResult.create({
       data: {
+        userId: user.id,
         game,
         totalQuestions: results.length,
         correct,

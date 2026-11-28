@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
+// Topic edits / deletes are admin-only so friends' accounts always see a
+// stable shared library.
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!user.isAdmin) {
+      return NextResponse.json({ error: 'Only the library owner can edit topics' }, { status: 403 })
+    }
+
     const { id } = await params
     const body = await req.json()
     const data: Record<string, unknown> = {}
@@ -26,10 +35,16 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!user.isAdmin) {
+      return NextResponse.json({ error: 'Only the library owner can delete topics' }, { status: 403 })
+    }
+
     const { id } = await params
     await db.topic.delete({ where: { id: Number(id) } })
     return NextResponse.json({ ok: true })

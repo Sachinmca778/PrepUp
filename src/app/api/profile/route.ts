@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionUser } from '@/lib/auth'
+import { istDateString, istDateStringOffset } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
-
-function localDate(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 /**
  * Personal study profile: time totals, per-topic / per-source breakdown,
@@ -29,10 +26,8 @@ export async function GET(req: NextRequest) {
     })
 
     const now = new Date()
-    const today = localDate(now)
-    const weekAgo = new Date(now)
-    weekAgo.setDate(weekAgo.getDate() - 6)
-    const weekStart = localDate(weekAgo)
+    const today = istDateString(now)
+    const weekStart = istDateStringOffset(-6, now)
 
     let totalSec = 0
     let todaySec = 0
@@ -64,19 +59,17 @@ export async function GET(req: NextRequest) {
 
     // personal streak: consecutive days (ending today/yesterday) with any study time
     let streak = 0
-    const d = new Date(now)
-    if ((byDate.get(today) ?? 0) === 0) d.setDate(d.getDate() - 1)
-    while ((byDate.get(localDate(d)) ?? 0) > 0) {
+    let cursor = today
+    if ((byDate.get(today) ?? 0) === 0) cursor = istDateStringOffset(-1, now)
+    while ((byDate.get(cursor) ?? 0) > 0) {
       streak++
-      d.setDate(d.getDate() - 1)
+      cursor = istDateStringOffset(-(streak + 1), now)
     }
 
     // last 30 days series
     const last30: { date: string; sec: number }[] = []
     for (let i = 29; i >= 0; i--) {
-      const dd = new Date(now)
-      dd.setDate(dd.getDate() - i)
-      const ds = localDate(dd)
+      const ds = istDateStringOffset(-i, now)
       last30.push({ date: ds, sec: byDate.get(ds) ?? 0 })
     }
 

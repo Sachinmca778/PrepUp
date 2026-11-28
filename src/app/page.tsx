@@ -401,6 +401,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             <TopicsManager
               topics={topics}
               questions={questions}
+              canManage={!!user.isAdmin}
               onTopicsChanged={() => {
                 loadTopics()
                 loadStats()
@@ -417,6 +418,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               loading={loadingQuestions}
               initialTopicId={topicFilter}
               initialSearch={jumpSearch}
+              canManage={!!user.isAdmin}
               onQuestionsChange={setQuestions}
               onRefresh={refreshAll}
               onProgressUpdate={handleProgressUpdate}
@@ -481,7 +483,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </TabsContent>
 
           <TabsContent value="settings" className="mt-0">
-            <SettingsPanel dailyGoal={stats?.dailyGoal ?? 10} onRefresh={refreshAll} user={user} onLogout={onLogout} />
+            <SettingsPanel dailyGoal={stats?.dailyGoal ?? 10} onRefresh={refreshAll} user={user} onLogout={onLogout} canManage={!!user.isAdmin} />
           </TabsContent>
         </Tabs>
       </main>

@@ -1,29 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
 import { XP_REVIEW, XP_EXPLAIN_BONUS } from '@/lib/gamification'
+import { istDateString } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
 
 // Leitner box intervals (days) by box level
 const BOX_INTERVALS: Record<number, number> = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 }
 
-function todayStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`
-}
-
 // GET — cards due for review + never-seen cards (?mode=weak for weak-spot drill)
 export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const now = new Date()
     const mode = req.nextUrl.searchParams.get('mode')
 
     if (mode === 'weak') {
       const weakProgress = await db.progress.findMany({
-        where: { wrongCount: { gt: 0 } },
+        where: { userId: user.id, wrongCount: { gt: 0 } },
         include: {
           question: {
             include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
@@ -60,7 +58,7 @@ export async function GET(req: NextRequest) {
     }
 
     const dueProgress = await db.progress.findMany({
-      where: { nextReviewAt: { lte: now } },
+      where: { userId: user.id, nextReviewAt: { lte: now } },
       include: {
         question: {
           include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
@@ -69,14 +67,20 @@ export async function GET(req: NextRequest) {
       orderBy: { nextReviewAt: 'asc' },
     })
 
+    // "fresh" = questions the CURRENT user has never seen
+    const myProgress = await db.progress.findMany({
+      where: { userId: user.id },
+      select: { questionId: true },
+    })
+    const seenIds = myProgress.map((p) => p.questionId)
     const fresh = await db.question.findMany({
-      where: { progress: { is: null } },
+      where: seenIds.length ? { id: { notIn: seenIds } } : undefined,
       include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
       take: 20,
     })
 
     const upcoming = await db.progress.count({
-      where: { nextReviewAt: { gt: now } },
+      where: { userId: user.id, nextReviewAt: { gt: now } },
     })
 
     const due = dueProgress.map((p) => ({
@@ -116,13 +120,16 @@ export async function GET(req: NextRequest) {
 // POST — submit a rating for one card
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const { questionId, rating, confidence, explanation } = await req.json()
     if (!questionId || !['AGAIN', 'HARD', 'GOOD', 'EASY'].includes(rating)) {
       return NextResponse.json({ error: 'Invalid rating' }, { status: 400 })
     }
 
     const existing = await db.progress.findUnique({
-      where: { questionId: Number(questionId) },
+      where: { userId_questionId: { userId: user.id, questionId: Number(questionId) } },
     })
     const box = existing?.box ?? 0
     const now = new Date()
@@ -161,20 +168,27 @@ export async function POST(req: NextRequest) {
     }
 
     const progress = existing
-      ? await db.progress.update({ where: { questionId: Number(questionId) }, data })
-      : await db.progress.create({ data: { questionId: Number(questionId), ...data } })
+      ? await db.progress.update({
+          where: { userId_questionId: { userId: user.id, questionId: Number(questionId) } },
+          data,
+        })
+      : await db.progress.create({
+          data: { userId: user.id, questionId: Number(questionId), ...data },
+        })
 
-    // daily log (streak ke liye)
+    // daily log (streak ke liye) — IST day bucket
+    const today = istDateString()
     await db.studyLog.upsert({
-      where: { date: todayStr() },
-      create: { date: todayStr(), reviewed: 1 },
+      where: { userId_date: { userId: user.id, date: today } },
+      create: { userId: user.id, date: today, reviewed: 1 },
       update: { reviewed: { increment: 1 } },
     })
 
-    // --- new: detailed review log (powers calibration + analytics) ---
+    // --- detailed review log (powers calibration + analytics) ---
     const explained = typeof explanation === 'string' && explanation.trim().length >= 20
     await db.reviewLog.create({
       data: {
+        userId: user.id,
         questionId: Number(questionId),
         rating,
         confidence:
@@ -187,17 +201,21 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // --- new: Feynman explanation saved as a note ---
+    // --- Feynman explanation saved as a note (for this user) ---
     if (explained) {
       await db.note.create({
-        data: { questionId: Number(questionId), content: `✍️ My explanation: ${explanation.trim()}` },
+        data: {
+          userId: user.id,
+          questionId: Number(questionId),
+          content: `✍️ My explanation: ${explanation.trim()}`,
+        },
       })
     }
 
-    // --- new: XP reward ---
+    // --- XP reward (this user's account) ---
     const xpGained =
       (XP_REVIEW[rating] ?? 5) + (explained ? XP_EXPLAIN_BONUS : 0)
-    const { totalXp, level } = await addXp(xpGained)
+    const { totalXp, level } = await addXp(user.id, xpGained)
 
     return NextResponse.json({
       ok: true,

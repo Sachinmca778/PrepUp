@@ -31,6 +31,7 @@ export default function QuestionBank({
   onNoteAdded,
   onNoteDeleted,
   onGoToTopics,
+  canManage = false,
 }: {
   topics: Topic[]
   questions: Question[]
@@ -43,6 +44,7 @@ export default function QuestionBank({
   onNoteAdded: (q: Question, note: Note) => void
   onNoteDeleted: (q: Question, noteId: number) => void
   onGoToTopics: () => void
+  canManage?: boolean
 }) {
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
@@ -139,12 +141,16 @@ export default function QuestionBank({
             />
           </div>
           <div className="flex gap-2">
-            <Button onClick={() => setAddOpen(true)} className="shrink-0" disabled={topics.length === 0}>
-              <Plus className="h-4 w-4 mr-1.5" /> Add
-            </Button>
-            <Button variant="outline" onClick={() => setImportOpen(true)} className="shrink-0">
-              <Upload className="h-4 w-4 mr-1.5" /> Import
-            </Button>
+            {canManage && (
+              <Button onClick={() => setAddOpen(true)} className="shrink-0" disabled={topics.length === 0}>
+                <Plus className="h-4 w-4 mr-1.5" /> Add
+              </Button>
+            )}
+            {canManage && (
+              <Button variant="outline" onClick={() => setImportOpen(true)} className="shrink-0">
+                <Upload className="h-4 w-4 mr-1.5" /> Import
+              </Button>
+            )}
             <Button
               variant="outline"
               className="shrink-0"
@@ -328,6 +334,7 @@ export default function QuestionBank({
               key={q.id}
               question={q}
               topics={topics}
+              canManage={canManage}
               onQuestionUpdated={(updated) =>
                 onQuestionsChange(questions.map((x) => (x.id === updated.id ? updated : x)))
               }

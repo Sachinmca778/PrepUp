@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
+import { istDateString } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,17 +15,13 @@ const XP_BY_DIFFICULTY: Record<string, number> = {
 
 const SOLVED_KEY = 'sql-lab-solved'
 
-function todayStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`
-}
-
 // POST — mark a SQL Lab problem solved (idempotent: awards XP only on first solve)
 // body: { problemId: string, difficulty: 'EASY'|'MEDIUM'|'HARD' }
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const body = await req.json()
     const problemId = String(body?.problemId || '')
     const difficulty = String(body?.difficulty || 'EASY').toUpperCase()
@@ -31,7 +29,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'problemId required' }, { status: 400 })
     }
 
-    const setting = await db.setting.findUnique({ where: { key: SOLVED_KEY } })
+    const setting = await db.setting.findUnique({
+      where: { userId_key: { userId: user.id, key: SOLVED_KEY } },
+    })
     const solved = new Set(
       (setting?.value || '')
         .split(',')
@@ -44,21 +44,23 @@ export async function POST(req: NextRequest) {
     }
 
     solved.add(problemId)
+    const value = [...solved].join(',')
     await db.setting.upsert({
-      where: { key: SOLVED_KEY },
-      create: { key: SOLVED_KEY, value: [...solved].join(',') },
-      update: { value: [...solved].join(',') },
+      where: { userId_key: { userId: user.id, key: SOLVED_KEY } },
+      create: { userId: user.id, key: SOLVED_KEY, value },
+      update: { value },
     })
 
-    // count towards daily goal / streak / heatmap
+    // count towards daily goal / streak / heatmap — IST day bucket
+    const today = istDateString()
     await db.studyLog.upsert({
-      where: { date: todayStr() },
-      create: { date: todayStr(), reviewed: 1 },
+      where: { userId_date: { userId: user.id, date: today } },
+      create: { userId: user.id, date: today, reviewed: 1 },
       update: { reviewed: { increment: 1 } },
     })
 
     const xpGained = XP_BY_DIFFICULTY[difficulty] ?? 10
-    const { totalXp, level } = await addXp(xpGained)
+    const { totalXp, level } = await addXp(user.id, xpGained)
 
     return NextResponse.json({
       alreadySolved: false,
@@ -73,10 +75,15 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET — solved problem ids + count
-export async function GET() {
+// GET — MY solved problem ids + count
+export async function GET(req: NextRequest) {
   try {
-    const setting = await db.setting.findUnique({ where: { key: SOLVED_KEY } })
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const setting = await db.setting.findUnique({
+      where: { userId_key: { userId: user.id, key: SOLVED_KEY } },
+    })
     const ids = (setting?.value || '')
       .split(',')
       .map((s) => s.trim())

@@ -1,35 +1,39 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 import { getXp } from '@/lib/server-xp'
 import { levelFromXp } from '@/lib/gamification'
+import { istDateString, istDateStringOffset } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
 
-function fmtDate(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`
-}
-
-export async function GET() {
+// GET — dashboard stats for the LOGGED-IN user (all numbers are per account,
+// so they look identical on every device you log in from).
+export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const now = new Date()
 
     const [totalQuestions, notesCount, attempts, logs, settingGoal, xp] = await Promise.all([
       db.question.count(),
-      db.note.count(),
-      db.quizAttempt.findMany({ orderBy: { createdAt: 'desc' }, take: 10 }),
-      db.studyLog.findMany(),
-      db.setting.findUnique({ where: { key: 'dailyGoal' } }),
-      getXp(),
+      db.note.count({ where: { userId: user.id } }),
+      db.quizAttempt.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+      db.studyLog.findMany({ where: { userId: user.id } }),
+      db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'dailyGoal' } } }),
+      getXp(user.id),
     ])
 
     const allQuestions = await db.question.findMany({
-      include: {
-        topic: { select: { id: true, name: true, color: true, icon: true } },
-        progress: true,
-      },
+      select: { id: true, topicId: true, topic: { select: { id: true, name: true, color: true, icon: true } } },
     })
+    const myProgress = await db.progress.findMany({ where: { userId: user.id } })
+    const progressByQ = new Map(myProgress.map((p) => [p.questionId, p]))
 
     let learned = 0
     let revise = 0
@@ -43,7 +47,7 @@ export async function GET() {
     >()
 
     for (const q of allQuestions) {
-      const p = q.progress
+      const p = progressByQ.get(q.id)
       if (!p) {
         freshCount++
       } else {
@@ -80,24 +84,22 @@ export async function GET() {
       .slice(0, 3)
       .map((t) => ({ name: t.name, color: t.color, wrong: t.wrong, revise: t.revise, total: t.total }))
 
-    // streak + last 7 days
+    // streak + last 7 days (IST day buckets)
     const logMap = new Map(logs.map((l) => [l.date, l.reviewed]))
-    const today = fmtDate(now)
+    const today = istDateString(now)
     const reviewedToday = logMap.get(today) ?? 0
 
     let streak = 0
-    const d = new Date(now)
-    if (reviewedToday === 0) d.setDate(d.getDate() - 1)
-    while ((logMap.get(fmtDate(d)) ?? 0) > 0) {
+    let cursor = today
+    if (reviewedToday === 0) cursor = istDateStringOffset(-1, now)
+    while ((logMap.get(cursor) ?? 0) > 0) {
       streak++
-      d.setDate(d.getDate() - 1)
+      cursor = istDateStringOffset(-(streak + 1), now)
     }
 
     const last7: { date: string; reviewed: number }[] = []
     for (let i = 6; i >= 0; i--) {
-      const dd = new Date(now)
-      dd.setDate(dd.getDate() - i)
-      const ds = fmtDate(dd)
+      const ds = istDateStringOffset(-i, now)
       last7.push({ date: ds.slice(5), reviewed: logMap.get(ds) ?? 0 })
     }
 

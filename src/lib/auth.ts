@@ -64,7 +64,7 @@ export function verifyToken(token: string | undefined | null): number | null {
   return userId
 }
 
-export type AuthUser = { id: number; name: string; email: string }
+export type AuthUser = { id: number; name: string; email: string; isAdmin?: boolean }
 
 /** Read the session cookie from a request, verify it, and load the user. */
 export async function getSessionUser(req: Request): Promise<AuthUser | null> {
@@ -78,7 +78,7 @@ export async function getSessionUser(req: Request): Promise<AuthUser | null> {
   if (!userId) return null
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, email: true },
+    select: { id: true, name: true, email: true, isAdmin: true },
   })
   return user
 }

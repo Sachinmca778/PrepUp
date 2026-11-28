@@ -6,7 +6,7 @@ import type { StudyContextDetail } from '@/components/prep/study-context'
 const EVENT = 'preppup-study-context'
 const TICK_MS = 1000
 const FLUSH_EVERY_SEC = 30 // flush once at least 30 active seconds are pending
-const MIN_FLUSH_SEC = 5 // don't send heartbeats smaller than this (keep accumulating)
+const MIN_FLUSH_SEC = 2 // mobile browsers kill tabs fast — don't lose short bursts
 const MAX_PENDING_SEC = 240 // hard cap per heartbeat (safety)
 
 type Segment = {

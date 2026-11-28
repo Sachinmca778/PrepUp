@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -42,6 +43,12 @@ const ACTIONS: Record<
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!user.isAdmin) {
+      return NextResponse.json({ error: 'AI tools are available to the library owner' }, { status: 403 })
+    }
+
     const { questionId, action } = await req.json()
     const act = ACTIONS[action as Action]
     if (!act) return NextResponse.json({ error: 'Unknown action' }, { status: 400 })

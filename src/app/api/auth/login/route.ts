@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Wrong email or password.' }, { status: 401 })
     }
 
-    const res = NextResponse.json({ user: { id: user.id, name: user.name, email: user.email } })
+    const res = NextResponse.json({ user: { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin } })
     res.cookies.set(SESSION_COOKIE, signToken(user.id), sessionCookieOptions())
     return res
   } catch (e) {

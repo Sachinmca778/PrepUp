@@ -50,6 +50,7 @@ type AiActionKey = (typeof AI_ACTIONS)[number]['key']
 export default function QuestionCard({
   question,
   topics,
+  canManage = false,
   onQuestionUpdated,
   onQuestionDeleted,
   onProgressUpdate,
@@ -58,6 +59,7 @@ export default function QuestionCard({
 }: {
   question: Question
   topics: Topic[]
+  canManage?: boolean
   onQuestionUpdated: (q: Question) => void
   onQuestionDeleted: (id: number) => void
   onProgressUpdate: (questionId: number, status: string) => void
@@ -399,11 +401,13 @@ export default function QuestionCard({
                   <MessageSquareText className="h-3.5 w-3.5 mr-1" />
                   Note
                 </Button>
-                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEditOpen(true)}>
-                  <Pencil className="h-3.5 w-3.5 mr-1" />
-                  Edit
-                </Button>
-                {confirmDelete ? (
+                {canManage && (
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEditOpen(true)}>
+                    <Pencil className="h-3.5 w-3.5 mr-1" />
+                    Edit
+                  </Button>
+                )}
+                {canManage && (confirmDelete ? (
                   <span className="flex items-center gap-1">
                     <Button size="sm" className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={deleteQuestion}>
                       <Check className="h-3.5 w-3.5 mr-1" /> Confirm
@@ -417,7 +421,7 @@ export default function QuestionCard({
                     <Trash2 className="h-3.5 w-3.5 mr-1" />
                     Delete
                   </Button>
-                )}
+                ))}
               </div>
 
               {showNoteInput && (
@@ -454,7 +458,8 @@ export default function QuestionCard({
                 </div>
               )}
 
-              {/* AI Assist */}
+              {/* AI Assist (library owner only — results are saved into the shared bank) */}
+              {canManage && (
               <div className="rounded-xl border border-violet-200 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/20 p-3 sm:p-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-2.5 flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -506,6 +511,7 @@ export default function QuestionCard({
                   </div>
                 )}
               </div>
+              )}
             </div>
           </motion.div>
         )}

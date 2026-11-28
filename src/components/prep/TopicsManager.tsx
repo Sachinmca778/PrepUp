@@ -49,12 +49,14 @@ export default function TopicsManager({
   onTopicsChanged,
   onGoToQuestions,
   onGoToMcq,
+  canManage = false,
 }: {
   topics: Topic[]
   questions: Question[]
   onTopicsChanged: () => void
   onGoToQuestions: (topicId: number) => void
   onGoToMcq: (topicId: number) => void
+  canManage?: boolean
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Topic | null>(null)
@@ -153,9 +155,11 @@ export default function TopicsManager({
             Each track opens on its own — Backend, DSA, QA and SQL stay separate and clean.
           </p>
         </div>
-        <Button onClick={openCreate} className="shrink-0">
-          <Plus className="h-4 w-4 mr-1.5" /> New Topic
-        </Button>
+        {canManage && (
+          <Button onClick={openCreate} className="shrink-0">
+            <Plus className="h-4 w-4 mr-1.5" /> New Topic
+          </Button>
+        )}
       </div>
 
       {topics.length === 0 ? (
@@ -276,6 +280,7 @@ export default function TopicsManager({
                                   >
                                     <FileText className="h-4 w-4" />
                                   </button>
+                                  {canManage && (
                                   <button
                                     onClick={() => openEdit(t)}
                                     className="p-1.5 rounded-md text-muted-foreground hover:text-emerald-600 hover:bg-muted transition-colors"
@@ -283,7 +288,8 @@ export default function TopicsManager({
                                   >
                                     <Pencil className="h-4 w-4" />
                                   </button>
-                                  {confirmDelete === t.id ? (
+                                  )}
+                                  {canManage && (confirmDelete === t.id ? (
                                     <span className="flex items-center gap-0.5">
                                       <button
                                         onClick={() => remove(t.id)}
@@ -308,7 +314,7 @@ export default function TopicsManager({
                                     >
                                       <Trash2 className="h-4 w-4" />
                                     </button>
-                                  )}
+                                  ))}
                                 </div>
                               </div>
 

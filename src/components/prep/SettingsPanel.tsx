@@ -14,11 +14,13 @@ export default function SettingsPanel({
   onRefresh,
   user,
   onLogout,
+  canManage = false,
 }: {
   dailyGoal: number
   onRefresh: () => void
   user?: { name: string; email: string } | null
   onLogout?: () => void
+  canManage?: boolean
 }) {
   const [goal, setGoal] = useState(String(dailyGoal))
   const [savingGoal, setSavingGoal] = useState(false)
@@ -299,6 +301,7 @@ export default function SettingsPanel({
               <FileSpreadsheet className="h-4 w-4 mr-2" /> Export Deck (CSV)
             </Button>
           </div>
+          {canManage && (
           <label className="block">
             <input
               type="file"
@@ -319,6 +322,7 @@ export default function SettingsPanel({
               Import Backup
             </span>
           </label>
+          )}
           <p className="text-xs text-muted-foreground">
             JSON backup restores everything including progress. CSV opens in Excel or imports into
             Anki — great for printing a paper deck too.
@@ -338,7 +342,9 @@ export default function SettingsPanel({
           {confirmReset ? (
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               <p className="text-sm text-rose-600 flex-1">
-                Delete ALL topics, questions, notes and progress? This cannot be undone.
+                {canManage
+                  ? 'Delete ALL topics, questions, notes and progress? This cannot be undone.'
+                  : 'Clear YOUR progress, notes, highlights and scores on this account? This cannot be undone.'}
               </p>
               <div className="flex gap-2">
                 <Button variant="destructive" onClick={resetAll} disabled={resetting}>

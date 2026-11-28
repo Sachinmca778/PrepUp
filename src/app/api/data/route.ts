@@ -1,25 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
-// GET — export everything as JSON backup
-export async function GET() {
+// GET — export backup: shared library + MY progress/notes (per account)
+export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const topics = await db.topic.findMany({
       orderBy: [{ order: 'asc' }, { id: 'asc' }],
-      include: {
-        questions: {
-          orderBy: { id: 'asc' },
-          include: { progress: true, notes: { orderBy: { id: 'asc' } } },
-        },
-      },
+      include: { questions: { orderBy: { id: 'asc' } } },
     })
+    const myProgress = await db.progress.findMany({ where: { userId: user.id } })
+    const progressByQ = new Map(myProgress.map((p) => [p.questionId, p]))
+    const myNotes = await db.note.findMany({ where: { userId: user.id } })
+    const notesByQ = new Map<number, typeof myNotes>()
+    for (const n of myNotes) {
+      const list = notesByQ.get(n.questionId) ?? []
+      list.push(n)
+      notesByQ.set(n.questionId, list)
+    }
+
     return NextResponse.json({
       app: 'PrepUp',
       version: 1,
       exportedAt: new Date().toISOString(),
-      topics,
+      account: { name: user.name, email: user.email },
+      topics: topics.map((t) => ({
+        ...t,
+        questions: t.questions.map((q) => ({
+          ...q,
+          progress: progressByQ.get(q.id) ?? null,
+          notes: notesByQ.get(q.id) ?? [],
+        })),
+      })),
     })
   } catch (e) {
     console.error('export error', e)
@@ -27,9 +44,15 @@ export async function GET() {
   }
 }
 
-// POST — import a backup (replaces current data)
+// POST — import a backup (replaces library content) — admin only
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!user.isAdmin) {
+      return NextResponse.json({ error: 'Only the library owner can import a backup' }, { status: 403 })
+    }
+
     const body = await req.json()
     if (!Array.isArray(body?.topics)) {
       return NextResponse.json({ error: 'Invalid backup file' }, { status: 400 })
@@ -52,6 +75,7 @@ export async function POST(req: NextRequest) {
           color: t.color ?? 'emerald',
           icon: t.icon ?? 'book',
           order: t.order ?? 0,
+          category: t.category ?? 'General',
         },
       })
       for (const q of t.questions) {
@@ -76,6 +100,7 @@ export async function POST(req: NextRequest) {
           const p = q.progress
           await db.progress.create({
             data: {
+              userId: user.id,
               questionId: created.id,
               status: p.status ?? 'NEW',
               box: p.box ?? 0,
@@ -84,6 +109,7 @@ export async function POST(req: NextRequest) {
               revisionCount: p.revisionCount ?? 0,
               correctCount: p.correctCount ?? 0,
               wrongCount: p.wrongCount ?? 0,
+              starRating: p.starRating ?? null,
             },
           })
         }
@@ -91,7 +117,7 @@ export async function POST(req: NextRequest) {
           for (const n of q.notes) {
             if (typeof n.content === 'string' && n.content.trim()) {
               await db.note.create({
-                data: { questionId: created.id, content: n.content },
+                data: { userId: user.id, questionId: created.id, content: n.content },
               })
             }
           }
@@ -110,15 +136,27 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// DELETE — reset everything (keeps dailyGoal setting)
-export async function DELETE() {
+// DELETE — reset. Everyone can reset their OWN learning data; only the
+// library owner can also wipe the shared content.
+export async function DELETE(req: NextRequest) {
   try {
-    await db.note.deleteMany()
-    await db.progress.deleteMany()
-    await db.quizAttempt.deleteMany()
-    await db.question.deleteMany()
-    await db.topic.deleteMany()
-    await db.studyLog.deleteMany()
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    // personal learning data (progress, notes, highlights, reviews, scores, streaks)
+    await db.note.deleteMany({ where: { userId: user.id } })
+    await db.progress.deleteMany({ where: { userId: user.id } })
+    await db.reviewLog.deleteMany({ where: { userId: user.id } })
+    await db.quizAttempt.deleteMany({ where: { userId: user.id } })
+    await db.gameResult.deleteMany({ where: { userId: user.id } })
+    await db.studyLog.deleteMany({ where: { userId: user.id } })
+    await db.highlight.deleteMany({ where: { userId: user.id } })
+
+    if (user.isAdmin) {
+      await db.question.deleteMany()
+      await db.topic.deleteMany()
+    }
+
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('reset error', e)

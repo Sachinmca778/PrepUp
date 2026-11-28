@@ -129,10 +129,8 @@ async function main() {
     }
   }
 
-  // ensure the daily-goal setting exists
-  if (!(await db.setting.findUnique({ where: { key: 'dailyGoal' } }))) {
-    await db.setting.create({ data: { key: 'dailyGoal', value: '10' } })
-  }
+  // daily goal is now a per-user setting (created lazily with a default of 10)
+  // — nothing to seed globally anymore.
 
   const topics = await db.topic.count()
   const questions = await db.question.count()

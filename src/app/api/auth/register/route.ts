@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 
     const user = await db.user.create({
       data: { name, email, passwordHash: hashPassword(password) },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, isAdmin: true },
     })
 
     const res = NextResponse.json({ user })

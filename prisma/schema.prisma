@@ -13,9 +13,19 @@ model User {
   email        String   @unique
   passwordHash String
   createdAt    DateTime @default(now())
+  xp           Int      @default(0)
+  isAdmin      Boolean  @default(false)
   sessions     StudySession[]
   plans        PlanItem[]
   dayReviews   DayReview[]
+  progress     Progress[]
+  notes        Note[]
+  highlights   Highlight[]
+  reviewLogs   ReviewLog[]
+  quizAttempts QuizAttempt[]
+  gameResults  GameResult[]
+  studyLogs    StudyLog[]
+  settings     Setting[]
 }
 
 model Topic {
@@ -51,7 +61,7 @@ model Question {
   difficulty  String       @default("MEDIUM")
   starRating  Int?
   createdAt   DateTime     @default(now())
-  progress    Progress?
+  progress    Progress[]
   notes       Note[]
   highlights  Highlight[]
   reviewLogs  ReviewLog[]
@@ -79,6 +89,8 @@ model McqQuestion {
 
 model Highlight {
   id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   questionId Int
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   field      String   @default("answer")
@@ -87,31 +99,46 @@ model Highlight {
   createdAt  DateTime @default(now())
 
   @@index([questionId])
+  @@index([userId])
 }
 
 model Progress {
   id             Int       @id @default(autoincrement())
-  questionId     Int       @unique
+  userId         Int
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId     Int
   question       Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
   status         String    @default("NEW")
   box            Int       @default(0)
+  starRating     Int?
   nextReviewAt   DateTime?
   lastReviewedAt DateTime?
   revisionCount  Int       @default(0)
   correctCount   Int       @default(0)
   wrongCount     Int       @default(0)
+
+  @@unique([userId, questionId])
+  @@index([userId])
+  @@index([questionId])
 }
 
 model Note {
   id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   questionId Int
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   content    String
   createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([questionId])
 }
 
 model QuizAttempt {
   id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   topicId        Int?
   topic          Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
   totalQuestions Int
@@ -119,21 +146,34 @@ model QuizAttempt {
   timeTakenSec   Int
   mode           String   @default("MOCK")
   createdAt      DateTime @default(now())
+
+  @@index([userId])
 }
 
 model StudyLog {
   id       Int    @id @default(autoincrement())
-  date     String @unique
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date     String
   reviewed Int    @default(0)
+
+  @@unique([userId, date])
 }
 
 model Setting {
-  key   String @id
-  value String
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key    String
+  value  String
+
+  @@unique([userId, key])
 }
 
 model ReviewLog {
   id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   questionId Int
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   rating     String
@@ -145,16 +185,21 @@ model ReviewLog {
 
   @@index([reviewedAt])
   @@index([questionId])
+  @@index([userId])
 }
 
 model GameResult {
   id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   game           String
   totalQuestions Int
   correct        Int
   timeTakenSec   Int
   xpEarned       Int
   createdAt      DateTime @default(now())
+
+  @@index([userId])
 }
 
 // ---------------- Study time tracking (per user) ----------------

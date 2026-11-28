@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
+// POST — set / clear the current user's status for a question
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const { questionId, status } = await req.json()
 
     if (!questionId || !['LEARNED', 'REVISE', 'BOOKMARK', 'CLEAR'].includes(status)) {
@@ -12,17 +17,17 @@ export async function POST(req: NextRequest) {
     }
 
     if (status === 'CLEAR') {
-      await db.progress.deleteMany({ where: { questionId: Number(questionId) } })
+      await db.progress.deleteMany({ where: { userId: user.id, questionId: Number(questionId) } })
       return NextResponse.json({ ok: true, status: null })
     }
 
     const existing = await db.progress.findUnique({
-      where: { questionId: Number(questionId) },
+      where: { userId_questionId: { userId: user.id, questionId: Number(questionId) } },
     })
 
     if (existing) {
       const updated = await db.progress.update({
-        where: { questionId: Number(questionId) },
+        where: { userId_questionId: { userId: user.id, questionId: Number(questionId) } },
         data: {
           status,
           lastReviewedAt: new Date(),
@@ -33,7 +38,7 @@ export async function POST(req: NextRequest) {
     }
 
     const created = await db.progress.create({
-      data: { questionId: Number(questionId), status },
+      data: { userId: user.id, questionId: Number(questionId), status },
     })
     return NextResponse.json({ ok: true, status: created.status })
   } catch (e) {

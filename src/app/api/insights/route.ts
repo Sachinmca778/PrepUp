@@ -1,7 +1,9 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 import { getXp } from '@/lib/server-xp'
 import { levelFromXp } from '@/lib/gamification'
+import { istDateString, istDateStringOffset } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,9 +13,12 @@ function fmtDate(d: Date) {
   ).padStart(2, '0')}`
 }
 
-// GET — everything the Insights tab needs
-export async function GET() {
+// GET — everything the Insights tab needs, for the logged-in user
+export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const now = new Date()
 
     const [
@@ -27,26 +32,30 @@ export async function GET() {
       notesCount,
       reviewLogs,
     ] = await Promise.all([
-      getXp(),
-      db.studyLog.findMany(),
-      db.progress.findMany({ include: { question: { include: { topic: { select: { name: true, color: true } } } } } }),
-      db.quizAttempt.findMany({ orderBy: { createdAt: 'desc' }, take: 8 }),
-      db.gameResult.findMany({ orderBy: { createdAt: 'desc' }, take: 8 }),
+      getXp(user.id),
+      db.studyLog.findMany({ where: { userId: user.id } }),
+      db.progress.findMany({
+        where: { userId: user.id },
+        include: { question: { include: { topic: { select: { name: true, color: true } } } } },
+      }),
+      db.quizAttempt.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 8 }),
+      db.gameResult.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 8 }),
       db.topic.count(),
       db.question.count(),
-      db.note.count(),
-      db.reviewLog.findMany({ where: { confidence: { not: null } }, select: { confidence: true, recalled: true } }),
+      db.note.count({ where: { userId: user.id } }),
+      db.reviewLog.findMany({
+        where: { userId: user.id, confidence: { not: null } },
+        select: { confidence: true, recalled: true },
+      }),
     ])
 
     const level = levelFromXp(xp)
 
-    // ---- heatmap: last 84 days (12 weeks) ----
+    // ---- heatmap: last 84 days (12 weeks), IST day buckets ----
     const logMap = new Map(logs.map((l) => [l.date, l.reviewed]))
     const heatmap: { date: string; count: number }[] = []
     for (let i = 83; i >= 0; i--) {
-      const d = new Date(now)
-      d.setDate(d.getDate() - i)
-      const ds = fmtDate(d)
+      const ds = istDateStringOffset(-i, now)
       heatmap.push({ date: ds, count: logMap.get(ds) ?? 0 })
     }
 
@@ -106,21 +115,21 @@ export async function GET() {
       }
     }
 
-    // ---- badges context ----
-    const today = fmtDate(now)
+    // ---- streak (IST day buckets) ----
+    const today = istDateString(now)
     const reviewedToday = logMap.get(today) ?? 0
     let streak = 0
-    const d = new Date(now)
-    if (reviewedToday === 0) d.setDate(d.getDate() - 1)
-    while ((logMap.get(fmtDate(d)) ?? 0) > 0) {
+    let cursor = today
+    if (reviewedToday === 0) cursor = istDateStringOffset(-1, now)
+    while ((logMap.get(cursor) ?? 0) > 0) {
       streak++
-      d.setDate(d.getDate() - 1)
+      cursor = istDateStringOffset(-(streak + 1), now)
     }
 
     const bestDay = logs.reduce((m, l) => Math.max(m, l.reviewed), 0)
     const totalReviews = logs.reduce((s, l) => s + l.reviewed, 0)
     const masteredCount = progresses.filter((p) => p.box >= 5).length
-    const explainCount = await db.reviewLog.count({ where: { explained: true } })
+    const explainCount = await db.reviewLog.count({ where: { userId: user.id, explained: true } })
     const bestMockPct = attempts
       .filter((a) => a.totalQuestions >= 5)
       .reduce((m, a) => Math.max(m, Math.round((a.correct / a.totalQuestions) * 100)), 0)

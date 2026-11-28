@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
 import {
   pickDailyIds,
-  todayKey,
   CHALLENGE_SIZE,
   XP_CHALLENGE_PER_CORRECT,
   XP_CHALLENGE_PERFECT_BONUS,
 } from '@/lib/gamification'
+import { istDateString, istDateStringOffset } from '@/lib/ist-date'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,14 +16,13 @@ const challengeInclude = {
   topic: { select: { id: true, name: true, color: true, icon: true } },
 }
 
-function settingKey(dateStr: string) {
-  return `challenge-${dateStr}`
-}
-
-// GET — today's 5 questions (deterministic) + completion status + 14-day history
-export async function GET() {
+// GET — today's 5 questions (deterministic) + MY completion status + 14-day history
+export async function GET(req: NextRequest) {
   try {
-    const today = todayKey()
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const today = istDateString()
     const allIds = (await db.question.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map(
       (q) => q.id
     )
@@ -37,27 +37,28 @@ export async function GET() {
       .map((id) => questions.find((q) => q.id === id))
       .filter((q): q is (typeof questions)[number] => Boolean(q))
 
-    const saved = await db.setting.findUnique({ where: { key: settingKey(today) } })
+    const saved = await db.setting.findUnique({
+      where: { userId_key: { userId: user.id, key: `challenge-${today}` } },
+    })
     const done = Boolean(saved)
     const result = saved ? (JSON.parse(saved.value) as { score: number; total: number }) : null
 
-    // last 14 days of challenge history
-    const keys: string[] = []
+    // last 14 days of MY challenge history
+    const keys: { key: string; date: string }[] = []
     for (let i = 0; i < 14; i++) {
-      const d = new Date()
-      d.setDate(d.getDate() - i)
-      keys.push(settingKey(todayKey(d)))
+      const ds = istDateStringOffset(-i)
+      keys.push({ key: `challenge-${ds}`, date: ds })
     }
-    const rows = await db.setting.findMany({ where: { key: { in: keys } } })
+    const rows = await db.setting.findMany({
+      where: { userId: user.id, key: { in: keys.map((k) => k.key) } },
+    })
     const map = new Map(rows.map((r) => [r.key, r.value]))
-    const history = keys.map((k, i) => {
-      const v = map.get(k)
+    const history = keys.map((k) => {
+      const v = map.get(k.key)
       const parsed = v ? (JSON.parse(v) as { score: number; total: number }) : null
-      const d = new Date()
-      d.setDate(d.getDate() - i)
       return {
-        date: todayKey(d),
-        label: `${d.getDate()}/${d.getMonth() + 1}`,
+        date: k.date,
+        label: `${Number(k.date.slice(8, 10))}/${Number(k.date.slice(5, 7))}`,
         score: parsed?.score ?? null,
         total: parsed?.total ?? CHALLENGE_SIZE,
       }
@@ -94,14 +95,20 @@ export async function GET() {
 // POST — submit today's challenge results
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const body = await req.json()
     const results: { questionId: number; recalled: boolean }[] = body.results
     if (!Array.isArray(results)) {
       return NextResponse.json({ error: 'results required' }, { status: 400 })
     }
 
-    const today = todayKey()
-    if (await db.setting.findUnique({ where: { key: settingKey(today) } })) {
+    const today = istDateString()
+    const key = `challenge-${today}`
+    if (
+      await db.setting.findUnique({ where: { userId_key: { userId: user.id, key } } })
+    ) {
       return NextResponse.json({ error: 'Challenge already completed today' }, { status: 409 })
     }
 
@@ -112,15 +119,15 @@ export async function POST(req: NextRequest) {
     const score = results.filter((r) => valid.has(Number(r.questionId)) && r.recalled).length
 
     await db.setting.upsert({
-      where: { key: settingKey(today) },
-      create: { key: settingKey(today), value: JSON.stringify({ score, total: valid.size }) },
+      where: { userId_key: { userId: user.id, key } },
+      create: { userId: user.id, key, value: JSON.stringify({ score, total: valid.size }) },
       update: { value: JSON.stringify({ score, total: valid.size }) },
     })
 
     const xpGained =
       score * XP_CHALLENGE_PER_CORRECT +
       (valid.size > 0 && score === valid.size ? XP_CHALLENGE_PERFECT_BONUS : 0)
-    const { totalXp, level } = await addXp(xpGained)
+    const { totalXp, level } = await addXp(user.id, xpGained)
 
     return NextResponse.json({ ok: true, score, total: valid.size, xpGained, totalXp, level })
   } catch (e) {

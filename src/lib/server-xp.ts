@@ -1,19 +1,21 @@
 import { db } from '@/lib/db'
 import { levelFromXp } from '@/lib/gamification'
 
-/** Add XP to the single-user profile and return the new total + level */
-export async function addXp(amount: number): Promise<{ totalXp: number; level: ReturnType<typeof levelFromXp> }> {
-  const cur = await db.setting.findUnique({ where: { key: 'xp' } })
-  const total = (cur ? Number(cur.value) || 0 : 0) + Math.max(0, Math.round(amount))
-  await db.setting.upsert({
-    where: { key: 'xp' },
-    create: { key: 'xp', value: String(total) },
-    update: { value: String(total) },
+/** Add XP to a user's account and return the new total + level */
+export async function addXp(
+  userId: number,
+  amount: number
+): Promise<{ totalXp: number; level: ReturnType<typeof levelFromXp> }> {
+  const gained = Math.max(0, Math.round(amount))
+  const user = await db.user.update({
+    where: { id: userId },
+    data: { xp: { increment: gained } },
+    select: { xp: true },
   })
-  return { totalXp: total, level: levelFromXp(total) }
+  return { totalXp: user.xp, level: levelFromXp(user.xp) }
 }
 
-export async function getXp(): Promise<number> {
-  const cur = await db.setting.findUnique({ where: { key: 'xp' } })
-  return cur ? Number(cur.value) || 0 : 0
+export async function getXp(userId: number): Promise<number> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { xp: true } })
+  return user?.xp ?? 0
 }
