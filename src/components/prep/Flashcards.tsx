@@ -26,6 +26,7 @@ import DiagramBlock from './DiagramBlock'
 import RichContent from './RichContent'
 import Highlightable from './highlights'
 import { useLang } from './lang'
+import { setStudyContext } from './study-context'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import type { Question, Topic } from './types'
 
@@ -40,6 +41,12 @@ export default function Flashcards({
 }) {
   const [topic, setTopic] = useState('all')
   const [difficulty, setDifficulty] = useState('all')
+
+  // attribute study time to the selected topic
+  useEffect(() => {
+    setStudyContext({ topicId: topic === 'all' ? null : Number(topic) })
+  }, [topic])
+
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const touchStart = useRef<{ x: number; y: number; t: number } | null>(null)

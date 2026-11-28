@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import CodeBlock from './CodeBlock'
+import { setStudyContext } from './study-context'
 import { useLang } from './lang'
 import { difficultyStyle } from './helpers'
 import type { Topic, McqQuestion, McqCheckResult, McqSubmitResult } from './types'
@@ -79,6 +80,11 @@ export default function McqTest({
   )
 
   useEffect(() => setTopicId(initialTopicId), [initialTopicId])
+
+  // attribute study time to the selected MCQ topic
+  useEffect(() => {
+    setStudyContext({ topicId: topicId === 'all' ? null : Number(topicId) })
+  }, [topicId])
 
   useEffect(() => {
     if (phase === 'running' && timerRef.current === null) {

@@ -1,0 +1,596 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2, CheckCircle2,
+  CircleDashed, Circle, Clock, Target, NotebookPen, Sun, Sunset,
+  CheckCheck, XCircle, Sparkles, CalendarCheck,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
+import { useToast } from '@/hooks/use-toast'
+import type { Topic } from '@/components/prep/types'
+
+type PlanItem = {
+  id: number
+  date: string
+  title: string
+  topicId: number | null
+  topic: { id: number; name: string; color: string; icon: string } | null
+  targetCount: number
+  doneCount: number
+  status: 'PENDING' | 'DONE' | 'SKIPPED' | string
+  notes: string
+  position: number
+}
+
+type DayReview = {
+  id: number
+  date: string
+  mood: string
+  win: string
+  miss: string
+  tomorrowNote: string
+}
+
+type DayAgg = {
+  studySec: number
+  sources: string[]
+  topicIds: number[]
+  total: number
+  done: number
+  skipped: number
+}
+
+type PlannerData = {
+  month: string
+  items: PlanItem[]
+  days: Record<string, DayAgg>
+  reviews: DayReview[]
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function fmtMin(sec: number) {
+  if (sec <= 0) return ''
+  if (sec < 60) return `${Math.round(sec)}s`
+  const m = Math.round(sec / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  return `${h}h ${m % 60}m`
+}
+
+function monthLabel(month: string) {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(y, m - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' })
+}
+
+const MOODS = [
+  { key: 'GREAT', label: 'Great', cls: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300' },
+  { key: 'GOOD', label: 'Good', cls: 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300' },
+  { key: 'OK', label: 'Okay', cls: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300' },
+  { key: 'LOW', label: 'Low', cls: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300' },
+]
+
+export default function PlannerTab({
+  topics,
+  onGoToTopic,
+}: {
+  topics: Topic[]
+  onGoToTopic?: (topicId: number) => void
+}) {
+  const today = localDate()
+  const [month, setMonth] = useState(() => today.slice(0, 7))
+  const [selected, setSelected] = useState(today)
+  const [data, setData] = useState<PlannerData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  // add-item form
+  const [title, setTitle] = useState('')
+  const [topicId, setTopicId] = useState('none')
+  const [targetCount, setTargetCount] = useState('')
+
+  // end-of-day review form
+  const [review, setReview] = useState({ mood: '', win: '', miss: '', tomorrowNote: '' })
+
+  const { toast } = useToast()
+
+  const load = useCallback(async (m: string) => {
+    try {
+      const res = await fetch(`/api/planner?month=${m}`)
+      if (!res.ok) throw new Error()
+      setData(await res.json())
+    } catch {
+      toast({ title: 'Failed to load planner', variant: 'destructive' })
+    } finally {
+      setLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    setLoading(true)
+    load(month)
+  }, [month, load])
+
+  // when data (re)loads, sync the review form for the selected day
+  useEffect(() => {
+    if (!data) return
+    const r = data.reviews.find((x) => x.date === selected)
+    setReview({ mood: r?.mood ?? '', win: r?.win ?? '', miss: r?.miss ?? '', tomorrowNote: r?.tomorrowNote ?? '' })
+  }, [data, selected])
+
+  const shiftMonth = (delta: number) => {
+    const [y, m] = month.split('-').map(Number)
+    const d = new Date(y, m - 1 + delta, 1)
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+  }
+
+  // ---- calendar grid (Monday first) ----
+  const grid = useMemo(() => {
+    const [y, m] = month.split('-').map(Number)
+    const first = new Date(y, m - 1, 1)
+    const daysInMonth = new Date(y, m, 0).getDate()
+    const lead = (first.getDay() + 6) % 7 // Monday=0
+    const cells: { date: string | null }[] = []
+    for (let i = 0; i < lead; i++) cells.push({ date: null })
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({ date: `${month}-${String(d).padStart(2, '0')}` })
+    }
+    while (cells.length % 7 !== 0) cells.push({ date: null })
+    return cells
+  }, [month])
+
+  const dayItems = useMemo(
+    () => (data?.items ?? []).filter((i) => i.date === selected),
+    [data, selected]
+  )
+  const dayAgg = data?.days?.[selected]
+  const dayReview = data?.reviews?.find((r) => r.date === selected)
+  const selectedIsPast = selected < today
+  const selectedIsToday = selected === today
+
+  // ---- actions ----
+  const addItem = async () => {
+    const t = title.trim()
+    if (!t) {
+      toast({ title: 'Plan ka title likho', variant: 'destructive' })
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await fetch('/api/planner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: selected,
+          title: t,
+          topicId: topicId === 'none' ? null : Number(topicId),
+          targetCount: targetCount ? Number(targetCount) : 0,
+        }),
+      })
+      if (!res.ok) throw new Error()
+      setTitle('')
+      setTopicId('none')
+      setTargetCount('')
+      await load(month)
+      toast({ title: 'Plan add ho gaya', description: `${selected} ke liye` })
+    } catch {
+      toast({ title: 'Add nahi hua, try again', variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const setItemStatus = async (item: PlanItem, status: string) => {
+    try {
+      const res = await fetch('/api/planner', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, status }),
+      })
+      if (!res.ok) throw new Error()
+      await load(month)
+    } catch {
+      toast({ title: 'Update fail', variant: 'destructive' })
+    }
+  }
+
+  const setItemDoneCount = async (item: PlanItem, doneCount: number) => {
+    try {
+      const res = await fetch('/api/planner', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, doneCount }),
+      })
+      if (!res.ok) throw new Error()
+      await load(month)
+    } catch {
+      toast({ title: 'Update fail', variant: 'destructive' })
+    }
+  }
+
+  const deleteItem = async (id: number) => {
+    try {
+      const res = await fetch(`/api/planner?id=${id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error()
+      await load(month)
+    } catch {
+      toast({ title: 'Delete fail', variant: 'destructive' })
+    }
+  }
+
+  const saveReview = async () => {
+    setSaving(true)
+    try {
+      const res = await fetch('/api/planner/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: selected, ...review }),
+      })
+      if (!res.ok) throw new Error()
+      await load(month)
+      toast({ title: 'Day review save ho gayi' })
+    } catch {
+      toast({ title: 'Save fail', variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // effective status for display: past PENDING items count as missed
+  const effStatus = (item: PlanItem): string => {
+    if (item.status !== 'PENDING') return item.status
+    if (item.date < today) return 'MISSED'
+    return 'PENDING'
+  }
+
+  const dayColor = (date: string) => {
+    const agg = data?.days?.[date]
+    if (!agg) return ''
+    if (agg.total > 0 && agg.done === agg.total) return 'bg-emerald-500/10'
+    if (agg.studySec > 0) return 'bg-sky-500/5'
+    return ''
+  }
+
+  const selectedDateLabel = useMemo(() => {
+    const [y, m, d] = selected.split('-').map(Number)
+    const dt = new Date(y, m - 1, d)
+    const label = dt.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
+    if (selectedIsToday) return `Today — ${label}`
+    if (selectedIsPast) return label
+    return label
+  }, [selected, selectedIsToday, selectedIsPast])
+
+  return (
+    <div className="space-y-4">
+      {/* HEADER */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-700 text-white shadow-md">
+            <CalendarDays className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-bold text-lg leading-tight">Study Planner</h2>
+            <p className="text-xs text-muted-foreground">Aaj kya karna hai · kal kya hua · end-of-day review</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => shiftMonth(-1)} aria-label="Previous month">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <span className="text-sm font-semibold min-w-[140px] text-center">{monthLabel(month)}</span>
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => shiftMonth(1)} aria-label="Next month">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8"
+            onClick={() => {
+              const t = localDate()
+              setMonth(t.slice(0, 7))
+              setSelected(t)
+            }}
+          >
+            <CalendarCheck className="h-4 w-4 mr-1" /> Today
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-[1fr_400px] gap-4 items-start">
+        {/* CALENDAR GRID */}
+        <div className="rounded-2xl border bg-card overflow-hidden">
+          <div className="grid grid-cols-7 border-b bg-muted/40">
+            {WEEKDAYS.map((w) => (
+              <div key={w} className="text-center text-[11px] font-semibold text-muted-foreground py-2">
+                {w}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {grid.map((cell, idx) => {
+              if (!cell.date) return <div key={idx} className="min-h-[76px] sm:min-h-[92px] border-b border-r bg-muted/20" />
+              const d = Number(cell.date.slice(8))
+              const agg = data?.days?.[cell.date]
+              const isToday = cell.date === today
+              const isSelected = cell.date === selected
+              const isPast = cell.date < today
+              const isFuture = cell.date > today
+              const hasReview = data?.reviews?.some((r) => r.date === cell.date)
+              const missed = agg && isPast && agg.total - agg.done - agg.skipped > 0
+              const allDone = agg && agg.total > 0 && agg.done + agg.skipped === agg.total
+              return (
+                <button
+                  key={cell.date}
+                  onClick={() => setSelected(cell.date!)}
+                  className={`min-h-[76px] sm:min-h-[92px] border-b border-r p-1.5 text-left align-top transition-colors relative
+                    ${isFuture ? 'bg-muted/10' : dayColor(cell.date)}
+                    ${isSelected ? 'ring-2 ring-inset ring-violet-500' : 'hover:bg-muted/40'}
+                    ${missed ? 'bg-rose-500/10' : ''}
+                    ${allDone ? 'bg-emerald-500/15' : ''}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[11px] font-bold
+                        ${isToday ? 'bg-violet-600 text-white' : isPast ? 'text-muted-foreground' : 'text-foreground'}`}
+                    >
+                      {d}
+                    </span>
+                    {hasReview && <NotebookPen className="h-3 w-3 text-violet-500" />}
+                  </div>
+                  <div className="mt-1 space-y-0.5">
+                    {agg && agg.studySec > 0 && (
+                      <div className="flex items-center gap-1 text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+                        <Clock className="h-3 w-3" /> {fmtMin(agg.studySec)}
+                      </div>
+                    )}
+                    {agg && agg.total > 0 && (
+                      <div className="flex items-center gap-1 text-[10px] font-medium">
+                        <span className={allDone ? 'text-emerald-600 dark:text-emerald-400' : missed ? 'text-rose-600 dark:text-rose-400' : 'text-muted-foreground'}>
+                          {allDone ? <CheckCheck className="h-3 w-3 inline" /> : null}
+                          {' '}{agg.done}/{agg.total} plan
+                        </span>
+                      </div>
+                    )}
+                    {!agg && isFuture && (
+                      <span className="text-[10px] text-muted-foreground/60">—</span>
+                    )}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* DAY PANEL */}
+        <div className="space-y-4">
+          {/* Selected day summary */}
+          <div className="rounded-2xl border bg-card p-4">
+            <div className="flex items-center justify-between mb-1">
+              <h3 className="font-bold">{selectedDateLabel}</h3>
+              {dayAgg && dayAgg.studySec > 0 && (
+                <Badge variant="secondary" className="bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                  <Clock className="h-3 w-3 mr-1" /> {fmtMin(dayAgg.studySec)} padha
+                </Badge>
+              )}
+            </div>
+            {dayAgg && dayAgg.studySec === 0 && dayAgg.total === 0 && (
+              <p className="text-xs text-muted-foreground">Is din koi activity record nahi hui.</p>
+            )}
+            {dayItems.length > 0 && (
+              <div className="mt-2 flex items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Plan:</span>
+                <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-0">
+                  {dayAgg?.done ?? 0} done
+                </Badge>
+                {(dayAgg?.total ?? 0) - (dayAgg?.done ?? 0) - (dayAgg?.skipped ?? 0) > 0 && (
+                  <Badge className={selectedIsPast ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-0' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-0'}>
+                    {(dayAgg?.total ?? 0) - (dayAgg?.done ?? 0) - (dayAgg?.skipped ?? 0)} {selectedIsPast ? 'missed' : 'pending'}
+                  </Badge>
+                )}
+                {(dayAgg?.skipped ?? 0) > 0 && (
+                  <Badge variant="outline">{dayAgg?.skipped} skipped</Badge>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Plan items */}
+          <div className="rounded-2xl border bg-card p-4 space-y-3">
+            <h3 className="font-bold text-sm flex items-center gap-1.5">
+              <Target className="h-4 w-4 text-violet-500" /> {selectedIsToday ? 'Aaj ka plan' : 'Is din ka plan'}
+            </h3>
+
+            {loading ? (
+              <p className="text-xs text-muted-foreground animate-pulse">Loading…</p>
+            ) : dayItems.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Koi plan item nahi. Neeche add karo.</p>
+            ) : (
+              <ul className="space-y-2">
+                {dayItems.map((item) => {
+                  const st = effStatus(item)
+                  return (
+                    <li key={item.id} className="rounded-xl border p-2.5 space-y-1.5">
+                      <div className="flex items-start gap-2">
+                        {st === 'DONE' ? (
+                          <button onClick={() => setItemStatus(item, 'PENDING')} title="Mark pending" className="mt-0.5 shrink-0">
+                            <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                          </button>
+                        ) : st === 'SKIPPED' ? (
+                          <button onClick={() => setItemStatus(item, 'PENDING')} title="Mark pending" className="mt-0.5 shrink-0">
+                            <CircleDashed className="h-5 w-5 text-amber-500" />
+                          </button>
+                        ) : (
+                          <button onClick={() => setItemStatus(item, 'DONE')} title="Mark done" className="mt-0.5 shrink-0">
+                            <Circle className={`h-5 w-5 ${st === 'MISSED' ? 'text-rose-400' : 'text-muted-foreground'} hover:text-emerald-500 transition-colors`} />
+                          </button>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-sm font-medium leading-snug break-words ${st === 'DONE' ? 'line-through text-muted-foreground' : ''}`}>
+                            {item.title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {item.topic && (
+                              <button
+                                onClick={() => onGoToTopic?.(item.topic!.id)}
+                                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-muted hover:bg-muted/70"
+                                style={{ color: 'inherit' }}
+                              >
+                                {item.topic.name}
+                              </button>
+                            )}
+                            {item.targetCount > 0 && (
+                              <span className="text-[10px] text-muted-foreground">
+                                {item.doneCount}/{item.targetCount} Q
+                                {item.targetCount > item.doneCount && st !== 'DONE' && (
+                                  <>
+                                    <button className="ml-1 underline" onClick={() => setItemDoneCount(item, Math.min(item.targetCount, item.doneCount + 1))}>+1</button>
+                                    {item.doneCount > 0 && (
+                                      <button className="ml-1 underline" onClick={() => setItemDoneCount(item, item.doneCount - 1)}>-1</button>
+                                    )}
+                                  </>
+                                )}
+                              </span>
+                            )}
+                            {st === 'MISSED' && (
+                              <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-0 text-[10px]">Missed</Badge>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {item.status !== 'SKIPPED' && item.status !== 'DONE' && (
+                            <button
+                              onClick={() => setItemStatus(item, 'SKIPPED')}
+                              title="Skip (not doing today)"
+                              className="p-1 rounded-md hover:bg-muted text-muted-foreground"
+                            >
+                              <Sunset className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => deleteItem(item.id)}
+                            title="Delete"
+                            className="p-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/40 text-muted-foreground hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+
+            {/* ADD FORM */}
+            <div className="rounded-xl border border-dashed p-2.5 space-y-2 bg-muted/20">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                <Plus className="h-3.5 w-3.5" /> {selected} ke liye plan add karo
+              </div>
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !saving && addItem()}
+                placeholder="e.g. Spring Security ke 10 questions revise karo"
+                className="h-8 text-sm"
+              />
+              <div className="flex gap-2">
+                <Select value={topicId} onValueChange={setTopicId}>
+                  <SelectTrigger className="h-8 text-xs flex-1">
+                    <SelectValue placeholder="Topic (optional)" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    <SelectItem value="none">No topic</SelectItem>
+                    {topics.map((t) => (
+                      <SelectItem key={t.id} value={String(t.id)}>
+                        {t.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  type="number"
+                  min={0}
+                  value={targetCount}
+                  onChange={(e) => setTargetCount(e.target.value)}
+                  placeholder="Target Q"
+                  className="h-8 text-xs w-24"
+                />
+                <Button size="sm" className="h-8" disabled={saving} onClick={addItem}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* END-OF-DAY REVIEW */}
+          <div className="rounded-2xl border bg-card p-4 space-y-3">
+            <h3 className="font-bold text-sm flex items-center gap-1.5">
+              <Sun className="h-4 w-4 text-amber-500" /> End-of-day review
+              {dayReview && <span className="text-[10px] font-normal text-muted-foreground">(saved)</span>}
+            </h3>
+            <p className="text-[11px] text-muted-foreground">
+              {selectedIsToday ? 'Din khatam — kya hua, kya reh gaya, likh do.' : 'Is din ki review.'}
+            </p>
+            <div className="flex gap-1.5">
+              {MOODS.map((m) => (
+                <button
+                  key={m.key}
+                  onClick={() => setReview((r) => ({ ...r, mood: r.mood === m.key ? '' : m.key }))}
+                  className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                    review.mood === m.key ? m.cls : 'border-border text-muted-foreground hover:bg-muted/60'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <Textarea
+              value={review.win}
+              onChange={(e) => setReview((r) => ({ ...r, win: e.target.value }))}
+              placeholder="Aaj kya accha hua? (win)"
+              className="min-h-[54px] text-xs"
+            />
+            <Textarea
+              value={review.miss}
+              onChange={(e) => setReview((r) => ({ ...r, miss: e.target.value }))}
+              placeholder="Kya plan nahi hua? (miss)"
+              className="min-h-[54px] text-xs"
+            />
+            <Textarea
+              value={review.tomorrowNote}
+              onChange={(e) => setReview((r) => ({ ...r, tomorrowNote: e.target.value }))}
+              placeholder="Kal kya karna hai?"
+              className="min-h-[54px] text-xs"
+            />
+            <Button size="sm" className="w-full" disabled={saving} onClick={saveReview}>
+              <Sparkles className="h-4 w-4 mr-1" /> Save review
+            </Button>
+            {dayItems.filter((i) => effStatus(i) === 'MISSED').length > 0 && (
+              <div className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 p-2.5">
+                <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1">
+                  <XCircle className="h-3.5 w-3.5" /> Kya nahi hua:
+                </p>
+                <ul className="mt-1 space-y-0.5">
+                  {dayItems.filter((i) => effStatus(i) === 'MISSED').map((i) => (
+                    <li key={i.id} className="text-[11px] text-rose-600 dark:text-rose-400">• {i.title}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

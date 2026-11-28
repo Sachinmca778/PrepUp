@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star } from 'lucide-react'
+import { setStudyContext } from './study-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -56,6 +57,11 @@ export default function QuestionBank({
   useEffect(() => {
     setTopic(initialTopicId)
   }, [initialTopicId])
+
+  // attribute study time to the selected topic
+  useEffect(() => {
+    setStudyContext({ topicId: topic === 'all' ? null : Number(topic) })
+  }, [topic])
 
   useEffect(() => {
     if (initialSearch) setSearch(initialSearch)

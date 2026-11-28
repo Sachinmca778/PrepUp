@@ -1,20 +1,9 @@
-// Check sample topics for field pattern
-const { PrismaClient } = require('@prisma/client')
-const p = new PrismaClient()
-
+const { PrismaClient } = require('@prisma/client');
+const p = new PrismaClient();
 async function main() {
-  const all = await p.topic.findMany({
-    orderBy: { id: 'asc' },
-    select: { id: true, name: true, color: true, icon: true, category: true, order: true, description: true },
-  })
-  all.forEach((t) =>
-    console.log(
-      `id=${t.id} order=${t.order} [${t.category}] ${t.name} | color=${t.color} icon=${t.icon} | desc=${(t.description || '').slice(0, 60)}`
-    )
-  )
-  await p.$disconnect()
+  const topics = await p.topic.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true, category: true, order: true, _count: { select: { questions: true, mcqQuestions: true } } } });
+  topics.forEach(t => console.log(`${t.id}\t${t.name}\t[${t.category}]\tQ:${t._count.questions}\tMCQ:${t._count.mcqQuestions}`));
+  const users = await p.user.findMany({ select: { id: true, name: true, email: true } });
+  console.log('\nUSERS:', JSON.stringify(users));
 }
-main().catch((e) => {
-  console.error('ERR', e)
-  process.exit(1)
-})
+main().finally(() => p.$disconnect());

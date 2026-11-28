@@ -13,6 +13,9 @@ model User {
   email        String   @unique
   passwordHash String
   createdAt    DateTime @default(now())
+  sessions     StudySession[]
+  plans        PlanItem[]
+  dayReviews   DayReview[]
 }
 
 model Topic {
@@ -27,6 +30,8 @@ model Topic {
   questions   Question[]
   attempts    QuizAttempt[]
   mcqQuestions McqQuestion[]
+  studySessions StudySession[]
+  planItems   PlanItem[]
 }
 
 model Question {
@@ -150,4 +155,61 @@ model GameResult {
   timeTakenSec   Int
   xpEarned       Int
   createdAt      DateTime @default(now())
+}
+
+// ---------------- Study time tracking (per user) ----------------
+
+model StudySession {
+  id           Int      @id @default(autoincrement())
+  sid          String
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId      Int?
+  topic        Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  source       String   @default("APP")
+  date         String
+  startedAt    DateTime @default(now())
+  endedAt      DateTime?
+  durationSec  Int      @default(0)
+
+  @@index([userId, date])
+  @@index([userId, sid])
+}
+
+// ---------------- Daily planner (per user) ----------------
+
+model PlanItem {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        String
+  title       String
+  topicId     Int?
+  topic       Topic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  targetCount Int       @default(0)
+  doneCount   Int       @default(0)
+  status      String    @default("PENDING")
+  notes       String    @default("")
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([userId, date])
+}
+
+// ---------------- End-of-day review (per user) ----------------
+
+model DayReview {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date         String
+  mood         String   @default("")
+  win          String   @default("")
+  miss         String   @default("")
+  tomorrowNote String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, date])
 }

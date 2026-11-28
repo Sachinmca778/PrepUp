@@ -14,6 +14,8 @@ import {
   MoreHorizontal,
   ListChecks,
   Database,
+  CalendarDays,
+  UserRound,
 } from 'lucide-react'
 import {
   Sheet,
@@ -25,6 +27,7 @@ import {
 
 export const NAV_ITEMS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'planner', label: 'Planner', icon: CalendarDays },
   { key: 'topics', label: 'Topics', icon: FolderOpen },
   { key: 'questions', label: 'Questions', icon: BookOpen },
   { key: 'study', label: 'Smart Study', icon: Zap },
@@ -34,10 +37,11 @@ export const NAV_ITEMS = [
   { key: 'games', label: 'Games', icon: Gamepad2 },
   { key: 'insights', label: 'Insights', icon: BarChart3 },
   { key: 'notes', label: 'Notes', icon: StickyNote },
+  { key: 'profile', label: 'Profile', icon: UserRound },
   { key: 'settings', label: 'Settings', icon: Settings },
 ] as const
 
-const PRIMARY = ['dashboard', 'study', 'mcq', 'games'] as const
+const PRIMARY = ['dashboard', 'planner', 'study', 'mcq'] as const
 
 export default function BottomNav({
   active,

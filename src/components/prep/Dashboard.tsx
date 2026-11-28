@@ -24,6 +24,7 @@ import { colorStyle, topicIcon } from './helpers'
 import DailyChallenge from './DailyChallenge'
 import ExamCountdown from './ExamCountdown'
 import ReadinessCard from './ReadinessCard'
+import TodayPlanCard from './TodayPlanCard'
 import type { Stats } from './types'
 
 export default function Dashboard({
@@ -167,12 +168,15 @@ export default function Dashboard({
       {/* Interview readiness */}
       <ReadinessCard stats={stats} onGoTo={onGoTo} />
 
-      {/* Daily challenge + exam countdown */}
+      {/* Daily challenge + exam countdown + today's plan */}
       <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
         <div className="lg:col-span-2">
           <DailyChallenge onFinished={() => window.dispatchEvent(new Event('preppup-refresh'))} />
         </div>
-        <ExamCountdown stats={stats} />
+        <div className="space-y-4 sm:space-y-6">
+          <ExamCountdown stats={stats} />
+          <TodayPlanCard onOpenPlanner={() => onGoTo('planner')} />
+        </div>
       </div>
 
       {/* Stat cards */}

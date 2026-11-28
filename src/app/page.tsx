@@ -18,6 +18,8 @@ import {
   Database,
   LogOut,
   ChevronDown,
+  CalendarDays,
+  UserRound,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -41,6 +43,9 @@ import SqlPlayground from '@/components/prep/SqlPlayground'
 import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
+import PlannerTab from '@/components/prep/PlannerTab'
+import ProfileTab from '@/components/prep/ProfileTab'
+import StudyTracker from '@/components/prep/StudyTracker'
 import { LangProvider, useLang } from '@/components/prep/lang'
 import BottomNav from '@/components/prep/BottomNav'
 import { Languages } from 'lucide-react'
@@ -233,6 +238,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
+      {/* Silent study-time tracker (heartbeats while the tab is visible) */}
+      <StudyTracker source={activeTab} />
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
@@ -316,6 +323,10 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                 <LayoutDashboard className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Dashboard</span>
               </TabsTrigger>
+              <TabsTrigger value="planner" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <CalendarDays className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Planner</span>
+              </TabsTrigger>
               <TabsTrigger value="topics" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
                 <FolderOpen className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Topics</span>
@@ -352,6 +363,10 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                 <StickyNote className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Notes</span>
               </TabsTrigger>
+              <TabsTrigger value="profile" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+                <UserRound className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Profile</span>
+              </TabsTrigger>
               <TabsTrigger value="settings" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
                 <Settings className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Settings</span>
@@ -361,6 +376,14 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="dashboard" className="mt-0">
             <Dashboard stats={stats} onGoTo={goTo} drillWeak={studyDrill} onDrillChange={setStudyDrill} />
+          </TabsContent>
+
+          <TabsContent value="planner" className="mt-0">
+            <PlannerTab
+              key={activeTab === 'planner' ? 'planner-active' : 'planner-idle'}
+              topics={topics}
+              onGoToTopic={(topicId) => goTo('questions', topicId)}
+            />
           </TabsContent>
 
           <TabsContent value="topics" className="mt-0">
@@ -440,6 +463,10 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               onGoToQuestions={() => goToQuestions('all')}
               onGoToQuestion={goToQuestion}
             />
+          </TabsContent>
+
+          <TabsContent value="profile" className="mt-0">
+            <ProfileTab user={user} />
           </TabsContent>
 
           <TabsContent value="settings" className="mt-0">
