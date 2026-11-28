@@ -19,6 +19,9 @@ import {
   Copy,
   Loader2,
   Star,
+  Eye,
+  EyeOff,
+  Code2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -56,6 +59,8 @@ export default function QuestionCard({
   onProgressUpdate,
   onNoteAdded,
   onNoteDeleted,
+  codeSlug,
+  onGoToCodeLab,
 }: {
   question: Question
   topics: Topic[]
@@ -65,8 +70,11 @@ export default function QuestionCard({
   onProgressUpdate: (questionId: number, status: string) => void
   onNoteAdded: (q: Question, note: Note) => void
   onNoteDeleted: (q: Question, noteId: number) => void
+  codeSlug?: string | null
+  onGoToCodeLab?: (opts?: { tag?: string; slug?: string }) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [showSolution, setShowSolution] = useState(false)
   const [showNoteInput, setShowNoteInput] = useState(false)
   const [noteText, setNoteText] = useState('')
   const [editOpen, setEditOpen] = useState(false)
@@ -252,7 +260,10 @@ export default function QuestionCard({
         </div>
 
         <button
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setOpen(!open)
+            if (open) setShowSolution(false) // collapse → solution phir se hide (recall practice)
+          }}
           className="w-full flex items-start justify-between gap-3 text-left group"
           aria-expanded={open}
         >
@@ -276,6 +287,40 @@ export default function QuestionCard({
             transition={{ duration: 0.25 }}
           >
             <div className="px-4 sm:px-5 pb-5 space-y-4 border-t pt-4">
+              {/* SOLUTION REVEAL — pehle khud try karo, phir button dabao */}
+              {!showSolution ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => setShowSolution(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 transition-colors"
+                    >
+                      <Eye className="h-4 w-4" /> Direct Solution Dekho
+                    </button>
+                    {codeSlug && onGoToCodeLab && (
+                      <button
+                        onClick={() => onGoToCodeLab({ slug: codeSlug })}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-4 py-2 transition-colors"
+                      >
+                        <Code2 className="h-4 w-4" /> Code Likho / Run Karo
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Pehle khud answer socho — phir solution dekho. {codeSlug ? 'Ya seedha code likhke test cases pass karo (JS / Python / Java).' : ''}
+                  </p>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setShowSolution(false)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <EyeOff className="h-3.5 w-3.5" /> Solution chhupao (khud recall karke check karo)
+                </button>
+              )}
+
+              {showSolution && (
+                <>
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-2">
                   Answer
@@ -312,6 +357,8 @@ export default function QuestionCard({
               )}
 
               {question.diagram && <DiagramBlock diagram={question.diagram} />}
+                </>
+              )}
 
               {question.hint && (
                 <div className="rounded-lg bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/50 p-3 sm:p-4">
@@ -325,6 +372,8 @@ export default function QuestionCard({
                 </div>
               )}
 
+              {showSolution && (
+                <>
               {question.memoryHook && (
                 <div className="rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 p-3 sm:p-4">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-2 flex items-center gap-1.5">
@@ -344,6 +393,8 @@ export default function QuestionCard({
                   </h4>
                   <CodeBlock code={question.codeExample} />
                 </div>
+              )}
+                </>
               )}
 
               {/* importance rating */}

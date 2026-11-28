@@ -277,13 +277,16 @@ model CodeProblem {
   functionName String
   starterJs    String @default("")
   starterPy    String @default("")
+  starterJava  String @default("")
   tests        String @default("[]")  // JSON [{args: [...], expected}]
   hint         String @default("")
   xp           Int    @default(10)
   order        Int    @default(0)
+  lcNum        Int?                 // LeetCode problem number (for DSA card → Code Lab link)
   createdAt    DateTime @default(now())
 
   @@index([order])
+  @@index([lcNum])
 }
 
 model CodeSolve {

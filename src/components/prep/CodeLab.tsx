@@ -23,6 +23,8 @@ type Problem = {
   functionName: string
   starterJs: string
   starterPy: string
+  starterJava: string
+  lcNum?: number | null
   xp: number
 }
 
@@ -68,12 +70,19 @@ function parseExampleArgs(input: string): unknown[] | null {
   }
 }
 
-export default function CodeLab({ initialTag }: { initialTag?: string }) {
+const LANGS = [
+  { key: 'javascript', label: 'JavaScript' },
+  { key: 'python', label: 'Python 3' },
+  { key: 'java', label: 'Java' },
+] as const
+type Lang = (typeof LANGS)[number]['key']
+
+export default function CodeLab({ initialTag, initialSlug }: { initialTag?: string; initialSlug?: string }) {
   const [problems, setProblems] = useState<Problem[]>([])
   const [solved, setSolved] = useState<Map<number, SolveRow>>(new Map())
   const [loading, setLoading] = useState(true)
   const [current, setCurrent] = useState<Problem | null>(null)
-  const [language, setLanguage] = useState<'javascript' | 'python'>('javascript')
+  const [language, setLanguage] = useState<Lang>('javascript')
   const [code, setCode] = useState('')
   const [difficultyFilter, setDifficultyFilter] = useState('ALL')
   const [tagFilter, setTagFilter] = useState(initialTag ?? 'ALL')
@@ -100,12 +109,28 @@ export default function CodeLab({ initialTag }: { initialTag?: string }) {
       const m = new Map<number, SolveRow>()
       for (const s of data.solved ?? []) m.set(s.problemId, s)
       setSolved(m)
+      // deep-link: auto-select the problem asked for (from a DSA question card)
+      if (initialSlug) {
+        const target = (data.problems ?? []).find((p: Problem) => p.slug === initialSlug)
+        if (target) {
+          setCurrent(target)
+          setCode(target.starterJs || '')
+          setPracticeOut(null)
+          setSubmitOut(null)
+          setHintOpen(false)
+          const sample = target.examples[0] ? parseExampleArgs(target.examples[0].input) : null
+          setArgsText(sample ? JSON.stringify(sample) : '')
+          setSearch('')
+          setDifficultyFilter('ALL')
+          setTagFilter('ALL')
+        }
+      }
     } catch {
       toast({ title: 'Problems load nahi hue', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
-  }, [toast])
+  }, [toast, initialSlug])
 
   useEffect(() => {
     load()
@@ -124,9 +149,15 @@ export default function CodeLab({ initialTag }: { initialTag?: string }) {
     [problems, difficultyFilter, tagFilter, search]
   )
 
+  const starterFor = (p: Problem, lang: Lang) => {
+    if (lang === 'python') return p.starterPy
+    if (lang === 'java') return p.starterJava || p.starterJs
+    return p.starterJs
+  }
+
   const selectProblem = (p: Problem) => {
     setCurrent(p)
-    setCode(language === 'python' ? p.starterPy : p.starterJs)
+    setCode(starterFor(p, language))
     setPracticeOut(null)
     setSubmitOut(null)
     setHintOpen(false)
@@ -134,9 +165,9 @@ export default function CodeLab({ initialTag }: { initialTag?: string }) {
     setArgsText(sample ? JSON.stringify(sample) : '')
   }
 
-  const switchLanguage = (lang: 'javascript' | 'python') => {
+  const switchLanguage = (lang: Lang) => {
     setLanguage(lang)
-    if (current) setCode(lang === 'python' ? current.starterPy : current.starterJs)
+    if (current) setCode(starterFor(current, lang))
   }
 
   const parsedArgs = useCallback((): unknown[] | null => {
@@ -305,7 +336,7 @@ export default function CodeLab({ initialTag }: { initialTag?: string }) {
                   >
                     <span className={`h-2 w-2 rounded-full shrink-0 ${p.difficulty === 'EASY' ? 'bg-emerald-500' : p.difficulty === 'MEDIUM' ? 'bg-amber-500' : 'bg-rose-500'}`} />
                     <span className="min-w-0 flex-1">
-                      <span className={`block text-[13px] font-medium truncate ${active ? 'text-sky-700 dark:text-sky-300' : ''}`}>{p.title}</span>
+                      <span className={`block text-[13px] font-medium truncate ${active ? 'text-sky-700 dark:text-sky-300' : ''}`}>{p.lcNum ? `LC ${p.lcNum} · ` : ''}{p.title}</span>
                       <span className="block text-[10px] text-muted-foreground truncate">{p.topicTag}</span>
                     </span>
                     {isSolved ? (
@@ -326,6 +357,9 @@ export default function CodeLab({ initialTag }: { initialTag?: string }) {
               <div className="rounded-2xl border bg-card p-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold">{current.title}</h3>
+                  {current.lcNum ? (
+                    <Badge variant="outline" className="text-[10px] font-mono">LC {current.lcNum}</Badge>
+                  ) : null}
                   <Badge className={`${DIFF_STYLE[current.difficulty]} border-0 text-[10px]`}>{current.difficulty}</Badge>
                   <Badge variant="outline" className="text-[10px]">{current.topicTag}</Badge>
                   {solved.has(current.id) && (
@@ -367,27 +401,27 @@ export default function CodeLab({ initialTag }: { initialTag?: string }) {
               <div className="rounded-2xl border bg-zinc-950 overflow-hidden">
                 <div className="flex items-center justify-between px-3 py-2 border-b border-zinc-800 bg-zinc-900">
                   <div className="flex gap-1">
-                    {(['javascript', 'python'] as const).map((l) => (
+                    {LANGS.map((l) => (
                       <button
-                        key={l}
-                        onClick={() => switchLanguage(l)}
+                        key={l.key}
+                        onClick={() => switchLanguage(l.key)}
                         className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                          language === l ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                          language === l.key ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200'
                         }`}
                       >
-                        {l === 'javascript' ? 'JavaScript' : 'Python 3'}
+                        {l.label}
                       </button>
                     ))}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
-                      onClick={() => setCode(language === 'python' ? current.starterPy : current.starterJs)}
+                      onClick={() => setCode(starterFor(current, language))}
                       title="Reset to starter code"
                       className="text-zinc-400 hover:text-zinc-200 p-1"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                     </button>
-                    <span className="text-[10px] text-zinc-500 hidden sm:inline">Ctrl+Enter = Run</span>
+                    <span className="text-[10px] text-zinc-500 hidden sm:inline">{language === 'java' ? 'class Solution me method likho' : 'Ctrl+Enter = Run'}</span>
                   </div>
                 </div>
                 <div className="flex max-h-[320px] sm:max-h-[380px] overflow-hidden">

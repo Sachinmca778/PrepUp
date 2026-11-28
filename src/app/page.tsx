@@ -69,7 +69,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [jumpSearch, setJumpSearch] = useState('')
   const [studyDrill, setStudyDrill] = useState(false)
   const [mcqTopic, setMcqTopic] = useState('all')
-  const [codeLabTag, setCodeLabTag] = useState<string | undefined>(undefined)
+  const [codeLabTarget, setCodeLabTarget] = useState<{ tag?: string; slug?: string }>({})
   const { lang, setLang } = useLang()
   const { toast } = useToast()
 
@@ -252,8 +252,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     setActiveTab(tab)
   }
 
-  const goToCodeLab = (tag?: string) => {
-    setCodeLabTag(tag)
+  const goToCodeLab = (opts?: { tag?: string; slug?: string }) => {
+    setCodeLabTarget(opts ?? {})
     setActiveTab('code')
   }
 
@@ -474,7 +474,11 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </TabsContent>
 
           <TabsContent value="code" className="mt-0">
-            <CodeLab key={codeLabTag ?? 'all'} initialTag={codeLabTag} />
+            <CodeLab
+              key={codeLabTarget.slug ?? codeLabTarget.tag ?? 'all'}
+              initialTag={codeLabTarget.tag}
+              initialSlug={codeLabTarget.slug}
+            />
           </TabsContent>
 
           <TabsContent value="friends" className="mt-0">

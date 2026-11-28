@@ -50,7 +50,7 @@ export default function QuestionBank({
   onNoteDeleted: (q: Question, noteId: number) => void
   onGoToTopics: () => void
   canManage?: boolean
-  onGoToCodeLab?: (tag?: string) => void
+  onGoToCodeLab?: (opts?: { tag?: string; slug?: string }) => void
 }) {
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
@@ -91,6 +91,26 @@ export default function QuestionBank({
   useEffect(() => {
     loadReads()
   }, [loadReads])
+
+  // ---- code problems map (LC number → slug) for "Solve in Code Lab" buttons ----
+  const [lcSlugMap, setLcSlugMap] = useState<Map<number, string>>(new Map())
+  useEffect(() => {
+    fetch('/api/code')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.problems) return
+        const m = new Map<number, string>()
+        for (const p of d.problems) if (p.lcNum) m.set(Number(p.lcNum), p.slug)
+        setLcSlugMap(m)
+      })
+      .catch(() => {})
+  }, [])
+
+  const codeSlugFor = (q: Question): string | null => {
+    const m = q.question.match(/LC\s*#?\s*(\d+)/i)
+    if (!m) return null
+    return lcSlugMap.get(Number(m[1])) ?? null
+  }
 
   const markRead = async (topicId: number) => {
     setMarking(true)
@@ -434,6 +454,8 @@ export default function QuestionBank({
               question={q}
               topics={topics}
               canManage={canManage}
+              codeSlug={codeSlugFor(q)}
+              onGoToCodeLab={onGoToCodeLab}
               onQuestionUpdated={(updated) =>
                 onQuestionsChange(questions.map((x) => (x.id === updated.id ? updated : x)))
               }
