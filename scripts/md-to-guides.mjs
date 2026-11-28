@@ -40,6 +40,17 @@ const FILES = [
   { file: '02-Caching.md', name: '64. Spring: Caching', order: 64, slug: 'spring-caching', ...SPRING },
   { file: '03-Async-Scheduling.md', name: '65. Spring: Async & Scheduling', order: 65, slug: 'spring-async', ...SPRING },
   { file: '04-Testing.md', name: '66. Spring: Testing', order: 66, slug: 'spring-testing', ...SPRING },
+  // ---- batch 3: system design, messaging, devops, patterns, perf, databases, cloud ----
+  { file: '01-Microservices-Architecture.md', name: '67. Microservices Architecture', order: 67, slug: 'microservices-architecture', category: 'System Design & Architecture', icon: 'briefcase', color: 'violet' },
+  { file: '02-Spring-Cloud.md', name: '68. Spring Cloud', order: 68, slug: 'spring-cloud', category: 'System Design & Architecture', icon: 'globe', color: 'cyan' },
+  { file: '03-Kafka.md', name: '69. Kafka', order: 69, slug: 'kafka', category: 'Messaging & Streaming', icon: 'cpu', color: 'rose' },
+  { file: '04-RabbitMQ.md', name: '70. RabbitMQ', order: 70, slug: 'rabbitmq', category: 'Messaging & Streaming', icon: 'wrench', color: 'amber' },
+  { file: '05-Docker-Containerization.md', name: '71. Docker & Containerization', order: 71, slug: 'docker', category: 'DevOps & Cloud', icon: 'layers', color: 'teal' },
+  { file: '06-Design-Patterns.md', name: '72. Design Patterns in Java', order: 72, slug: 'design-patterns', category: 'Java Fundamentals', icon: 'pen', color: 'orange' },
+  { file: '07-Performance-Optimization.md', name: '73. Performance & Optimization', order: 73, slug: 'performance', category: 'Backend Development', icon: 'calculator', color: 'fuchsia' },
+  { file: '01-MySQL.md', name: '74. MySQL', order: 74, slug: 'mysql', category: 'SQL & Database', icon: 'database', color: 'cyan' },
+  { file: '02-MongoDB.md', name: '75. MongoDB', order: 75, slug: 'mongodb', category: 'SQL & Database', icon: 'database', color: 'emerald' },
+  { file: '03-AWS-Cloud.md', name: '76. AWS Cloud', order: 76, slug: 'aws-cloud', category: 'DevOps & Cloud', icon: 'globe', color: 'orange' },
 ]
 
 const REVISION_TITLE = 'Yaad Rakhne Wali Baatein'
