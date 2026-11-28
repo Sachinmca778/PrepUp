@@ -26,6 +26,8 @@ model User {
   gameResults  GameResult[]
   studyLogs    StudyLog[]
   settings     Setting[]
+  topicReads   TopicRead[]
+  codeSolves   CodeSolve[]
 }
 
 model Topic {
@@ -42,6 +44,7 @@ model Topic {
   mcqQuestions McqQuestion[]
   studySessions StudySession[]
   planItems   PlanItem[]
+  topicReads  TopicRead[]
 }
 
 model Question {
@@ -236,10 +239,63 @@ model PlanItem {
   status      String    @default("PENDING")
   notes       String    @default("")
   position    Int       @default(0)
+  kind        String    @default("STUDY")  // STUDY | REVISION (auto-scheduled)
+  refKey      String    @default("")      // e.g. "rev-174" for auto revision items
   createdAt   DateTime  @default(now())
   completedAt DateTime?
 
   @@index([userId, date])
+  @@index([userId, refKey])
+}
+
+// ---------------- Topic reading marks (kitni baar padha) ----------------
+
+model TopicRead {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId   Int
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  date      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, topicId])
+  @@index([userId, date])
+}
+
+// ---------------- Code Lab (LeetCode-style problems) ----------------
+
+model CodeProblem {
+  id           Int    @id @default(autoincrement())
+  slug         String @unique
+  title        String
+  difficulty   String @default("EASY")
+  topicTag     String @default("")
+  statement    String
+  examples     String @default("[]")  // JSON [{input, output, explanation?}]
+  constraints  String @default("")
+  functionName String
+  starterJs    String @default("")
+  starterPy    String @default("")
+  tests        String @default("[]")  // JSON [{args: [...], expected}]
+  hint         String @default("")
+  xp           Int    @default(10)
+  order        Int    @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([order])
+}
+
+model CodeSolve {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problemId Int
+  language  String   @default("javascript")
+  solvedAt  DateTime @default(now())
+
+  @@unique([userId, problemId])
+  @@index([userId])
 }
 
 // ---------------- End-of-day review (per user) ----------------

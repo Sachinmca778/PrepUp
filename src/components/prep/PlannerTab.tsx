@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2, CheckCircle2,
   CircleDashed, Circle, Clock, Target, NotebookPen, Sun, Sunset,
-  CheckCheck, XCircle, Sparkles, CalendarCheck,
+  CheckCheck, XCircle, Sparkles, CalendarCheck, Repeat2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,6 +27,8 @@ type PlanItem = {
   status: 'PENDING' | 'DONE' | 'SKIPPED' | string
   notes: string
   position: number
+  kind?: string
+  refKey?: string
 }
 
 type DayReview = {
@@ -440,6 +442,11 @@ export default function PlannerTab({
                             {item.title}
                           </p>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {item.kind === 'REVISION' && (
+                              <Badge className="bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-0 text-[10px]">
+                                <Repeat2 className="h-3 w-3 mr-0.5" /> Auto revision
+                              </Badge>
+                            )}
                             {item.topic && (
                               <button
                                 onClick={() => onGoToTopic?.(item.topic!.id)}

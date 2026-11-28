@@ -1,7 +1,10 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star,
+  BookOpenCheck, Repeat2, Code2, Clock,
+} from 'lucide-react'
 import { setStudyContext } from './study-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,6 +20,7 @@ import {
 import QuestionCard from './QuestionCard'
 import QuestionFormDialog from './QuestionFormDialog'
 import ImportDialog from './ImportDialog'
+import { useToast } from '@/hooks/use-toast'
 import type { Question, Topic, Note } from './types'
 
 export default function QuestionBank({
@@ -32,6 +36,7 @@ export default function QuestionBank({
   onNoteDeleted,
   onGoToTopics,
   canManage = false,
+  onGoToCodeLab,
 }: {
   topics: Topic[]
   questions: Question[]
@@ -45,6 +50,7 @@ export default function QuestionBank({
   onNoteDeleted: (q: Question, noteId: number) => void
   onGoToTopics: () => void
   canManage?: boolean
+  onGoToCodeLab?: (tag?: string) => void
 }) {
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
@@ -55,6 +61,58 @@ export default function QuestionBank({
   const [search, setSearch] = useState(initialSearch)
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const { toast } = useToast()
+
+  // ---- topic reading marks (server-side, multi-device) ----
+  type ReadInfo = {
+    topicId: number
+    timesRead: number
+    studySec: number
+    lastReadAt: string
+    dates: string[]
+    revisions: { done: number; pending: number; nextDate: string | null }
+  }
+  const [readMap, setReadMap] = useState<Map<number, ReadInfo>>(new Map())
+  const [marking, setMarking] = useState(false)
+
+  const loadReads = useCallback(async () => {
+    try {
+      const res = await fetch('/api/reads')
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      const m = new Map<number, ReadInfo>()
+      for (const r of data.reads ?? []) m.set(r.topicId, r)
+      setReadMap(m)
+    } catch {
+      /* silent */
+    }
+  }, [])
+
+  useEffect(() => {
+    loadReads()
+  }, [loadReads])
+
+  const markRead = async (topicId: number) => {
+    setMarking(true)
+    try {
+      const res = await fetch('/api/reads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topicId }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error)
+      await loadReads()
+      toast({
+        title: `Padha mark ho gaya — ${data.timesRead} time padha is topic ko ✅`,
+        description: `Revision auto-plan ho gaya: kal, 3 din baad, 7 din baad (+${data.xpGained} XP)`,
+      })
+    } catch {
+      toast({ title: 'Mark save nahi hua', variant: 'destructive' })
+    } finally {
+      setMarking(false)
+    }
+  }
 
   useEffect(() => {
     setTopic(initialTopicId)
@@ -125,6 +183,9 @@ export default function QuestionBank({
     else if (sortBy === 'stars') sorted.sort((a, b) => (b.starRating ?? 0) - (a.starRating ?? 0))
     return sorted
   }, [questions, topic, difficulty, statusFilter, tagFilter, starFilter, sortBy, search])
+
+  const currentTopic = topic !== 'all' ? topics.find((t) => String(t.id) === topic) : undefined
+  const readInfo = currentTopic ? readMap.get(currentTopic.id) : undefined
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -279,6 +340,44 @@ export default function QuestionBank({
           </div>
         )}
       </div>
+
+      {/* TOPIC READING MARK */}
+      {currentTopic && (
+        <div className="rounded-xl border bg-card p-3 sm:p-4 flex flex-wrap items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white">
+            <BookOpenCheck className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold truncate">{currentTopic.name}</p>
+            <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2">
+              {readInfo ? (
+                <>
+                  <span>✅ {readInfo.timesRead} baar padha</span>
+                  {readInfo.studySec > 0 && (
+                    <span className="inline-flex items-center gap-0.5"><Clock className="h-3 w-3" /> {Math.max(1, Math.round(readInfo.studySec / 60))} min time lagaya</span>
+                  )}
+                  {readInfo.revisions.pending > 0 && (
+                    <span className="inline-flex items-center gap-0.5"><Repeat2 className="h-3 w-3 text-violet-500" /> {readInfo.revisions.pending} revision pending{readInfo.revisions.nextDate ? ` (agla: ${readInfo.revisions.nextDate})` : ''}</span>
+                  )}
+                </>
+              ) : (
+                <span>Abhi tak padha nahi — padhne ke baad mark karo</span>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {currentTopic.category === 'DSA & Problem Solving' && onGoToCodeLab && (
+              <Button variant="outline" size="sm" onClick={() => onGoToCodeLab()}>
+                <Code2 className="h-4 w-4 mr-1.5" /> Code Lab
+              </Button>
+            )}
+            <Button size="sm" disabled={marking} onClick={() => markRead(currentTopic.id)}>
+              <BookOpenCheck className="h-4 w-4 mr-1.5" />
+              {marking ? 'Saving…' : readInfo ? `Padha (${readInfo.timesRead + 1} time)` : 'Padha'}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Count */}
       <div className="flex items-center justify-between">

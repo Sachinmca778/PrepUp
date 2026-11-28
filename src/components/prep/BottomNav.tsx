@@ -16,6 +16,8 @@ import {
   Database,
   CalendarDays,
   UserRound,
+  Code2,
+  Users,
 } from 'lucide-react'
 import {
   Sheet,
@@ -31,8 +33,10 @@ export const NAV_ITEMS = [
   { key: 'topics', label: 'Topics', icon: FolderOpen },
   { key: 'questions', label: 'Questions', icon: BookOpen },
   { key: 'study', label: 'Smart Study', icon: Zap },
+  { key: 'code', label: 'Code Lab', icon: Code2 },
   { key: 'mcq', label: 'MCQ Test', icon: ListChecks },
   { key: 'sql', label: 'SQL Lab', icon: Database },
+  { key: 'friends', label: 'Friends', icon: Users },
   { key: 'cards', label: 'Cards', icon: Layers },
   { key: 'games', label: 'Games', icon: Gamepad2 },
   { key: 'insights', label: 'Insights', icon: BarChart3 },
@@ -41,7 +45,7 @@ export const NAV_ITEMS = [
   { key: 'settings', label: 'Settings', icon: Settings },
 ] as const
 
-const PRIMARY = ['dashboard', 'planner', 'study', 'mcq'] as const
+const PRIMARY = ['dashboard', 'planner', 'code', 'friends'] as const
 
 export default function BottomNav({
   active,
