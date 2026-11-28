@@ -12,11 +12,32 @@ const questionInclude = {
 
 export async function GET(req: NextRequest) {
   try {
+    const sp = req.nextUrl.searchParams
+    // Chunked mode: /api/questions?after=<lastId>&limit=<n>
+    // Returns { questions: [...] } with id > after, ordered by id asc.
+    // The bank is now 1000+ cards (~3.8 MB raw JSON); a single response that
+    // big (even gzipped > 1 MiB) gets killed by preview proxies, so the client
+    // pulls it in ~250-card chunks (~250 KB gzipped each).
+    if (sp.has('limit')) {
+      const limit = Math.min(1000, Math.max(1, parseInt(sp.get('limit') ?? '250', 10) || 250))
+      const after = Math.max(0, parseInt(sp.get('after') ?? '0', 10) || 0)
+      const questions = await db.question.findMany({
+        where: after > 0 ? { id: { gt: after } } : undefined,
+        orderBy: { id: 'asc' },
+        take: limit,
+        include: questionInclude,
+      })
+      return gzipTextResponse(
+        req,
+        JSON.stringify({ questions }),
+        'application/json; charset=utf-8'
+      )
+    }
     const questions = await db.question.findMany({
       orderBy: { id: 'asc' },
       include: questionInclude,
     })
-    // Gzipped: ~3.2 MB question bank compresses to ~0.9 MB so it passes
+    // Gzipped: the question bank compresses to well under 1 MB so it passes
     // through reverse proxies / preview tunnels without choking them.
     return gzipTextResponse(
       req,

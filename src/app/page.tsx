@@ -81,23 +81,34 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   }, [])
 
   const loadQuestions = useCallback(async () => {
-    // The question bank is a large payload; retry once on transient
-    // network/proxy hiccups before showing the error toast.
+    // The question bank is 1000+ cards (~3.8 MB JSON). Pulling it in one
+    // response (even gzipped, > 1 MiB) gets killed by preview proxies, so we
+    // fetch it in id-ordered chunks of 250 and merge them progressively.
+    // Each chunk gets one retry on transient network/proxy hiccups.
+    const CHUNK = 250
     const attempts = 2
     try {
-      for (let i = 0; i < attempts; i++) {
-        try {
-          const res = await fetch('/api/questions')
-          if (!res.ok) throw new Error()
-          setQuestions(await res.json())
-          return
-        } catch {
-          if (i < attempts - 1) {
-            await new Promise((r) => setTimeout(r, 1500))
-            continue
+      let after = 0
+      for (;;) {
+        let data: { questions: Question[] } | null = null
+        for (let i = 0; i < attempts; i++) {
+          try {
+            const res = await fetch(`/api/questions?after=${after}&limit=${CHUNK}`)
+            if (!res.ok) throw new Error()
+            data = await res.json()
+            break
+          } catch {
+            if (i < attempts - 1) await new Promise((r) => setTimeout(r, 1500))
           }
-          toast({ title: 'Failed to load questions', variant: 'destructive' })
         }
+        if (!data) {
+          toast({ title: 'Failed to load questions', variant: 'destructive' })
+          return
+        }
+        const chunk: Question[] = data.questions ?? []
+        setQuestions((prev) => (after === 0 ? chunk : [...prev, ...chunk]))
+        if (chunk.length < CHUNK) return
+        after = chunk[chunk.length - 1]?.id ?? 0
       }
     } finally {
       setLoadingQuestions(false)
