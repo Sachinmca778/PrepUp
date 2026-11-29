@@ -47,15 +47,25 @@ function runProcess(
 ): Promise<{ stdout: string; stderr: string; timedOut: boolean; code: number | null; timeMs: number }> {
   return new Promise((resolve) => {
     const start = Date.now()
+    const defaultPath = '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+    const pathEnv = process.env.PATH ? `${process.env.PATH}:${defaultPath}` : defaultPath
     const child = execFile(
       cmd,
       args,
-      { cwd: opts.cwd, timeout: opts.timeout, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024, env: { ...process.env, HOME: opts.cwd, LANG: 'C.UTF-8' } },
+      { cwd: opts.cwd, timeout: opts.timeout, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024, env: { ...process.env, PATH: pathEnv, HOME: opts.cwd, LANG: 'C.UTF-8' } },
       (err, stdout, stderr) => {
         const timedOut = !!(err && (err as NodeJS.ErrnoException & { killed?: boolean }).killed)
+        let stderrMsg = String(stderr ?? '').slice(0, MAX_OUTPUT)
+        if (err && !timedOut) {
+          if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+            stderrMsg = `Runtime '${cmd}' environment me available nahi hai.\nServerless environment (jaise Vercel) par JavaScript natively supported hai.`
+          } else {
+            stderrMsg = String(err.message) + '\n' + stderrMsg
+          }
+        }
         resolve({
           stdout: String(stdout ?? '').slice(0, MAX_OUTPUT),
-          stderr: (err && !timedOut ? String(err.message) + '\n' : '') + String(stderr ?? '').slice(0, MAX_OUTPUT),
+          stderr: stderrMsg,
           timedOut,
           code: err ? ((err as NodeJS.ErrnoException & { code?: unknown }).code as unknown as number ?? 1) : 0,
           timeMs: Date.now() - start,

@@ -1,0 +1,310 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  directUrl = env("DIRECT_URL")
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int            @id @default(autoincrement())
+  name         String
+  email        String         @unique
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  xp           Int            @default(0)
+  isAdmin      Boolean        @default(false)
+  sessions     StudySession[]
+  plans        PlanItem[]
+  dayReviews   DayReview[]
+  progress     Progress[]
+  notes        Note[]
+  highlights   Highlight[]
+  reviewLogs   ReviewLog[]
+  quizAttempts QuizAttempt[]
+  gameResults  GameResult[]
+  studyLogs    StudyLog[]
+  settings     Setting[]
+  topicReads   TopicRead[]
+  codeSolves   CodeSolve[]
+}
+
+model Topic {
+  id            Int            @id @default(autoincrement())
+  name          String
+  description   String         @default("") @db.VarChar(1000)
+  color         String         @default("emerald")
+  icon          String         @default("book")
+  order         Int            @default(0)
+  category      String         @default("General")
+  createdAt     DateTime       @default(now())
+  questions     Question[]
+  attempts      QuizAttempt[]
+  mcqQuestions  McqQuestion[]
+  studySessions StudySession[]
+  planItems     PlanItem[]
+  topicReads    TopicRead[]
+}
+
+model Question {
+  id            Int         @id @default(autoincrement())
+  topicId       Int
+  topic         Topic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  question      String      @db.Text
+  answer        String      @db.Text
+  explanation   String?     @db.Text
+  explanationHi String?     @db.Text
+  answerHi      String?     @db.Text
+  diagram       String?     @db.Text
+  memoryHook    String?     @db.Text
+  hint          String?     @db.Text
+  tags          String      @default("") @db.VarChar(500)
+  codeExample   String?     @db.Text
+  difficulty    String      @default("MEDIUM")
+  starRating    Int?
+  createdAt     DateTime    @default(now())
+  progress      Progress[]
+  notes         Note[]
+  highlights    Highlight[]
+  reviewLogs    ReviewLog[]
+}
+
+model McqQuestion {
+  id            Int      @id @default(autoincrement())
+  topicId       Int
+  topic         Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  question      String   @db.Text
+  optionA       String   @db.Text
+  optionB       String   @db.Text
+  optionC       String   @db.Text
+  optionD       String   @db.Text
+  correctIndex  Int      @default(0)
+  explanation   String?  @db.Text
+  explanationHi String?  @db.Text
+  codeExample   String?  @db.Text
+  difficulty    String   @default("MEDIUM")
+  tags          String   @default("") @db.VarChar(500)
+  createdAt     DateTime @default(now())
+
+  @@index([topicId])
+}
+
+model Highlight {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  field      String   @default("answer")
+  text       String   @db.Text
+  color      String   @default("yellow")
+  createdAt  DateTime @default(now())
+
+  @@index([questionId])
+  @@index([userId])
+}
+
+model Progress {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId     Int
+  question       Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  status         String    @default("NEW")
+  box            Int       @default(0)
+  starRating     Int?
+  nextReviewAt   DateTime?
+  lastReviewedAt DateTime?
+  revisionCount  Int       @default(0)
+  correctCount   Int       @default(0)
+  wrongCount     Int       @default(0)
+
+  @@unique([userId, questionId])
+  @@index([userId])
+  @@index([questionId])
+}
+
+model Note {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  content    String   @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([questionId])
+}
+
+model QuizAttempt {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId        Int?
+  topic          Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  totalQuestions Int
+  correct        Int
+  timeTakenSec   Int
+  mode           String   @default("MOCK")
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+}
+
+model StudyLog {
+  id       Int    @id @default(autoincrement())
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date     String
+  reviewed Int    @default(0)
+
+  @@unique([userId, date])
+}
+
+model Setting {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key    String
+  value  String @db.Text
+
+  @@unique([userId, key])
+}
+
+model ReviewLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  rating     String
+  confidence Int?
+  recalled   Boolean
+  explained  Boolean  @default(false)
+  mode       String   @default("SRS")
+  reviewedAt DateTime @default(now())
+
+  @@index([reviewedAt])
+  @@index([questionId])
+  @@index([userId])
+}
+
+model GameResult {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game           String
+  totalQuestions Int
+  correct        Int
+  timeTakenSec   Int
+  xpEarned       Int
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+}
+
+model StudySession {
+  id          Int       @id @default(autoincrement())
+  sid         String
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId     Int?
+  topic       Topic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  source      String    @default("APP")
+  date        String
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+  durationSec Int       @default(0)
+
+  @@index([userId, date])
+  @@index([userId, sid])
+}
+
+model PlanItem {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        String
+  title       String    @db.VarChar(255)
+  topicId     Int?
+  topic       Topic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  targetCount Int       @default(0)
+  doneCount   Int       @default(0)
+  status      String    @default("PENDING")
+  notes       String    @default("") @db.VarChar(500)
+  position    Int       @default(0)
+  kind        String    @default("STUDY")
+  refKey      String    @default("")
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([userId, date])
+  @@index([userId, refKey])
+}
+
+model TopicRead {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId   Int
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  date      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, topicId])
+  @@index([userId, date])
+}
+
+model CodeProblem {
+  id           Int      @id @default(autoincrement())
+  slug         String   @unique
+  title        String
+  difficulty   String   @default("EASY")
+  topicTag     String   @default("")
+  statement    String   @db.Text
+  examples     String   @default("[]") @db.VarChar(1000)
+  constraints  String   @default("") @db.VarChar(500)
+  functionName String
+  starterJs    String   @default("") @db.VarChar(500)
+  starterPy    String   @default("") @db.VarChar(500)
+  starterJava  String   @default("") @db.VarChar(500)
+  tests        String   @default("[]") @db.VarChar(1000)
+  hint         String   @default("") @db.VarChar(500)
+  xp           Int      @default(10)
+  order        Int      @default(0)
+  lcNum        Int?
+  createdAt    DateTime @default(now())
+
+  @@index([order])
+  @@index([lcNum])
+}
+
+model CodeSolve {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problemId Int
+  language  String   @default("javascript")
+  solvedAt  DateTime @default(now())
+
+  @@unique([userId, problemId])
+  @@index([userId])
+}
+
+model DayReview {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date         String
+  mood         String   @default("")
+  win          String   @default("") @db.VarChar(500)
+  miss         String   @default("") @db.VarChar(500)
+  tomorrowNote String   @default("") @db.VarChar(500)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, date])
+}

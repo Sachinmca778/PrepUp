@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 
 const ALLOWED_SOURCES = new Set([
   'dashboard', 'topics', 'questions', 'study', 'cards', 'mcq', 'sql',
-  'games', 'notes', 'planner', 'profile', 'insights', 'settings',
+  'code', 'games', 'friends', 'insights', 'notes', 'planner', 'profile', 'settings',
 ])
 
 /**

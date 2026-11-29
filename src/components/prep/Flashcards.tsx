@@ -11,6 +11,7 @@ import {
   Sparkles,
   Volume2,
   ArrowLeftRight,
+  CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -34,10 +35,12 @@ export default function Flashcards({
   questions,
   topics,
   loading,
+  onProgressUpdate,
 }: {
   questions: Question[]
   topics: Topic[]
   loading: boolean
+  onProgressUpdate?: (questionId: number, status: string) => void
 }) {
   const [topic, setTopic] = useState('all')
   const [difficulty, setDifficulty] = useState('all')
@@ -300,6 +303,12 @@ export default function Flashcards({
                         <Badge className={`text-xs ${difficultyStyle[current?.difficulty ?? 'MEDIUM']}`}>
                           {current?.difficulty}
                         </Badge>
+                        {current?.progress?.status === 'LEARNED' && (
+                          <Badge className="text-xs bg-emerald-600 text-white">✓ Learned</Badge>
+                        )}
+                        {current?.progress?.status === 'REVISE' && (
+                          <Badge className="text-xs bg-amber-600 text-white">↻ Revise</Badge>
+                        )}
                         {reverse && (
                           <Badge className="text-xs bg-violet-600 text-white">Reverse</Badge>
                         )}
@@ -397,6 +406,38 @@ export default function Flashcards({
               <ChevronRight className="h-5 w-5" />
             </Button>
           </div>
+
+          {onProgressUpdate && current && (
+            <div className="flex items-center justify-center gap-2 mt-4 pt-2 border-t border-border/40">
+              <span className="text-xs text-muted-foreground mr-1">Mark:</span>
+              <Button
+                size="sm"
+                variant={current.progress?.status === 'LEARNED' ? 'default' : 'outline'}
+                className={`h-8 text-xs ${
+                  current.progress?.status === 'LEARNED'
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                }`}
+                onClick={() => onProgressUpdate(current.id, 'LEARNED')}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                Learned
+              </Button>
+              <Button
+                size="sm"
+                variant={current.progress?.status === 'REVISE' ? 'default' : 'outline'}
+                className={`h-8 text-xs ${
+                  current.progress?.status === 'REVISE'
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                    : 'text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                }`}
+                onClick={() => onProgressUpdate(current.id, 'REVISE')}
+              >
+                <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                Revise
+              </Button>
+            </div>
+          )}
         </>
       )}
     </div>

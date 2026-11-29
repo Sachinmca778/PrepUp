@@ -5,6 +5,7 @@ import {
   UserRound, Clock, Flame, CalendarCheck, TrendingUp, History,
   Target, BookOpen, Zap, ListChecks, Database, Gamepad2, Layers,
   BarChart3, StickyNote, FolderOpen, LayoutDashboard, CalendarDays, Settings,
+  Code2, Users,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import type { AuthUser } from '@/components/prep/types'
@@ -48,6 +49,8 @@ const SOURCE_META: Record<string, { label: string; icon: typeof BookOpen; cls: s
   cards: { label: 'Flashcards', icon: Layers, cls: 'bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300' },
   mcq: { label: 'MCQ Test', icon: ListChecks, cls: 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300' },
   sql: { label: 'SQL Lab', icon: Database, cls: 'bg-cyan-100 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300' },
+  code: { label: 'Code Lab', icon: Code2, cls: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' },
+  friends: { label: 'Friends', icon: Users, cls: 'bg-pink-100 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300' },
   games: { label: 'Games', icon: Gamepad2, cls: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' },
   insights: { label: 'Insights', icon: BarChart3, cls: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' },
   notes: { label: 'Notes', icon: StickyNote, cls: 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300' },

@@ -302,6 +302,20 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             )}
             <span className="hidden md:inline text-muted-foreground">{questions.length} Q</span>
 
+            {/* QUICK PLANNER BUTTON (DESKTOP HEADER) */}
+            <button
+              onClick={() => setActiveTab('planner')}
+              title="Daily Study Planner"
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border text-xs ${
+                activeTab === 'planner'
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                  : 'bg-muted text-foreground border-border hover:border-violet-400 hover:text-violet-600'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
+              <span>Planner</span>
+            </button>
+
             {/* USER MENU */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -338,67 +352,67 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       {/* MAIN */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8 pb-24 sm:pb-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="hidden sm:block sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6">
-            <TabsList className="w-full sm:inline-flex h-auto p-1 gap-0.5 overflow-x-auto">
-              <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+          <div className="hidden sm:block sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6 overflow-x-auto no-scrollbar">
+            <TabsList className="inline-flex w-max h-auto p-1 gap-1">
+              <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <LayoutDashboard className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Dashboard</span>
+                <span className="ml-1.5">Dashboard</span>
               </TabsTrigger>
-              <TabsTrigger value="planner" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <CalendarDays className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Planner</span>
+              <TabsTrigger value="planner" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                <CalendarDays className="h-4 w-4 text-violet-500" />
+                <span className="ml-1.5 font-medium">Planner</span>
               </TabsTrigger>
-              <TabsTrigger value="topics" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="topics" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <FolderOpen className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Topics</span>
+                <span className="ml-1.5">Topics</span>
               </TabsTrigger>
-              <TabsTrigger value="questions" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="questions" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <BookOpen className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Questions</span>
+                <span className="ml-1.5">Questions</span>
               </TabsTrigger>
-              <TabsTrigger value="study" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <Zap className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Smart Study</span>
+              <TabsTrigger value="study" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                <Zap className="h-4 w-4 text-emerald-500" />
+                <span className="ml-1.5">Smart Study</span>
               </TabsTrigger>
-              <TabsTrigger value="cards" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="cards" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <Layers className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Cards</span>
+                <span className="ml-1.5">Cards</span>
               </TabsTrigger>
-              <TabsTrigger value="mcq" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="mcq" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <ListChecks className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">MCQ Test</span>
+                <span className="ml-1.5">MCQ Test</span>
               </TabsTrigger>
-              <TabsTrigger value="sql" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="sql" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <Database className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">SQL Lab</span>
+                <span className="ml-1.5">SQL Lab</span>
               </TabsTrigger>
-              <TabsTrigger value="code" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
-                <Code2 className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Code Lab</span>
+              <TabsTrigger value="code" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                <Code2 className="h-4 w-4 text-blue-500" />
+                <span className="ml-1.5">Code Lab</span>
               </TabsTrigger>
-              <TabsTrigger value="games" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="games" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <Gamepad2 className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Games</span>
+                <span className="ml-1.5">Games</span>
               </TabsTrigger>
-              <TabsTrigger value="friends" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="friends" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <Users className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Friends</span>
+                <span className="ml-1.5">Friends</span>
               </TabsTrigger>
-              <TabsTrigger value="insights" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="insights" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <BarChart3 className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Insights</span>
+                <span className="ml-1.5">Insights</span>
               </TabsTrigger>
-              <TabsTrigger value="notes" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="notes" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <StickyNote className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Notes</span>
+                <span className="ml-1.5">Notes</span>
               </TabsTrigger>
-              <TabsTrigger value="profile" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="profile" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <UserRound className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Profile</span>
+                <span className="ml-1.5">Profile</span>
               </TabsTrigger>
-              <TabsTrigger value="settings" className="text-xs sm:text-sm px-2 sm:px-3 py-2">
+              <TabsTrigger value="settings" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <Settings className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1.5">Settings</span>
+                <span className="ml-1.5">Settings</span>
               </TabsTrigger>
             </TabsList>
           </div>
@@ -457,7 +471,12 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </TabsContent>
 
           <TabsContent value="cards" className="mt-0">
-            <Flashcards questions={questions} topics={topics} loading={loadingQuestions} />
+            <Flashcards
+              questions={questions}
+              topics={topics}
+              loading={loadingQuestions}
+              onProgressUpdate={handleProgressUpdate}
+            />
           </TabsContent>
 
           <TabsContent value="mcq" className="mt-0">

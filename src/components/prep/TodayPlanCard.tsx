@@ -18,6 +18,10 @@ type PlanItem = {
 
 type DayAgg = { studySec: number; total: number; done: number; skipped: number }
 
+function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function fmtMin(sec: number) {
   if (sec <= 0) return null
   const m = Math.round(sec / 60)
@@ -32,11 +36,11 @@ export default function TodayPlanCard({ onOpenPlanner }: { onOpenPlanner: () => 
   const load = useCallback(async () => {
     try {
       const now = new Date()
-      const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+      const today = localDate(now)
+      const month = today.slice(0, 7)
       const res = await fetch(`/api/planner?month=${month}`)
       if (!res.ok) throw new Error()
       const data = await res.json()
-      const today = `${month}-${String(now.getDate()).padStart(2, '0')}`
       setItems((data.items ?? []).filter((i: PlanItem) => i.date === today))
       setTodayAgg(data.days?.[today] ?? null)
     } catch {

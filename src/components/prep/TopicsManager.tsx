@@ -342,6 +342,11 @@ export default function TopicsManager({
                                     ↻ {t.due} due
                                   </Badge>
                                 )}
+                                {typeof t.timesRead === 'number' && t.timesRead > 0 && (
+                                  <Badge className="text-xs bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300">
+                                    📖 {t.timesRead}x Padha
+                                  </Badge>
+                                )}
                               </div>
 
                               <div className="space-y-2">

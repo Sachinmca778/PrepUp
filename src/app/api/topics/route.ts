@@ -10,25 +10,37 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const now = new Date()
-    const topics = await db.topic.findMany({
-      orderBy: [{ order: 'asc' }, { id: 'asc' }],
-      include: {
-        _count: { select: { questions: true, mcqQuestions: true } },
-      },
-    })
+    const [topics, myProgress, readCounts] = await Promise.all([
+      db.topic.findMany({
+        orderBy: [{ order: 'asc' }, { id: 'asc' }],
+        include: {
+          _count: { select: { questions: true, mcqQuestions: true } },
+        },
+      }),
+      db.progress.findMany({
+        where: { userId: user.id },
+        select: { status: true, nextReviewAt: true, question: { select: { topicId: true } } },
+      }),
+      db.topicRead.groupBy({
+        by: ['topicId'],
+        where: { userId: user.id },
+        _count: { id: true },
+      }),
+    ])
 
-    // my progress rows grouped per topic
-    const myProgress = await db.progress.findMany({
-      where: { userId: user.id },
-      select: { status: true, nextReviewAt: true, question: { select: { topicId: true } } },
-    })
     const perTopic = new Map<number, { learned: number; revise: number; due: number }>()
     for (const p of myProgress) {
+      if (!p.question) continue
       const agg = perTopic.get(p.question.topicId) ?? { learned: 0, revise: 0, due: 0 }
       if (p.status === 'LEARNED') agg.learned++
       if (p.status === 'REVISE') agg.revise++
       if (p.nextReviewAt && p.nextReviewAt <= now) agg.due++
       perTopic.set(p.question.topicId, agg)
+    }
+
+    const readCountsMap = new Map<number, number>()
+    for (const r of readCounts) {
+      readCountsMap.set(r.topicId, r._count.id)
     }
 
     const result = topics.map((t) => {
@@ -46,6 +58,7 @@ export async function GET(req: NextRequest) {
         learned: agg.learned,
         revise: agg.revise,
         due: agg.due,
+        timesRead: readCountsMap.get(t.id) ?? 0,
       }
     })
 

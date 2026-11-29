@@ -3,18 +3,18 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
+  id           Int            @id @default(autoincrement())
   name         String
-  email        String   @unique
+  email        String         @unique
   passwordHash String
-  createdAt    DateTime @default(now())
-  xp           Int      @default(0)
-  isAdmin      Boolean  @default(false)
+  createdAt    DateTime       @default(now())
+  xp           Int            @default(0)
+  isAdmin      Boolean        @default(false)
   sessions     StudySession[]
   plans        PlanItem[]
   dayReviews   DayReview[]
@@ -31,61 +31,61 @@ model User {
 }
 
 model Topic {
-  id          Int           @id @default(autoincrement())
-  name        String
-  description String        @default("")
-  color       String        @default("emerald")
-  icon        String        @default("book")
-  order       Int           @default(0)
-  category    String        @default("General")
-  createdAt   DateTime      @default(now())
-  questions   Question[]
-  attempts    QuizAttempt[]
-  mcqQuestions McqQuestion[]
+  id            Int            @id @default(autoincrement())
+  name          String
+  description   String         @default("") @db.VarChar(1000)
+  color         String         @default("emerald")
+  icon          String         @default("book")
+  order         Int            @default(0)
+  category      String         @default("General")
+  createdAt     DateTime       @default(now())
+  questions     Question[]
+  attempts      QuizAttempt[]
+  mcqQuestions  McqQuestion[]
   studySessions StudySession[]
-  planItems   PlanItem[]
-  topicReads  TopicRead[]
+  planItems     PlanItem[]
+  topicReads    TopicRead[]
 }
 
 model Question {
-  id          Int          @id @default(autoincrement())
-  topicId     Int
-  topic       Topic        @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  question    String
-  answer      String
-  explanation String?
-  explanationHi String?
-  answerHi    String?
-  diagram     String?
-  memoryHook  String?
-  hint        String?
-  tags        String    @default("")
-  codeExample String?
-  difficulty  String       @default("MEDIUM")
-  starRating  Int?
-  createdAt   DateTime     @default(now())
-  progress    Progress[]
-  notes       Note[]
-  highlights  Highlight[]
-  reviewLogs  ReviewLog[]
+  id            Int         @id @default(autoincrement())
+  topicId       Int
+  topic         Topic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  question      String      @db.Text
+  answer        String      @db.MediumText
+  explanation   String?     @db.MediumText
+  explanationHi String?     @db.MediumText
+  answerHi      String?     @db.MediumText
+  diagram       String?     @db.MediumText
+  memoryHook    String?     @db.Text
+  hint          String?     @db.Text
+  tags          String      @default("") @db.VarChar(500)
+  codeExample   String?     @db.MediumText
+  difficulty    String      @default("MEDIUM")
+  starRating    Int?
+  createdAt     DateTime    @default(now())
+  progress      Progress[]
+  notes         Note[]
+  highlights    Highlight[]
+  reviewLogs    ReviewLog[]
 }
 
 model McqQuestion {
-  id          Int      @id @default(autoincrement())
-  topicId     Int
-  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  question    String
-  optionA     String
-  optionB     String
-  optionC     String
-  optionD     String
-  correctIndex Int     @default(0)
-  explanation String?
-  explanationHi String?
-  codeExample String?
-  difficulty  String   @default("MEDIUM")
-  tags        String   @default("")
-  createdAt   DateTime @default(now())
+  id            Int      @id @default(autoincrement())
+  topicId       Int
+  topic         Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  question      String   @db.Text
+  optionA       String   @db.Text
+  optionB       String   @db.Text
+  optionC       String   @db.Text
+  optionD       String   @db.Text
+  correctIndex  Int      @default(0)
+  explanation   String?  @db.MediumText
+  explanationHi String?  @db.MediumText
+  codeExample   String?  @db.MediumText
+  difficulty    String   @default("MEDIUM")
+  tags          String   @default("") @db.VarChar(500)
+  createdAt     DateTime @default(now())
 
   @@index([topicId])
 }
@@ -97,7 +97,7 @@ model Highlight {
   questionId Int
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   field      String   @default("answer")
-  text       String
+  text       String   @db.MediumText
   color      String   @default("yellow")
   createdAt  DateTime @default(now())
 
@@ -131,7 +131,7 @@ model Note {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   questionId Int
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  content    String
+  content    String   @db.MediumText
   createdAt  DateTime @default(now())
 
   @@index([userId])
@@ -168,7 +168,7 @@ model Setting {
   userId Int
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   key    String
-  value  String
+  value  String @db.Text
 
   @@unique([userId, key])
 }
@@ -205,50 +205,44 @@ model GameResult {
   @@index([userId])
 }
 
-// ---------------- Study time tracking (per user) ----------------
-
 model StudySession {
-  id           Int      @id @default(autoincrement())
-  sid          String
-  userId       Int
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  topicId      Int?
-  topic        Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
-  source       String   @default("APP")
-  date         String
-  startedAt    DateTime @default(now())
-  endedAt      DateTime?
-  durationSec  Int      @default(0)
+  id          Int       @id @default(autoincrement())
+  sid         String
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId     Int?
+  topic       Topic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  source      String    @default("APP")
+  date        String
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+  durationSec Int       @default(0)
 
   @@index([userId, date])
   @@index([userId, sid])
 }
-
-// ---------------- Daily planner (per user) ----------------
 
 model PlanItem {
   id          Int       @id @default(autoincrement())
   userId      Int
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   date        String
-  title       String
+  title       String    @db.VarChar(255)
   topicId     Int?
   topic       Topic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
   targetCount Int       @default(0)
   doneCount   Int       @default(0)
   status      String    @default("PENDING")
-  notes       String    @default("")
+  notes       String    @default("") @db.VarChar(500)
   position    Int       @default(0)
-  kind        String    @default("STUDY")  // STUDY | REVISION (auto-scheduled)
-  refKey      String    @default("")      // e.g. "rev-174" for auto revision items
+  kind        String    @default("STUDY")
+  refKey      String    @default("")
   createdAt   DateTime  @default(now())
   completedAt DateTime?
 
   @@index([userId, date])
   @@index([userId, refKey])
 }
-
-// ---------------- Topic reading marks (kitni baar padha) ----------------
 
 model TopicRead {
   id        Int      @id @default(autoincrement())
@@ -263,26 +257,24 @@ model TopicRead {
   @@index([userId, date])
 }
 
-// ---------------- Code Lab (LeetCode-style problems) ----------------
-
 model CodeProblem {
-  id           Int    @id @default(autoincrement())
-  slug         String @unique
+  id           Int      @id @default(autoincrement())
+  slug         String   @unique
   title        String
-  difficulty   String @default("EASY")
-  topicTag     String @default("")
-  statement    String
-  examples     String @default("[]")  // JSON [{input, output, explanation?}]
-  constraints  String @default("")
+  difficulty   String   @default("EASY")
+  topicTag     String   @default("")
+  statement    String   @db.MediumText
+  examples     String   @default("[]") @db.VarChar(1000)
+  constraints  String   @default("") @db.VarChar(500)
   functionName String
-  starterJs    String @default("")
-  starterPy    String @default("")
-  starterJava  String @default("")
-  tests        String @default("[]")  // JSON [{args: [...], expected}]
-  hint         String @default("")
-  xp           Int    @default(10)
-  order        Int    @default(0)
-  lcNum        Int?                 // LeetCode problem number (for DSA card → Code Lab link)
+  starterJs    String   @default("") @db.VarChar(500)
+  starterPy    String   @default("") @db.VarChar(500)
+  starterJava  String   @default("") @db.VarChar(500)
+  tests        String   @default("[]") @db.VarChar(1000)
+  hint         String   @default("") @db.VarChar(500)
+  xp           Int      @default(10)
+  order        Int      @default(0)
+  lcNum        Int?
   createdAt    DateTime @default(now())
 
   @@index([order])
@@ -301,17 +293,15 @@ model CodeSolve {
   @@index([userId])
 }
 
-// ---------------- End-of-day review (per user) ----------------
-
 model DayReview {
   id           Int      @id @default(autoincrement())
   userId       Int
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   date         String
   mood         String   @default("")
-  win          String   @default("")
-  miss         String   @default("")
-  tomorrowNote String   @default("")
+  win          String   @default("") @db.VarChar(500)
+  miss         String   @default("") @db.VarChar(500)
+  tomorrowNote String   @default("") @db.VarChar(500)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
