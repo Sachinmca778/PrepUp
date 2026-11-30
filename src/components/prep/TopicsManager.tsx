@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useRef } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus,
@@ -66,11 +66,36 @@ export default function TopicsManager({
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
   const [cheatTopicId, setCheatTopicId] = useState<number | null>(null)
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null
+    const params = new URLSearchParams(window.location.search)
+    const track = params.get('track')
+    if (track) return track
+    return localStorage.getItem('prepup_selected_track')
+  })
   const [globalSearch, setGlobalSearch] = useState('')
   const [trackSearch, setTrackSearch] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
   const { toast } = useToast()
+
+  // Sync selected track with URL param & localStorage so refresh preserves track view
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (selectedCategory) {
+      localStorage.setItem('prepup_selected_track', selectedCategory)
+      if (url.searchParams.get('track') !== selectedCategory) {
+        url.searchParams.set('track', selectedCategory)
+        window.history.replaceState(null, '', url.toString())
+      }
+    } else {
+      localStorage.removeItem('prepup_selected_track')
+      if (url.searchParams.has('track')) {
+        url.searchParams.delete('track')
+        window.history.replaceState(null, '', url.toString())
+      }
+    }
+  }, [selectedCategory])
 
   // Group topics by category
   const categories = useMemo(() => {

@@ -55,8 +55,40 @@ import BottomNav from '@/components/prep/BottomNav'
 import { Languages } from 'lucide-react'
 import type { Question, Topic, Stats, Note, HighlightNote, AuthUser } from '@/components/prep/types'
 
+const VALID_TABS = [
+  'dashboard',
+  'planner',
+  'topics',
+  'questions',
+  'study',
+  'cards',
+  'mcq',
+  'sql',
+  'code',
+  'games',
+  'friends',
+  'insights',
+  'notes',
+  'profile',
+  'settings',
+] as const
+
+function getInitialTab(): string {
+  if (typeof window === 'undefined') return 'dashboard'
+  const params = new URLSearchParams(window.location.search)
+  const tabParam = params.get('tab')
+  if (tabParam && (VALID_TABS as readonly string[]).includes(tabParam)) {
+    return tabParam
+  }
+  const saved = localStorage.getItem('prepup_active_tab')
+  if (saved && (VALID_TABS as readonly string[]).includes(saved)) {
+    return saved
+  }
+  return 'dashboard'
+}
+
 function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
-  const [activeTab, setActiveTab] = useState('dashboard')
+  const [activeTab, setActiveTab] = useState<string>(getInitialTab)
   const [topics, setTopics] = useState<Topic[]>([])
   const [questions, setQuestions] = useState<Question[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
@@ -65,13 +97,55 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [loadingQuestions, setLoadingQuestions] = useState(true)
   const [loadingTopics, setLoadingTopics] = useState(true)
   const [loadingNotes, setLoadingNotes] = useState(true)
-  const [topicFilter, setTopicFilter] = useState('all')
+  const [topicFilter, setTopicFilter] = useState(() => {
+    if (typeof window === 'undefined') return 'all'
+    const params = new URLSearchParams(window.location.search)
+    return params.get('topic') || 'all'
+  })
   const [jumpSearch, setJumpSearch] = useState('')
   const [studyDrill, setStudyDrill] = useState(false)
   const [mcqTopic, setMcqTopic] = useState('all')
   const [codeLabTarget, setCodeLabTarget] = useState<{ tag?: string; slug?: string }>({})
   const { lang, setLang } = useLang()
   const { toast } = useToast()
+
+  // Keep URL query & localStorage in sync with activeTab so page refresh stays on the same tab
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    localStorage.setItem('prepup_active_tab', activeTab)
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('tab') !== activeTab) {
+      url.searchParams.set('tab', activeTab)
+      window.history.replaceState(null, '', url.toString())
+    }
+  }, [activeTab])
+
+  // Support browser back/forward buttons
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search)
+      const tabParam = params.get('tab')
+      if (tabParam && (VALID_TABS as readonly string[]).includes(tabParam)) {
+        setActiveTab(tabParam)
+      }
+      const topicParam = params.get('topic')
+      if (topicParam) setTopicFilter(topicParam)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  // Sync topicFilter in URL if on questions tab
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (activeTab === 'questions' && topicFilter && topicFilter !== 'all') {
+      url.searchParams.set('topic', topicFilter)
+    } else {
+      url.searchParams.delete('topic')
+    }
+    window.history.replaceState(null, '', url.toString())
+  }, [activeTab, topicFilter])
 
   const loadTopics = useCallback(async () => {
     try {
@@ -571,6 +645,10 @@ export default function Home() {
       await fetch('/api/auth/logout', { method: 'POST' })
     } catch {
       /* ignore */
+    }
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('prepup_active_tab')
+      localStorage.removeItem('prepup_selected_track')
     }
     // full reload clears all in-memory caches (highlights, etc.)
     window.location.reload()

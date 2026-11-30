@@ -13,7 +13,7 @@ type ParsedQuestion = {
   difficulty?: string
 }
 
-export function parseImportText(text: string): ParsedQuestion[] {
+function parseImportText(text: string): ParsedQuestion[] {
   const blocks = text
     .split(/\n\s*\n/)
     .map((b) => b.trim())
