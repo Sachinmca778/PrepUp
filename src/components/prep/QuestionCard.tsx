@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronDown,
@@ -86,6 +86,27 @@ export default function QuestionCard({
   const { pick, lang } = useLang()
   const { toast } = useToast()
   const status = question.progress?.status
+
+  const isDsa = question.topic?.category === 'DSA & Problem Solving' || !!codeSlug
+
+  // For DSA questions formatted as "Title (LC X) — description", extract clean title and problem statement
+  const { displayTitle, dsaStatement } = useMemo(() => {
+    if (isDsa && question.question.includes('—')) {
+      const idx = question.question.indexOf('—')
+      return {
+        displayTitle: question.question.slice(0, idx).trim(),
+        dsaStatement: question.question.slice(idx + 1).trim(),
+      }
+    }
+    return {
+      displayTitle: question.question,
+      dsaStatement: null,
+    }
+  }, [isDsa, question.question])
+
+  // Non-DSA questions reveal solution immediately when opened.
+  // DSA questions require clicking the solution button.
+  const shouldShowSolution = !isDsa || showSolution
 
   const setStatus = (s: string) => {
     onProgressUpdate(question.id, status === s ? 'CLEAR' : s)
@@ -262,13 +283,13 @@ export default function QuestionCard({
         <button
           onClick={() => {
             setOpen(!open)
-            if (open) setShowSolution(false) // collapse → solution phir se hide (recall practice)
+            if (open && isDsa) setShowSolution(false) // collapse → solution phir se hide (recall practice)
           }}
           className="w-full flex items-start justify-between gap-3 text-left group"
           aria-expanded={open}
         >
           <h3 className="font-semibold text-sm sm:text-base leading-relaxed group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-            {question.question}
+            {displayTitle}
           </h3>
           <ChevronDown
             className={`h-5 w-5 shrink-0 mt-0.5 text-muted-foreground transition-transform duration-300 ${
@@ -287,39 +308,60 @@ export default function QuestionCard({
             transition={{ duration: 0.25 }}
           >
             <div className="px-4 sm:px-5 pb-5 space-y-4 border-t pt-4">
-              {/* SOLUTION REVEAL — pehle khud try karo, phir button dabao */}
-              {!showSolution ? (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap gap-2">
+              {dsaStatement && (
+                <div className="rounded-lg bg-muted/60 border border-border/70 p-3 text-xs sm:text-sm text-foreground/90 leading-relaxed">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
+                    Problem Statement
+                  </span>
+                  {dsaStatement}
+                </div>
+              )}
+
+              {/* SOLUTION REVEAL — sirf DSA & Problem Solving wale questions ke liye */}
+              {isDsa && (
+                !showSolution ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => setShowSolution(true)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 transition-colors"
+                      >
+                        <Eye className="h-4 w-4" /> Direct Solution Dekho
+                      </button>
+                      {codeSlug && onGoToCodeLab && (
+                        <button
+                          onClick={() => onGoToCodeLab({ slug: codeSlug })}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-4 py-2 transition-colors"
+                        >
+                          <Code2 className="h-4 w-4" /> Code Likho / Run Karo
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Pehle khud answer socho — phir solution dekho. {codeSlug ? 'Ya seedha code likhke test cases pass karo (JS / Python / Java).' : ''}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between">
                     <button
-                      onClick={() => setShowSolution(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 transition-colors"
+                      onClick={() => setShowSolution(false)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <Eye className="h-4 w-4" /> Direct Solution Dekho
+                      <EyeOff className="h-3.5 w-3.5" /> Solution chhupao (khud recall karke check karo)
                     </button>
                     {codeSlug && onGoToCodeLab && (
                       <button
                         onClick={() => onGoToCodeLab({ slug: codeSlug })}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-4 py-2 transition-colors"
+                        className="inline-flex items-center gap-1.5 text-xs text-sky-600 hover:text-sky-500 font-semibold"
                       >
-                        <Code2 className="h-4 w-4" /> Code Likho / Run Karo
+                        <Code2 className="h-3.5 w-3.5" /> Code Lab me solve karo →
                       </button>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Pehle khud answer socho — phir solution dekho. {codeSlug ? 'Ya seedha code likhke test cases pass karo (JS / Python / Java).' : ''}
-                  </p>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setShowSolution(false)}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <EyeOff className="h-3.5 w-3.5" /> Solution chhupao (khud recall karke check karo)
-                </button>
+                )
               )}
 
-              {showSolution && (
+              {shouldShowSolution && (
                 <>
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-2">
@@ -372,7 +414,7 @@ export default function QuestionCard({
                 </div>
               )}
 
-              {showSolution && (
+              {shouldShowSolution && (
                 <>
               {question.memoryHook && (
                 <div className="rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 p-3 sm:p-4">

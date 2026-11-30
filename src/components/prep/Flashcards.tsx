@@ -318,11 +318,35 @@ export default function Flashcards({
                           🧠 {current.memoryHook}
                         </p>
                       )}
-                      <h3
-                        className={`text-lg sm:text-xl font-bold leading-relaxed text-center ${reverse ? 'line-clamp-6' : ''}`}
-                      >
-                        {reverse ? current?.answer : current?.question}
-                      </h3>
+                      {(() => {
+                        const isDsa = current?.topic.category === 'DSA & Problem Solving'
+                        if (isDsa && current?.question.includes('—')) {
+                          const idx = current.question.indexOf('—')
+                          const title = current.question.slice(0, idx).trim()
+                          const desc = current.question.slice(idx + 1).trim()
+                          return reverse ? (
+                            <h3 className="text-lg sm:text-xl font-bold leading-relaxed text-center line-clamp-6">
+                              {current?.answer}
+                            </h3>
+                          ) : (
+                            <div className="space-y-2 text-center">
+                              <h3 className="text-lg sm:text-xl font-bold leading-relaxed text-center">
+                                {title}
+                              </h3>
+                              <p className="text-xs sm:text-sm text-muted-foreground font-normal leading-relaxed max-w-md mx-auto">
+                                {desc}
+                              </p>
+                            </div>
+                          )
+                        }
+                        return (
+                          <h3
+                            className={`text-lg sm:text-xl font-bold leading-relaxed text-center ${reverse ? 'line-clamp-6' : ''}`}
+                          >
+                            {reverse ? current?.answer : current?.question}
+                          </h3>
+                        )
+                      })()}
                       <p className="text-xs text-muted-foreground text-center mt-6">
                         👆 {reverse ? 'Which question is this? Click to flip' : 'Click to flip'}
                       </p>
