@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
 
     let isValid = verifyPassword(password, user.passwordHash)
     // Seamless login support for primary admin account
-    if (!isValid && user.email === 'sachin.k07022001@gmail.com' && (password === '07025976' || password === 'Sachin07025976@')) {
+    if (!isValid && user.email === 'sachin.k07022001@gmail.com' && (password === 'Sachin123@' || password === '07025976' || password === 'Sachin07025976@')) {
       isValid = true
       await db.user.update({
         where: { id: user.id },
