@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Search,
   CircleCheck,
+  Star,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -49,6 +50,7 @@ type CheckOutcome = {
 
 const STORAGE_KEY = 'prepup-sql-solutions'
 const SOLVED_KEY = 'prepup-sql-solved'
+const STARRED_KEY = 'prepup-sql-starred'
 
 /** normalize a cell for comparison: numbers rounded to 4dp, strings trimmed */
 function normCell(v: unknown): string {
@@ -95,6 +97,10 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
   const [difficulty, setDifficulty] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [solved, setSolved] = useState<Set<string>>(new Set())
+  const [starred, setStarred] = useState<Set<string>>(new Set())
+  const [onlyStarred, setOnlyStarred] = useState(false)
+  const [sqlPage, setSqlPage] = useState(1)
+  const SQL_PAGE_SIZE = 20
   const [freeCode, setFreeCode] = useState('SELECT * FROM departments;')
   const [freeResult, setFreeResult] = useState<RunOutcome | null>(null)
   const [toast, setToast] = useState('')
@@ -126,11 +132,13 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
     }
   }, [buildDb])
 
-  // ---------- progress ----------
+  // ---------- progress & starred ----------
   useEffect(() => {
     try {
       const local = JSON.parse(localStorage.getItem(SOLVED_KEY) || '[]')
       setSolved(new Set(Array.isArray(local) ? local : []))
+      const localStarred = JSON.parse(localStorage.getItem(STARRED_KEY) || '[]')
+      setStarred(new Set(Array.isArray(localStarred) ? localStarred : []))
     } catch {
       /* ignore */
     }
@@ -141,9 +149,42 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
           setSolved(new Set(data.solved))
           localStorage.setItem(SOLVED_KEY, JSON.stringify(data.solved))
         }
+        if (data?.starred) {
+          setStarred(new Set(data.starred))
+          localStorage.setItem(STARRED_KEY, JSON.stringify(data.starred))
+        }
       })
       .catch(() => {})
   }, [])
+
+  const toggleStar = async (problemId: string, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation()
+      e.preventDefault()
+    }
+    const next = new Set(starred)
+    let isNowStarred = false
+    if (next.has(problemId)) {
+      next.delete(problemId)
+      isNowStarred = false
+    } else {
+      next.add(problemId)
+      isNowStarred = true
+    }
+    setStarred(next)
+    localStorage.setItem(STARRED_KEY, JSON.stringify([...next]))
+    flashToast(isNowStarred ? '★ Starred SQL problem' : '☆ Removed from starred')
+
+    try {
+      await fetch('/api/sql-lab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle-star', problemId }),
+      })
+    } catch {
+      /* offline */
+    }
+  }
 
   // restore per-problem draft code
   useEffect(() => {
@@ -317,15 +358,26 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
   }
 
   // ---------- filters ----------
+  useEffect(() => {
+    setSqlPage(1)
+  }, [category, difficulty, onlyStarred, search])
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return SQL_PROBLEMS.filter(
       (p) =>
         (category === 'all' || p.category === category) &&
         (difficulty === 'all' || p.difficulty === difficulty) &&
+        (!onlyStarred || starred.has(p.id)) &&
         (!q || p.title.toLowerCase().includes(q) || p.prompt.toLowerCase().includes(q))
     )
-  }, [category, difficulty, search])
+  }, [category, difficulty, onlyStarred, starred, search])
+
+  const totalSqlPages = Math.max(1, Math.ceil(filtered.length / SQL_PAGE_SIZE))
+  const paginatedProblems = useMemo(() => {
+    const start = (sqlPage - 1) * SQL_PAGE_SIZE
+    return filtered.slice(start, start + SQL_PAGE_SIZE)
+  }, [filtered, sqlPage])
 
   const solvedInView = useMemo(
     () => filtered.filter((p) => solved.has(p.id)).length,
@@ -469,22 +521,37 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                       {d === 'all' ? 'Any level' : d}
                     </button>
                   ))}
+                  <button
+                    onClick={() => setOnlyStarred(!onlyStarred)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                      onlyStarred
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        : 'bg-background hover:bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    <Star
+                      className={`h-3.5 w-3.5 ${
+                        onlyStarred ? 'fill-white text-white' : 'fill-amber-400 text-amber-500'
+                      }`}
+                    />
+                    <span>Starred {starred.size > 0 ? `(${starred.size})` : ''}</span>
+                  </button>
                   <span className="text-xs text-muted-foreground self-center ml-1">
-                    {solvedInView}/{filtered.length} solved here
+                    {solvedInView}/{filtered.length} solved
                   </span>
                 </div>
               </div>
 
               {/* list */}
               <div className="grid gap-2">
-                {filtered.map((p) => (
-                  <button
+                {paginatedProblems.map((p) => (
+                  <div
                     key={p.id}
                     onClick={() => {
                       setCurrent(p)
                       setPhase('problem')
                     }}
-                    className="group flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left hover:border-teal-400/60 hover:shadow-sm transition-all"
+                    className="group flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left hover:border-teal-400/60 hover:shadow-sm transition-all cursor-pointer"
                   >
                     {solved.has(p.id) ? (
                       <CircleCheck className="h-5 w-5 shrink-0 text-emerald-500" />
@@ -505,15 +572,63 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                         {p.prompt.length > 90 ? '…' : ''}
                       </span>
                     </span>
+                    <button
+                      type="button"
+                      onClick={(e) => toggleStar(p.id, e)}
+                      title={starred.has(p.id) ? 'Remove star' : 'Star this SQL question'}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-amber-500 hover:bg-muted transition-colors shrink-0"
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          starred.has(p.id)
+                            ? 'fill-amber-400 text-amber-500'
+                            : 'text-muted-foreground/30 hover:text-amber-400'
+                        }`}
+                      />
+                    </button>
                     <ChevronLeft className="h-4 w-4 rotate-180 text-muted-foreground shrink-0" />
-                  </button>
+                  </div>
                 ))}
                 {filtered.length === 0 && (
                   <p className="text-sm text-muted-foreground text-center py-8">
-                    No problems match these filters.
+                    {onlyStarred
+                      ? 'No starred SQL questions yet. Click the star icon on any question to add it here.'
+                      : 'No problems match these filters.'}
                   </p>
                 )}
               </div>
+
+              {/* Pagination controls for SQL problems */}
+              {totalSqlPages > 1 && (
+                <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
+                  <span>
+                    Showing {(sqlPage - 1) * SQL_PAGE_SIZE + 1}–{Math.min(sqlPage * SQL_PAGE_SIZE, filtered.length)} of {filtered.length} problems
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSqlPage((p) => Math.max(1, p - 1))}
+                      disabled={sqlPage <= 1}
+                      className="h-7 px-2 text-xs"
+                    >
+                      Prev
+                    </Button>
+                    <span className="px-2 font-medium text-foreground">
+                      {sqlPage} / {totalSqlPages}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSqlPage((p) => Math.min(totalSqlPages, p + 1))}
+                      disabled={sqlPage >= totalSqlPages}
+                      className="h-7 px-2 text-xs"
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -528,6 +643,20 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                   All problems
                 </button>
                 <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => toggleStar(current.id)}
+                    title={starred.has(current.id) ? 'Remove star' : 'Star this question'}
+                    className="inline-flex items-center gap-1.5 text-xs border rounded-lg px-2.5 py-1 hover:bg-muted transition-colors font-medium"
+                  >
+                    <Star
+                      className={`h-3.5 w-3.5 ${
+                        starred.has(current.id)
+                          ? 'fill-amber-400 text-amber-500'
+                          : 'text-muted-foreground'
+                      }`}
+                    />
+                    <span>{starred.has(current.id) ? 'Starred' : 'Star Problem'}</span>
+                  </button>
                   {solved.has(current.id) && (
                     <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-0">
                       <CircleCheck className="h-3 w-3 mr-1" /> Solved

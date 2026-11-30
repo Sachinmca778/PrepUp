@@ -14,9 +14,10 @@ const XP_BY_DIFFICULTY: Record<string, number> = {
 }
 
 const SOLVED_KEY = 'sql-lab-solved'
+const STARRED_KEY = 'sql-lab-starred'
 
-// POST — mark a SQL Lab problem solved (idempotent: awards XP only on first solve)
-// body: { problemId: string, difficulty: 'EASY'|'MEDIUM'|'HARD' }
+// POST — mark a SQL Lab problem solved OR toggle starred
+// body: { problemId: string, difficulty: 'EASY'|'MEDIUM'|'HARD' } OR { action: 'toggle-star', problemId: string }
 export async function POST(req: NextRequest) {
   try {
     const user = await getSessionUser(req)
@@ -24,10 +25,46 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json()
     const problemId = String(body?.problemId || '')
-    const difficulty = String(body?.difficulty || 'EASY').toUpperCase()
     if (!problemId) {
       return NextResponse.json({ error: 'problemId required' }, { status: 400 })
     }
+
+    // Toggle star action
+    if (body?.action === 'toggle-star') {
+      const setting = await db.setting.findUnique({
+        where: { userId_key: { userId: user.id, key: STARRED_KEY } },
+      })
+      const starred = new Set(
+        (setting?.value || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+
+      let isStarred = false
+      if (starred.has(problemId)) {
+        starred.delete(problemId)
+        isStarred = false
+      } else {
+        starred.add(problemId)
+        isStarred = true
+      }
+
+      const value = [...starred].join(',')
+      await db.setting.upsert({
+        where: { userId_key: { userId: user.id, key: STARRED_KEY } },
+        create: { userId: user.id, key: STARRED_KEY, value },
+        update: { value },
+      })
+
+      return NextResponse.json({
+        starred: [...starred],
+        isStarred,
+        starredCount: starred.size,
+      })
+    }
+
+    const difficulty = String(body?.difficulty || 'EASY').toUpperCase()
 
     const setting = await db.setting.findUnique({
       where: { userId_key: { userId: user.id, key: SOLVED_KEY } },
@@ -75,20 +112,37 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET — MY solved problem ids + count
+// GET — MY solved problem ids + starred problem ids
 export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const setting = await db.setting.findUnique({
-      where: { userId_key: { userId: user.id, key: SOLVED_KEY } },
-    })
-    const ids = (setting?.value || '')
+    const [solvedSetting, starredSetting] = await Promise.all([
+      db.setting.findUnique({
+        where: { userId_key: { userId: user.id, key: SOLVED_KEY } },
+      }),
+      db.setting.findUnique({
+        where: { userId_key: { userId: user.id, key: STARRED_KEY } },
+      }),
+    ])
+
+    const solvedIds = (solvedSetting?.value || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
-    return NextResponse.json({ solved: ids, solvedCount: ids.length })
+
+    const starredIds = (starredSetting?.value || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    return NextResponse.json({
+      solved: solvedIds,
+      solvedCount: solvedIds.length,
+      starred: starredIds,
+      starredCount: starredIds.length,
+    })
   } catch (e) {
     console.error('sql-lab GET error', e)
     return NextResponse.json({ error: 'Failed to load progress' }, { status: 500 })

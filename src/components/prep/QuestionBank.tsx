@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star,
-  BookOpenCheck, Repeat2, Code2, Clock,
+  BookOpenCheck, Repeat2, Code2, Clock, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { setStudyContext } from './study-context'
 import { Button } from '@/components/ui/button'
@@ -59,6 +59,9 @@ export default function QuestionBank({
   const [starFilter, setStarFilter] = useState('all')
   const [sortBy, setSortBy] = useState('default')
   const [search, setSearch] = useState(initialSearch)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+  const listTopRef = useRef<HTMLDivElement>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const { toast } = useToast()
@@ -203,6 +206,122 @@ export default function QuestionBank({
     else if (sortBy === 'stars') sorted.sort((a, b) => (b.starRating ?? 0) - (a.starRating ?? 0))
     return sorted
   }, [questions, topic, difficulty, statusFilter, tagFilter, starFilter, sortBy, search])
+
+  // Reset to page 1 whenever any filter or search changes
+  useEffect(() => {
+    setPage(1)
+  }, [topic, difficulty, statusFilter, tagFilter, starFilter, sortBy, search])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+
+  // Clamp page if list shrinks
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages)
+    }
+  }, [page, totalPages])
+
+  const startIndex = (page - 1) * pageSize
+  const endIndex = Math.min(startIndex + pageSize, filtered.length)
+  const pageQuestions = useMemo(() => {
+    return filtered.slice(startIndex, endIndex)
+  }, [filtered, startIndex, endIndex])
+
+  const changePage = (p: number) => {
+    const next = Math.max(1, Math.min(p, totalPages))
+    setPage(next)
+    if (listTopRef.current) {
+      listTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1)
+    }
+    const pages: (number | string)[] = []
+    if (page <= 4) {
+      pages.push(1, 2, 3, 4, 5, '...', totalPages)
+    } else if (page >= totalPages - 3) {
+      pages.push(1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages)
+    } else {
+      pages.push(1, '...', page - 1, page, page + 1, '...', totalPages)
+    }
+    return pages
+  }, [page, totalPages])
+
+  const renderPagination = (position: 'top' | 'bottom') => {
+    if (filtered.length <= 25 && totalPages <= 1) return null
+    return (
+      <div className={`flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground ${position === 'top' ? 'py-1' : 'pt-4 border-t'}`}>
+        <div className="flex items-center gap-2">
+          <span>
+            Showing <strong className="text-foreground">{filtered.length > 0 ? startIndex + 1 : 0}–{endIndex}</strong> of <strong className="text-foreground">{filtered.length}</strong> questions
+          </span>
+          <span className="hidden sm:inline">·</span>
+          <div className="flex items-center gap-1.5">
+            <span className="hidden sm:inline">Per page:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value))
+                setPage(1)
+              }}
+              className="bg-card border rounded px-2 py-1 text-xs text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            >
+              <option value={25}>25 / page</option>
+              <option value={50}>50 / page</option>
+              <option value={100}>100 / page</option>
+            </select>
+          </div>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1 flex-wrap justify-center">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => changePage(page - 1)}
+              disabled={page <= 1}
+              className="h-8 px-2.5 text-xs gap-1"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+            </Button>
+
+            {pageNumbers.map((p, idx) =>
+              p === '...' ? (
+                <span key={`ellipsis-${idx}`} className="px-2 py-1 text-xs text-muted-foreground">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={`page-${p}`}
+                  onClick={() => changePage(Number(p))}
+                  className={`h-8 min-w-[32px] px-2 rounded-md font-medium text-xs transition-colors ${
+                    page === p
+                      ? 'bg-emerald-600 text-white font-bold shadow-sm'
+                      : 'hover:bg-muted text-foreground border border-transparent hover:border-border'
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            )}
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => changePage(page + 1)}
+              disabled={page >= totalPages}
+              className="h-8 px-2.5 text-xs gap-1"
+            >
+              Next <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   const currentTopic = topic !== 'all' ? topics.find((t) => String(t.id) === topic) : undefined
   const readInfo = currentTopic ? readMap.get(currentTopic.id) : undefined
@@ -399,27 +518,38 @@ export default function QuestionBank({
         </div>
       )}
 
-      {/* Count */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">{filtered.length}</span> questions
-        </p>
-        {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || starFilter !== 'all' || sortBy !== 'default') && (
-          <button
-            onClick={() => {
-              setSearch('')
-              setTagFilter('')
-              setTopic('all')
-              setDifficulty('all')
-              setStatusFilter('all')
-              setStarFilter('all')
-              setSortBy('default')
-            }}
-            className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
-          >
-            Clear filters
-          </button>
-        )}
+      {/* Anchor for scroll to top of list on page change */}
+      <div ref={listTopRef} />
+
+      {/* Count & Top Pagination */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{filtered.length}</span> questions
+            {filtered.length > 0 && (
+              <span className="text-xs text-muted-foreground ml-1.5">
+                (Page {page} of {totalPages})
+              </span>
+            )}
+          </p>
+          {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || starFilter !== 'all' || sortBy !== 'default') && (
+            <button
+              onClick={() => {
+                setSearch('')
+                setTagFilter('')
+                setTopic('all')
+                setDifficulty('all')
+                setStatusFilter('all')
+                setStarFilter('all')
+                setSortBy('default')
+              }}
+              className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        {renderPagination('top')}
       </div>
 
       {/* List */}
@@ -447,24 +577,29 @@ export default function QuestionBank({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filtered.map((q) => (
-            <QuestionCard
-              key={q.id}
-              question={q}
-              topics={topics}
-              canManage={canManage}
-              codeSlug={codeSlugFor(q)}
-              onGoToCodeLab={onGoToCodeLab}
-              onQuestionUpdated={(updated) =>
-                onQuestionsChange(questions.map((x) => (x.id === updated.id ? updated : x)))
-              }
-              onQuestionDeleted={(id) => onQuestionsChange(questions.filter((x) => x.id !== id))}
-              onProgressUpdate={onProgressUpdate}
-              onNoteAdded={onNoteAdded}
-              onNoteDeleted={onNoteDeleted}
-            />
-          ))}
+        <div className="space-y-4">
+          <div className="space-y-3">
+            {pageQuestions.map((q) => (
+              <QuestionCard
+                key={q.id}
+                question={q}
+                topics={topics}
+                canManage={canManage}
+                codeSlug={codeSlugFor(q)}
+                onGoToCodeLab={onGoToCodeLab}
+                onQuestionUpdated={(updated) =>
+                  onQuestionsChange(questions.map((x) => (x.id === updated.id ? updated : x)))
+                }
+                onQuestionDeleted={(id) => onQuestionsChange(questions.filter((x) => x.id !== id))}
+                onProgressUpdate={onProgressUpdate}
+                onNoteAdded={onNoteAdded}
+                onNoteDeleted={onNoteDeleted}
+              />
+            ))}
+          </div>
+
+          {/* Bottom Pagination */}
+          {renderPagination('bottom')}
         </div>
       )}
 
