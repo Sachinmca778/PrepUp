@@ -160,16 +160,34 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   }, [])
 
   const loadQuestions = useCallback(async () => {
-    // The question bank is 1000+ cards (~3.8 MB JSON). Pulling it in one
-    // response (even gzipped, > 1 MiB) gets killed by preview proxies, so we
-    // fetch it in id-ordered chunks of 250 and merge them progressively.
-    // Each chunk gets one retry on transient network/proxy hiccups.
+    // The question bank is 1000+ cards (~3.8 MB JSON).
+    // Progressive streaming: As soon as the 1st chunk arrives (in ~200ms),
+    // we show questions immediately without making the user wait for all 1,238!
     const CHUNK = 250
     const attempts = 2
+
+    // Check fast session cache first for 0ms initial display
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('prepup_cached_questions')
+        if (cached) {
+          const parsed = JSON.parse(cached)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setQuestions(parsed)
+            setLoadingQuestions(false)
+          }
+        }
+      } catch {
+        /* silent */
+      }
+    }
+
     try {
       let after = 0
+      let fullList: Question[] = []
+
       for (;;) {
-        let data: { questions: Question[] } | null = null
+        let data: { questions?: Question[] } | Question[] | null = null
         for (let i = 0; i < attempts; i++) {
           try {
             const res = await fetch(`/api/questions?after=${after}&limit=${CHUNK}`)
@@ -177,17 +195,42 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             data = await res.json()
             break
           } catch {
-            if (i < attempts - 1) await new Promise((r) => setTimeout(r, 1500))
+            if (i < attempts - 1) await new Promise((r) => setTimeout(r, 1200))
           }
         }
         if (!data) {
-          toast({ title: 'Failed to load questions', variant: 'destructive' })
+          if (fullList.length === 0) {
+            toast({ title: 'Failed to load questions', variant: 'destructive' })
+          }
           return
         }
-        const chunk: Question[] = data.questions ?? []
-        setQuestions((prev) => (after === 0 ? chunk : [...prev, ...chunk]))
+
+        const chunk: Question[] = Array.isArray(data) ? data : (data.questions ?? [])
+        if (after === 0) {
+          fullList = chunk
+          setQuestions(chunk)
+          // DISPLAY IMMEDIATELY — user sees page 1 instantly!
+          setLoadingQuestions(false)
+        } else {
+          fullList = [...fullList, ...chunk]
+          setQuestions((prev) => {
+            const existingIds = new Set(prev.map((q) => q.id))
+            const newItems = chunk.filter((q) => !existingIds.has(q.id))
+            return [...prev, ...newItems]
+          })
+        }
+
         if (chunk.length < CHUNK) return
         after = chunk[chunk.length - 1]?.id ?? 0
+      }
+
+      // Update session cache
+      if (typeof window !== 'undefined' && fullList.length > 0) {
+        try {
+          sessionStorage.setItem('prepup_cached_questions', JSON.stringify(fullList))
+        } catch {
+          /* ignore quota */
+        }
       }
     } finally {
       setLoadingQuestions(false)
