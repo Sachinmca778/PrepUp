@@ -1,5 +1,6 @@
 /**
  * Migrate SQLite data from db/custom.db into Supabase PostgreSQL using Prisma.
+ * Resilient batching with retries and sequence sync.
  * Usage: node scripts/migrate-to-supabase.js
  */
 const { execSync } = require('child_process');
@@ -7,7 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const { PrismaClient } = require('@prisma/client');
 
-const prisma = new PrismaClient();
+let prisma = new PrismaClient();
 const SQLITE_DB = path.resolve(__dirname, '../db/custom.db');
 
 if (!fs.existsSync(SQLITE_DB)) {
@@ -28,8 +29,33 @@ function querySqlite(table) {
   }
 }
 
+async function safeBatchInsert(modelName, data, chunkSize = 25) {
+  const total = data.length;
+  console.log(`Inserting ${total} items into ${modelName} (chunk size: ${chunkSize})...`);
+  for (let i = 0; i < total; i += chunkSize) {
+    const chunk = data.slice(i, i + chunkSize);
+    let attempts = 4;
+    while (attempts > 0) {
+      try {
+        await prisma[modelName].createMany({ data: chunk, skipDuplicates: true });
+        break;
+      } catch (err) {
+        attempts--;
+        console.warn(`\n⚠️ Chunk ${i}..${i + chunk.length} failed: ${err.message}. Retrying (${attempts} left)...`);
+        if (attempts === 0) throw err;
+        try { await prisma.$disconnect(); } catch (_) {}
+        await new Promise((r) => setTimeout(r, 2000));
+        prisma = new PrismaClient();
+      }
+    }
+    process.stdout.write(`\r  Progress: ${Math.min(i + chunkSize, total)} / ${total}`);
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  console.log(`\n  ✅ ${modelName} done!`);
+}
+
 async function run() {
-  console.log('🚀 Starting Data Migration to Supabase (PostgreSQL)...\n');
+  console.log('🚀 Starting Resilient Data Migration to Supabase (PostgreSQL)...\n');
 
   // 1. Users
   const users = querySqlite('User');
@@ -49,6 +75,7 @@ async function run() {
       },
     });
   }
+  console.log('  ✅ Users done!');
 
   // 2. Topics
   const topics = querySqlite('Topic');
@@ -69,54 +96,46 @@ async function run() {
       },
     });
   }
+  console.log('  ✅ Topics done!');
 
-  // 3. Questions (batch insert in chunks)
-  const questions = querySqlite('Question');
-  console.log(`Found ${questions.length} Questions`);
-  const chunkSize = 100;
-  for (let i = 0; i < questions.length; i += chunkSize) {
-    const chunk = questions.slice(i, i + chunkSize).map((q) => ({
-      id: q.id,
-      topicId: q.topicId,
-      question: q.question,
-      answer: q.answer,
-      explanation: q.explanation ?? null,
-      explanationHi: q.explanationHi ?? null,
-      answerHi: q.answerHi ?? null,
-      diagram: q.diagram ?? null,
-      memoryHook: q.memoryHook ?? null,
-      hint: q.hint ?? null,
-      tags: q.tags || '',
-      codeExample: q.codeExample ?? null,
-      difficulty: q.difficulty || 'MEDIUM',
-      starRating: q.starRating ?? null,
-      createdAt: new Date(q.createdAt),
-    }));
-    await prisma.question.createMany({ data: chunk, skipDuplicates: true });
-  }
+  // 3. Questions
+  const questions = querySqlite('Question').map((q) => ({
+    id: q.id,
+    topicId: q.topicId,
+    question: q.question,
+    answer: q.answer,
+    explanation: q.explanation ?? null,
+    explanationHi: q.explanationHi ?? null,
+    answerHi: q.answerHi ?? null,
+    diagram: q.diagram ?? null,
+    memoryHook: q.memoryHook ?? null,
+    hint: q.hint ?? null,
+    tags: q.tags || '',
+    codeExample: q.codeExample ?? null,
+    difficulty: q.difficulty || 'MEDIUM',
+    starRating: q.starRating ?? null,
+    createdAt: new Date(q.createdAt),
+  }));
+  await safeBatchInsert('question', questions, 25);
 
   // 4. McqQuestions
-  const mcqs = querySqlite('McqQuestion');
-  console.log(`Found ${mcqs.length} McqQuestions`);
-  for (let i = 0; i < mcqs.length; i += chunkSize) {
-    const chunk = mcqs.slice(i, i + chunkSize).map((m) => ({
-      id: m.id,
-      topicId: m.topicId,
-      question: m.question,
-      optionA: m.optionA,
-      optionB: m.optionB,
-      optionC: m.optionC,
-      optionD: m.optionD,
-      correctIndex: m.correctIndex ?? 0,
-      explanation: m.explanation ?? null,
-      explanationHi: m.explanationHi ?? null,
-      codeExample: m.codeExample ?? null,
-      difficulty: m.difficulty || 'MEDIUM',
-      tags: m.tags || '',
-      createdAt: new Date(m.createdAt),
-    }));
-    await prisma.mcqQuestion.createMany({ data: chunk, skipDuplicates: true });
-  }
+  const mcqs = querySqlite('McqQuestion').map((m) => ({
+    id: m.id,
+    topicId: m.topicId,
+    question: m.question,
+    optionA: m.optionA,
+    optionB: m.optionB,
+    optionC: m.optionC,
+    optionD: m.optionD,
+    correctIndex: m.correctIndex ?? 0,
+    explanation: m.explanation ?? null,
+    explanationHi: m.explanationHi ?? null,
+    codeExample: m.codeExample ?? null,
+    difficulty: m.difficulty || 'MEDIUM',
+    tags: m.tags || '',
+    createdAt: new Date(m.createdAt),
+  }));
+  await safeBatchInsert('mcqQuestion', mcqs, 25);
 
   // 5. CodeProblems
   const problems = querySqlite('CodeProblem');
@@ -147,10 +166,10 @@ async function run() {
       },
     });
   }
+  console.log('  ✅ CodeProblems done!');
 
   // 6. Settings
   const settings = querySqlite('Setting');
-  console.log(`Found ${settings.length} Settings`);
   for (const s of settings) {
     await prisma.setting.upsert({
       where: { id: s.id },
@@ -165,158 +184,120 @@ async function run() {
   }
 
   // 7. StudySessions
-  const sessions = querySqlite('StudySession');
-  console.log(`Found ${sessions.length} StudySessions`);
-  for (let i = 0; i < sessions.length; i += chunkSize) {
-    const chunk = sessions.slice(i, i + chunkSize).map((s) => ({
-      id: s.id,
-      sid: s.sid,
-      userId: s.userId,
-      topicId: s.topicId ?? null,
-      source: s.source || 'APP',
-      date: s.date,
-      startedAt: new Date(s.startedAt),
-      endedAt: s.endedAt ? new Date(s.endedAt) : null,
-      durationSec: s.durationSec || 0,
-    }));
-    await prisma.studySession.createMany({ data: chunk, skipDuplicates: true });
-  }
+  const sessions = querySqlite('StudySession').map((s) => ({
+    id: s.id,
+    sid: s.sid,
+    userId: s.userId,
+    topicId: s.topicId ?? null,
+    source: s.source || 'APP',
+    date: s.date,
+    startedAt: new Date(s.startedAt),
+    endedAt: s.endedAt ? new Date(s.endedAt) : null,
+    durationSec: s.durationSec || 0,
+  }));
+  if (sessions.length) await safeBatchInsert('studySession', sessions, 50);
 
   // 8. PlanItems
-  const plans = querySqlite('PlanItem');
-  console.log(`Found ${plans.length} PlanItems`);
-  for (let i = 0; i < plans.length; i += chunkSize) {
-    const chunk = plans.slice(i, i + chunkSize).map((pl) => ({
-      id: pl.id,
-      userId: pl.userId,
-      date: pl.date,
-      title: pl.title,
-      topicId: pl.topicId ?? null,
-      targetCount: pl.targetCount || 0,
-      doneCount: pl.doneCount || 0,
-      status: pl.status || 'PENDING',
-      notes: pl.notes || '',
-      position: pl.position || 0,
-      kind: pl.kind || 'STUDY',
-      refKey: pl.refKey || '',
-      createdAt: new Date(pl.createdAt),
-      completedAt: pl.completedAt ? new Date(pl.completedAt) : null,
-    }));
-    await prisma.planItem.createMany({ data: chunk, skipDuplicates: true });
-  }
+  const plans = querySqlite('PlanItem').map((pl) => ({
+    id: pl.id,
+    userId: pl.userId,
+    date: pl.date,
+    title: pl.title,
+    topicId: pl.topicId ?? null,
+    targetCount: pl.targetCount || 0,
+    doneCount: pl.doneCount || 0,
+    status: pl.status || 'PENDING',
+    notes: pl.notes || '',
+    position: pl.position || 0,
+    kind: pl.kind || 'STUDY',
+    refKey: pl.refKey || '',
+    createdAt: new Date(pl.createdAt),
+    completedAt: pl.completedAt ? new Date(pl.completedAt) : null,
+  }));
+  if (plans.length) await safeBatchInsert('planItem', plans, 50);
 
   // 9. Highlights
-  const highlights = querySqlite('Highlight');
-  if (highlights.length) {
-    console.log(`Found ${highlights.length} Highlights`);
-    for (let i = 0; i < highlights.length; i += chunkSize) {
-      const chunk = highlights.slice(i, i + chunkSize).map((h) => ({
-        id: h.id,
-        userId: h.userId,
-        questionId: h.questionId,
-        field: h.field || 'answer',
-        text: h.text,
-        color: h.color || 'yellow',
-        createdAt: new Date(h.createdAt),
-      }));
-      await prisma.highlight.createMany({ data: chunk, skipDuplicates: true });
-    }
-  }
+  const highlights = querySqlite('Highlight').map((h) => ({
+    id: h.id,
+    userId: h.userId,
+    questionId: h.questionId,
+    field: h.field || 'answer',
+    text: h.text,
+    color: h.color || 'yellow',
+    createdAt: new Date(h.createdAt),
+  }));
+  if (highlights.length) await safeBatchInsert('highlight', highlights, 50);
 
   // 10. Notes
-  const notes = querySqlite('Note');
-  if (notes.length) {
-    console.log(`Found ${notes.length} Notes`);
-    for (let i = 0; i < notes.length; i += chunkSize) {
-      const chunk = notes.slice(i, i + chunkSize).map((n) => ({
-        id: n.id,
-        userId: n.userId,
-        questionId: n.questionId,
-        content: n.content,
-        createdAt: new Date(n.createdAt),
-      }));
-      await prisma.note.createMany({ data: chunk, skipDuplicates: true });
-    }
-  }
+  const notes = querySqlite('Note').map((n) => ({
+    id: n.id,
+    userId: n.userId,
+    questionId: n.questionId,
+    content: n.content,
+    createdAt: new Date(n.createdAt),
+  }));
+  if (notes.length) await safeBatchInsert('note', notes, 50);
 
   // 11. Progress
-  const progress = querySqlite('Progress');
-  if (progress.length) {
-    console.log(`Found ${progress.length} Progress rows`);
-    for (let i = 0; i < progress.length; i += chunkSize) {
-      const chunk = progress.slice(i, i + chunkSize).map((pr) => ({
-        id: pr.id,
-        userId: pr.userId,
-        questionId: pr.questionId,
-        status: pr.status || 'NEW',
-        box: pr.box || 0,
-        starRating: pr.starRating ?? null,
-        nextReviewAt: pr.nextReviewAt ? new Date(pr.nextReviewAt) : null,
-        lastReviewedAt: pr.lastReviewedAt ? new Date(pr.lastReviewedAt) : null,
-        revisionCount: pr.revisionCount || 0,
-        correctCount: pr.correctCount || 0,
-        wrongCount: pr.wrongCount || 0,
-      }));
-      await prisma.progress.createMany({ data: chunk, skipDuplicates: true });
-    }
-  }
+  const progress = querySqlite('Progress').map((pr) => ({
+    id: pr.id,
+    userId: pr.userId,
+    questionId: pr.questionId,
+    status: pr.status || 'NEW',
+    box: pr.box || 0,
+    starRating: pr.starRating ?? null,
+    nextReviewAt: pr.nextReviewAt ? new Date(pr.nextReviewAt) : null,
+    lastReviewedAt: pr.lastReviewedAt ? new Date(pr.lastReviewedAt) : null,
+    revisionCount: pr.revisionCount || 0,
+    correctCount: pr.correctCount || 0,
+    wrongCount: pr.wrongCount || 0,
+  }));
+  if (progress.length) await safeBatchInsert('progress', progress, 50);
 
   // 12. TopicRead
-  const topicReads = querySqlite('TopicRead');
-  if (topicReads.length) {
-    console.log(`Found ${topicReads.length} TopicRead rows`);
-    for (let i = 0; i < topicReads.length; i += chunkSize) {
-      const chunk = topicReads.slice(i, i + chunkSize).map((tr) => ({
-        id: tr.id,
-        userId: tr.userId,
-        topicId: tr.topicId,
-        date: tr.date,
-        createdAt: new Date(tr.createdAt),
-      }));
-      await prisma.topicRead.createMany({ data: chunk, skipDuplicates: true });
-    }
-  }
+  const topicReads = querySqlite('TopicRead').map((tr) => ({
+    id: tr.id,
+    userId: tr.userId,
+    topicId: tr.topicId,
+    date: tr.date,
+    createdAt: new Date(tr.createdAt),
+  }));
+  if (topicReads.length) await safeBatchInsert('topicRead', topicReads, 50);
 
   // 13. CodeSolve
   const codeSolves = querySqlite('CodeSolve');
-  if (codeSolves.length) {
-    console.log(`Found ${codeSolves.length} CodeSolve rows`);
-    for (const cs of codeSolves) {
-      await prisma.codeSolve.upsert({
-        where: { id: cs.id },
-        update: {},
-        create: {
-          id: cs.id,
-          userId: cs.userId,
-          problemId: cs.problemId,
-          language: cs.language || 'javascript',
-          solvedAt: new Date(cs.solvedAt),
-        },
-      });
-    }
+  for (const cs of codeSolves) {
+    await prisma.codeSolve.upsert({
+      where: { id: cs.id },
+      update: {},
+      create: {
+        id: cs.id,
+        userId: cs.userId,
+        problemId: cs.problemId,
+        language: cs.language || 'javascript',
+        solvedAt: new Date(cs.solvedAt),
+      },
+    });
   }
 
   // 14. DayReview
   const dayReviews = querySqlite('DayReview');
-  if (dayReviews.length) {
-    console.log(`Found ${dayReviews.length} DayReview rows`);
-    for (const dr of dayReviews) {
-      await prisma.dayReview.upsert({
-        where: { id: dr.id },
-        update: {},
-        create: {
-          id: dr.id,
-          userId: dr.userId,
-          date: dr.date,
-          mood: dr.mood || '',
-          win: dr.win || '',
-          miss: dr.miss || '',
-          tomorrowNote: dr.tomorrowNote || '',
-          createdAt: new Date(dr.createdAt),
-          updatedAt: new Date(dr.updatedAt || dr.createdAt),
-        },
-      });
-    }
+  for (const dr of dayReviews) {
+    await prisma.dayReview.upsert({
+      where: { id: dr.id },
+      update: {},
+      create: {
+        id: dr.id,
+        userId: dr.userId,
+        date: dr.date,
+        mood: dr.mood || '',
+        win: dr.win || '',
+        miss: dr.miss || '',
+        tomorrowNote: dr.tomorrowNote || '',
+        createdAt: new Date(dr.createdAt),
+        updatedAt: new Date(dr.updatedAt || dr.createdAt),
+      },
+    });
   }
 
   // 15. Reset PostgreSQL auto-increment sequences
@@ -336,14 +317,14 @@ async function run() {
     }
   }
 
-  console.log('\n✅ Data Migration to Supabase Completed Successfully!');
+  console.log('\n🎉 ALL Data Successfully Migrated to Supabase!');
 }
 
 run()
   .catch((e) => {
-    console.error('Migration failed:', e);
+    console.error('\n❌ Migration failed:', e);
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    try { await prisma.$disconnect(); } catch (_) {}
   });

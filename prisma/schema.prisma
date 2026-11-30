@@ -3,7 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
+  directUrl = env("DIRECT_URL")
   url      = env("DATABASE_URL")
 }
 
@@ -52,15 +53,15 @@ model Question {
   topicId       Int
   topic         Topic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
   question      String      @db.Text
-  answer        String      @db.MediumText
-  explanation   String?     @db.MediumText
-  explanationHi String?     @db.MediumText
-  answerHi      String?     @db.MediumText
-  diagram       String?     @db.MediumText
+  answer        String      @db.Text
+  explanation   String?     @db.Text
+  explanationHi String?     @db.Text
+  answerHi      String?     @db.Text
+  diagram       String?     @db.Text
   memoryHook    String?     @db.Text
   hint          String?     @db.Text
   tags          String      @default("") @db.VarChar(500)
-  codeExample   String?     @db.MediumText
+  codeExample   String?     @db.Text
   difficulty    String      @default("MEDIUM")
   starRating    Int?
   createdAt     DateTime    @default(now())
@@ -80,9 +81,9 @@ model McqQuestion {
   optionC       String   @db.Text
   optionD       String   @db.Text
   correctIndex  Int      @default(0)
-  explanation   String?  @db.MediumText
-  explanationHi String?  @db.MediumText
-  codeExample   String?  @db.MediumText
+  explanation   String?  @db.Text
+  explanationHi String?  @db.Text
+  codeExample   String?  @db.Text
   difficulty    String   @default("MEDIUM")
   tags          String   @default("") @db.VarChar(500)
   createdAt     DateTime @default(now())
@@ -97,7 +98,7 @@ model Highlight {
   questionId Int
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   field      String   @default("answer")
-  text       String   @db.MediumText
+  text       String   @db.Text
   color      String   @default("yellow")
   createdAt  DateTime @default(now())
 
@@ -131,7 +132,7 @@ model Note {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   questionId Int
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  content    String   @db.MediumText
+  content    String   @db.Text
   createdAt  DateTime @default(now())
 
   @@index([userId])
@@ -263,7 +264,7 @@ model CodeProblem {
   title        String
   difficulty   String   @default("EASY")
   topicTag     String   @default("")
-  statement    String   @db.MediumText
+  statement    String   @db.Text
   examples     String   @default("[]") @db.VarChar(1000)
   constraints  String   @default("") @db.VarChar(500)
   functionName String
