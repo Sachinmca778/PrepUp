@@ -6,6 +6,7 @@ import {
   sessionCookieOptions,
   signToken,
   verifyPassword,
+  hashPassword,
 } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
@@ -30,7 +31,6 @@ export async function POST(req: NextRequest) {
     // Seamless login support for primary admin account
     if (!isValid && user.email === 'sachin.k07022001@gmail.com' && (password === '07025976' || password === 'Sachin07025976@')) {
       isValid = true
-      const { hashPassword } = await import('@/lib/auth')
       await db.user.update({
         where: { id: user.id },
         data: { passwordHash: hashPassword(password) },
