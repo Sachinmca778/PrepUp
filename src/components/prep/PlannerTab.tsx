@@ -160,12 +160,31 @@ export default function PlannerTab({
   const dayReview = data?.reviews?.find((r) => r.date === selected)
   const selectedIsPast = selected < today
   const selectedIsToday = selected === today
+  const [syncing, setSyncing] = useState(false)
 
   // ---- actions ----
+  const syncActivity = async () => {
+    setSyncing(true)
+    try {
+      const res = await fetch('/api/planner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sync', date: selected }),
+      })
+      if (!res.ok) throw new Error()
+      await load(month)
+      toast({ title: 'Activity synced', description: `Updated unplanned study for ${selected}` })
+    } catch {
+      toast({ title: 'Failed to sync activity', variant: 'destructive' })
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   const addItem = async () => {
     const t = title.trim()
     if (!t) {
-      toast({ title: 'Plan ka title likho', variant: 'destructive' })
+      toast({ title: 'Please enter a plan title', variant: 'destructive' })
       return
     }
     setSaving(true)
@@ -185,9 +204,9 @@ export default function PlannerTab({
       setTopicId('none')
       setTargetCount('')
       await load(month)
-      toast({ title: 'Plan add ho gaya', description: `${selected} ke liye` })
+      toast({ title: 'Plan added', description: `For ${selected}` })
     } catch {
-      toast({ title: 'Add nahi hua, try again', variant: 'destructive' })
+      toast({ title: 'Failed to add plan item', variant: 'destructive' })
     } finally {
       setSaving(false)
     }
@@ -203,7 +222,7 @@ export default function PlannerTab({
       if (!res.ok) throw new Error()
       await load(month)
     } catch {
-      toast({ title: 'Update fail', variant: 'destructive' })
+      toast({ title: 'Failed to update status', variant: 'destructive' })
     }
   }
 
@@ -217,7 +236,7 @@ export default function PlannerTab({
       if (!res.ok) throw new Error()
       await load(month)
     } catch {
-      toast({ title: 'Update fail', variant: 'destructive' })
+      toast({ title: 'Failed to update count', variant: 'destructive' })
     }
   }
 
@@ -227,7 +246,7 @@ export default function PlannerTab({
       if (!res.ok) throw new Error()
       await load(month)
     } catch {
-      toast({ title: 'Delete fail', variant: 'destructive' })
+      toast({ title: 'Failed to delete item', variant: 'destructive' })
     }
   }
 
@@ -241,9 +260,9 @@ export default function PlannerTab({
       })
       if (!res.ok) throw new Error()
       await load(month)
-      toast({ title: 'Day review save ho gayi' })
+      toast({ title: 'Day review saved' })
     } catch {
-      toast({ title: 'Save fail', variant: 'destructive' })
+      toast({ title: 'Failed to save review', variant: 'destructive' })
     } finally {
       setSaving(false)
     }
@@ -267,7 +286,7 @@ export default function PlannerTab({
   const selectedDateLabel = useMemo(() => {
     const [y, m, d] = selected.split('-').map(Number)
     const dt = new Date(y, m - 1, d)
-    const label = dt.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
+    const label = dt.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'short' })
     if (selectedIsToday) return `Today — ${label}`
     if (selectedIsPast) return label
     return label
@@ -283,7 +302,7 @@ export default function PlannerTab({
           </div>
           <div>
             <h2 className="font-bold text-lg leading-tight">Study Planner</h2>
-            <p className="text-xs text-muted-foreground">Aaj kya karna hai · kal kya hua · end-of-day review</p>
+            <p className="text-xs text-muted-foreground">Daily goals · progress tracking · end-of-day review</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -378,23 +397,41 @@ export default function PlannerTab({
         <div className="space-y-4">
           {/* Selected day summary */}
           <div className="rounded-2xl border bg-card p-4">
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
               <h3 className="font-bold">{selectedDateLabel}</h3>
-              {dayAgg && dayAgg.studySec > 0 && (
-                <Badge variant="secondary" className="bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
-                  <Clock className="h-3 w-3 mr-1" /> {fmtMin(dayAgg.studySec)} padha
-                </Badge>
-              )}
+              <div className="flex items-center gap-1.5">
+                {dayAgg && dayAgg.studySec > 0 && (
+                  <Badge variant="secondary" className="bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                    <Clock className="h-3 w-3 mr-1" /> {fmtMin(dayAgg.studySec)} studied
+                  </Badge>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+                  disabled={syncing}
+                  onClick={syncActivity}
+                  title="Auto-detect questions read and SQL problems solved into completed plan items"
+                >
+                  <Sparkles className={`h-3 w-3 mr-1 text-amber-500 ${syncing ? 'animate-spin' : ''}`} />
+                  {syncing ? 'Syncing…' : 'Sync Activity'}
+                </Button>
+              </div>
             </div>
             {dayAgg && dayAgg.studySec === 0 && dayAgg.total === 0 && (
-              <p className="text-xs text-muted-foreground">Is din koi activity record nahi hui.</p>
+              <p className="text-xs text-muted-foreground">No activity recorded for this day.</p>
             )}
             {dayItems.length > 0 && (
-              <div className="mt-2 flex items-center gap-2 text-xs">
-                <span className="text-muted-foreground">Plan:</span>
+              <div className="mt-2 flex items-center gap-2 text-xs flex-wrap">
+                <span className="text-muted-foreground">Summary:</span>
                 <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-0">
-                  {dayAgg?.done ?? 0} done
+                  {dayAgg?.done ?? 0} completed
                 </Badge>
+                {dayItems.some((i) => i.kind === 'UNPLANNED') && (
+                  <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 border">
+                    ⚡ {dayItems.filter((i) => i.kind === 'UNPLANNED').length} unplanned extra
+                  </Badge>
+                )}
                 {(dayAgg?.total ?? 0) - (dayAgg?.done ?? 0) - (dayAgg?.skipped ?? 0) > 0 && (
                   <Badge className={selectedIsPast ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-0' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-0'}>
                     {(dayAgg?.total ?? 0) - (dayAgg?.done ?? 0) - (dayAgg?.skipped ?? 0)} {selectedIsPast ? 'missed' : 'pending'}
@@ -409,14 +446,21 @@ export default function PlannerTab({
 
           {/* Plan items */}
           <div className="rounded-2xl border bg-card p-4 space-y-3">
-            <h3 className="font-bold text-sm flex items-center gap-1.5">
-              <Target className="h-4 w-4 text-violet-500" /> {selectedIsToday ? 'Aaj ka plan' : 'Is din ka plan'}
+            <h3 className="font-bold text-sm flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <Target className="h-4 w-4 text-violet-500" /> {selectedIsToday ? "Today's Plan & Activity" : 'Day Plan & Activity'}
+              </span>
+              {dayItems.filter((i) => i.kind === 'UNPLANNED').length > 0 && (
+                <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                  {dayItems.filter((i) => i.kind === 'UNPLANNED').length} extra completed
+                </span>
+              )}
             </h3>
 
             {loading ? (
               <p className="text-xs text-muted-foreground animate-pulse">Loading…</p>
             ) : dayItems.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Koi plan item nahi. Neeche add karo.</p>
+              <p className="text-xs text-muted-foreground">No plan items for this day. Add a goal below or start studying to auto-log activity.</p>
             ) : (
               <ul className="space-y-2">
                 {dayItems.map((item) => {
@@ -442,6 +486,12 @@ export default function PlannerTab({
                             {item.title}
                           </p>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {item.kind === 'UNPLANNED' && (
+                              <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold flex items-center gap-1">
+                                <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                                <span>Unplanned (Extra)</span>
+                              </Badge>
+                            )}
                             {item.kind === 'REVISION' && (
                               <Badge className="bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-0 text-[10px]">
                                 <Repeat2 className="h-3 w-3 mr-0.5" /> Auto revision
@@ -502,13 +552,13 @@ export default function PlannerTab({
             {/* ADD FORM */}
             <div className="rounded-xl border border-dashed p-2.5 space-y-2 bg-muted/20">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                <Plus className="h-3.5 w-3.5" /> {selected} ke liye plan add karo
+                <Plus className="h-3.5 w-3.5" /> Add a goal for {selected}
               </div>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && !saving && addItem()}
-                placeholder="e.g. Spring Security ke 10 questions revise karo"
+                placeholder="e.g. Revise 10 questions on Spring Security"
                 className="h-8 text-sm"
               />
               <div className="flex gap-2">
@@ -547,7 +597,7 @@ export default function PlannerTab({
               {dayReview && <span className="text-[10px] font-normal text-muted-foreground">(saved)</span>}
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              {selectedIsToday ? 'Din khatam — kya hua, kya reh gaya, likh do.' : 'Is din ki review.'}
+              {selectedIsToday ? 'End of day — reflect on your progress, wins, and next goals.' : 'Review for this day.'}
             </p>
             <div className="flex gap-1.5">
               {MOODS.map((m) => (
@@ -565,28 +615,43 @@ export default function PlannerTab({
             <Textarea
               value={review.win}
               onChange={(e) => setReview((r) => ({ ...r, win: e.target.value }))}
-              placeholder="Aaj kya accha hua? (win)"
+              placeholder="What went well today? (wins & accomplishments)"
               className="min-h-[54px] text-xs"
             />
             <Textarea
               value={review.miss}
               onChange={(e) => setReview((r) => ({ ...r, miss: e.target.value }))}
-              placeholder="Kya plan nahi hua? (miss)"
+              placeholder="What was missed or deferred? (misses)"
               className="min-h-[54px] text-xs"
             />
             <Textarea
               value={review.tomorrowNote}
               onChange={(e) => setReview((r) => ({ ...r, tomorrowNote: e.target.value }))}
-              placeholder="Kal kya karna hai?"
+              placeholder="What are your goals for tomorrow?"
               className="min-h-[54px] text-xs"
             />
             <Button size="sm" className="w-full" disabled={saving} onClick={saveReview}>
               <Sparkles className="h-4 w-4 mr-1" /> Save review
             </Button>
+            {dayItems.filter((i) => i.kind === 'UNPLANNED').length > 0 && (
+              <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-2.5">
+                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-600" /> Extra / Unplanned Study Accomplished:
+                </p>
+                <ul className="mt-1 space-y-0.5">
+                  {dayItems.filter((i) => i.kind === 'UNPLANNED').map((i) => (
+                    <li key={i.id} className="text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-1">
+                      <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
+                      <span>{i.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {dayItems.filter((i) => effStatus(i) === 'MISSED').length > 0 && (
               <div className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 p-2.5">
                 <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1">
-                  <XCircle className="h-3.5 w-3.5" /> Kya nahi hua:
+                  <XCircle className="h-3.5 w-3.5" /> Unfinished goals:
                 </p>
                 <ul className="mt-1 space-y-0.5">
                   {dayItems.filter((i) => effStatus(i) === 'MISSED').map((i) => (

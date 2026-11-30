@@ -14,6 +14,7 @@ type PlanItem = {
   targetCount: number
   doneCount: number
   status: string
+  kind?: string
 }
 
 type DayAgg = { studySec: number; total: number; done: number; skipped: number }
@@ -105,7 +106,7 @@ export default function TodayPlanCard({ onOpenPlanner }: { onOpenPlanner: () => 
         <CardTitle className="flex items-center justify-between text-base">
           <span className="flex items-center gap-2">
             <CalendarDays className="h-4 w-4 text-violet-500" />
-            Aaj ka plan
+            Today's Plan
           </span>
           <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onOpenPlanner}>
             <Plus className="h-3.5 w-3.5 mr-1" /> Planner
@@ -117,9 +118,9 @@ export default function TodayPlanCard({ onOpenPlanner }: { onOpenPlanner: () => 
           <p className="text-sm text-muted-foreground animate-pulse py-2">Loading…</p>
         ) : items.length === 0 ? (
           <div className="text-center py-3">
-            <p className="text-sm text-muted-foreground">Aaj ke liye koi plan nahi.</p>
+            <p className="text-sm text-muted-foreground">No goals scheduled for today.</p>
             <Button variant="outline" size="sm" className="mt-2 h-8" onClick={onOpenPlanner}>
-              <CalendarDays className="h-3.5 w-3.5 mr-1.5" /> Plan banao
+              <CalendarDays className="h-3.5 w-3.5 mr-1.5" /> Create Plan
             </Button>
           </div>
         ) : (
@@ -139,6 +140,11 @@ export default function TodayPlanCard({ onOpenPlanner }: { onOpenPlanner: () => 
                   }`}
                 >
                   {item.title}
+                  {item.kind === 'UNPLANNED' && (
+                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 rounded ml-1.5">
+                      ⚡ Extra
+                    </span>
+                  )}
                   {item.topic && <span className="text-[10px] text-muted-foreground ml-1.5">· {item.topic.name}</span>}
                   {item.targetCount > 0 && (
                     <span className="text-[10px] text-muted-foreground ml-1.5">
@@ -166,7 +172,7 @@ export default function TodayPlanCard({ onOpenPlanner }: { onOpenPlanner: () => 
             ))}
             <div className="flex items-center justify-between pt-1.5 text-[11px] text-muted-foreground border-t mt-2">
               <span>
-                {done.length}/{items.length} done{studyMin ? ` · ${studyMin} padha` : ''}
+                {done.length}/{items.length} done{studyMin ? ` · ${studyMin} studied` : ''}
               </span>
               {pending.length === 0 && done.length > 0 && <span className="text-emerald-600 font-semibold">All done! 🎉</span>}
             </div>

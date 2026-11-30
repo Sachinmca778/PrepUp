@@ -261,7 +261,7 @@ export default function QuestionCard({
               className="text-[11px] font-normal border-border/80 text-muted-foreground gap-1 bg-muted/40"
             >
               <Clock className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-              <span>Padha tha: {formatRelativeReviewed(question.progress.lastReviewedAt)}</span>
+              <span>Reviewed: {formatRelativeReviewed(question.progress.lastReviewedAt)}</span>
             </Badge>
           )}
           {question.starRating != null && question.starRating > 0 && (

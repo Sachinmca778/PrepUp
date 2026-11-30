@@ -132,11 +132,11 @@ export default function QuestionBank({
       if (!res.ok) throw new Error(data?.error)
       await loadReads()
       toast({
-        title: `Padha mark ho gaya — ${data.timesRead} time padha is topic ko ✅`,
-        description: `Revision auto-plan ho gaya: kal, 3 din baad, 7 din baad (+${data.xpGained} XP)`,
+        title: `Topic completed — read ${data.timesRead} time${data.timesRead === 1 ? '' : 's'} ✅`,
+        description: `Spaced revisions scheduled: tomorrow, in 3 days, in 7 days (+${data.xpGained} XP)`,
       })
     } catch {
-      toast({ title: 'Mark save nahi hua', variant: 'destructive' })
+      toast({ title: 'Failed to save progress', variant: 'destructive' })
     } finally {
       setMarking(false)
     }
@@ -483,14 +483,14 @@ export default function QuestionBank({
           <Select value={dateFilter} onValueChange={(v: any) => setDateFilter(v)}>
             <SelectTrigger className="w-[155px] sm:w-[175px] h-9 text-xs sm:text-sm">
               <Calendar className="h-3.5 w-3.5 text-emerald-600 shrink-0 mr-1" />
-              <SelectValue placeholder="Padha Kab Tha?" />
+              <SelectValue placeholder="Reviewed Date" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">📅 All Time (Kab bhi)</SelectItem>
-              <SelectItem value="today">⚡ Aaj Padha (Today)</SelectItem>
-              <SelectItem value="yesterday">⏪ Kal Padha (Yesterday / Last Day)</SelectItem>
-              <SelectItem value="week">📆 Last 7 Days (Is hafte)</SelectItem>
-              <SelectItem value="custom">🎯 Specific Date (Tarikh chuno...)</SelectItem>
+              <SelectItem value="all">📅 All Time</SelectItem>
+              <SelectItem value="today">⚡ Reviewed Today</SelectItem>
+              <SelectItem value="yesterday">⏪ Reviewed Yesterday</SelectItem>
+              <SelectItem value="week">📆 Last 7 Days</SelectItem>
+              <SelectItem value="custom">🎯 Specific Date</SelectItem>
             </SelectContent>
           </Select>
 
@@ -584,16 +584,16 @@ export default function QuestionBank({
             <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2">
               {readInfo ? (
                 <>
-                  <span>✅ {readInfo.timesRead} baar padha</span>
+                  <span>✅ Read {readInfo.timesRead} time{readInfo.timesRead === 1 ? '' : 's'}</span>
                   {readInfo.studySec > 0 && (
-                    <span className="inline-flex items-center gap-0.5"><Clock className="h-3 w-3" /> {Math.max(1, Math.round(readInfo.studySec / 60))} min time lagaya</span>
+                    <span className="inline-flex items-center gap-0.5"><Clock className="h-3 w-3" /> {Math.max(1, Math.round(readInfo.studySec / 60))} min spent</span>
                   )}
                   {readInfo.revisions.pending > 0 && (
-                    <span className="inline-flex items-center gap-0.5"><Repeat2 className="h-3 w-3 text-violet-500" /> {readInfo.revisions.pending} revision pending{readInfo.revisions.nextDate ? ` (agla: ${readInfo.revisions.nextDate})` : ''}</span>
+                    <span className="inline-flex items-center gap-0.5"><Repeat2 className="h-3 w-3 text-violet-500" /> {readInfo.revisions.pending} revision pending{readInfo.revisions.nextDate ? ` (next: ${readInfo.revisions.nextDate})` : ''}</span>
                   )}
                 </>
               ) : (
-                <span>Abhi tak padha nahi — padhne ke baad mark karo</span>
+                <span>Not read yet — mark as read once completed</span>
               )}
             </p>
           </div>
@@ -605,7 +605,7 @@ export default function QuestionBank({
             )}
             <Button size="sm" disabled={marking} onClick={() => markRead(currentTopic.id)}>
               <BookOpenCheck className="h-4 w-4 mr-1.5" />
-              {marking ? 'Saving…' : readInfo ? `Padha (${readInfo.timesRead + 1} time)` : 'Padha'}
+              {marking ? 'Saving…' : readInfo ? `Mark Read (${readInfo.timesRead + 1}x)` : 'Mark as Read'}
             </Button>
           </div>
         </div>

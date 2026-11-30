@@ -282,7 +282,7 @@ export function formatRelativeReviewed(isoString?: string | null): string | null
 
   const now = new Date()
   const diffMs = now.getTime() - date.getTime()
-  if (diffMs < 0) return 'Abhi abhi'
+  if (diffMs < 0) return 'Just now'
 
   const diffSec = Math.floor(diffMs / 1000)
   const diffMin = Math.floor(diffSec / 60)
@@ -291,27 +291,27 @@ export function formatRelativeReviewed(isoString?: string | null): string | null
 
   const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
 
-  if (diffMin < 1) return 'Abhi abhi (Just now)'
-  if (diffMin < 60) return `${diffMin}m pehle`
+  if (diffMin < 1) return 'Just now'
+  if (diffMin < 60) return `${diffMin}m ago`
 
   const todayStr = getLocalDateString(now)
   const dateStr = getLocalDateString(date)
 
   if (dateStr === todayStr) {
-    return `Aaj (${timeStr})`
+    return `Today (${timeStr})`
   }
 
   const yDate = new Date()
   yDate.setDate(yDate.getDate() - 1)
   if (dateStr === getLocalDateString(yDate)) {
-    return `Kal (${timeStr})`
+    return `Yesterday (${timeStr})`
   }
 
   if (diffDays < 7) {
-    return `${diffDays} din pehle (${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})`
+    return `${diffDays === 1 ? '1 day ago' : `${diffDays} days ago`} (${date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })})`
   }
 
-  return `${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} (${diffDays} din pehle)`
+  return `${date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })} (${diffDays} days ago)`
 }
 
 export const IMPORT_EXAMPLE = `Q: What is polymorphism?
