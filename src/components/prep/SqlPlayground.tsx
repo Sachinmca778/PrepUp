@@ -18,11 +18,13 @@ import {
   Search,
   CircleCheck,
   Star,
+  Clock,
+  Calendar,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { difficultyStyle } from './helpers'
+import { difficultyStyle, getLocalDateString, getYesterdayDateString, formatRelativeReviewed } from './helpers'
 import {
   SQL_CATEGORIES,
   SQL_LAB_SCHEMA,
@@ -51,6 +53,7 @@ type CheckOutcome = {
 const STORAGE_KEY = 'prepup-sql-solutions'
 const SOLVED_KEY = 'prepup-sql-solved'
 const STARRED_KEY = 'prepup-sql-starred'
+const SOLVED_DETAILS_KEY = 'prepup-sql-solved-details'
 
 /** normalize a cell for comparison: numbers rounded to 4dp, strings trimmed */
 function normCell(v: unknown): string {
@@ -97,8 +100,10 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
   const [difficulty, setDifficulty] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [solved, setSolved] = useState<Set<string>>(new Set())
+  const [solvedDetails, setSolvedDetails] = useState<Record<string, { solvedAt: string }>>({})
   const [starred, setStarred] = useState<Set<string>>(new Set())
-  const [onlyStarred, setOnlyStarred] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<'all' | 'unsolved' | 'solved' | 'starred'>('all')
+  const [timeFilter, setTimeFilter] = useState<'all' | 'today' | 'yesterday' | 'week'>('all')
   const [sqlPage, setSqlPage] = useState(1)
   const SQL_PAGE_SIZE = 20
   const [freeCode, setFreeCode] = useState('SELECT * FROM departments;')
@@ -139,6 +144,10 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
       setSolved(new Set(Array.isArray(local) ? local : []))
       const localStarred = JSON.parse(localStorage.getItem(STARRED_KEY) || '[]')
       setStarred(new Set(Array.isArray(localStarred) ? localStarred : []))
+      const localDetails = JSON.parse(localStorage.getItem(SOLVED_DETAILS_KEY) || '{}')
+      if (localDetails && typeof localDetails === 'object') {
+        setSolvedDetails(localDetails)
+      }
     } catch {
       /* ignore */
     }
@@ -152,6 +161,10 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
         if (data?.starred) {
           setStarred(new Set(data.starred))
           localStorage.setItem(STARRED_KEY, JSON.stringify(data.starred))
+        }
+        if (data?.solvedDetails) {
+          setSolvedDetails(data.solvedDetails)
+          localStorage.setItem(SOLVED_DETAILS_KEY, JSON.stringify(data.solvedDetails))
         }
       })
       .catch(() => {})
@@ -298,6 +311,14 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
           userRows: mine.rows.length,
           expectedRows: expected.rows.length,
         })
+        const nowIso = new Date().toISOString()
+        setSolvedDetails((prev) => {
+          const updated = { ...prev, [current.id]: { solvedAt: nowIso } }
+          try {
+            localStorage.setItem(SOLVED_DETAILS_KEY, JSON.stringify(updated))
+          } catch {}
+          return updated
+        })
         if (firstTime) {
           const next = new Set(solved)
           next.add(current.id)
@@ -311,6 +332,10 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
             })
             const data = res.ok ? await res.json() : null
             if (data?.xpGained) flashToast(`+${data.xpGained} XP earned!`)
+            if (data?.solvedDetails) {
+              setSolvedDetails(data.solvedDetails)
+              localStorage.setItem(SOLVED_DETAILS_KEY, JSON.stringify(data.solvedDetails))
+            }
             onSolved?.()
           } catch {
             /* offline: still mark local */
@@ -360,18 +385,48 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
   // ---------- filters ----------
   useEffect(() => {
     setSqlPage(1)
-  }, [category, difficulty, onlyStarred, search])
+  }, [category, difficulty, statusFilter, timeFilter, search])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return SQL_PROBLEMS.filter(
-      (p) =>
-        (category === 'all' || p.category === category) &&
-        (difficulty === 'all' || p.difficulty === difficulty) &&
-        (!onlyStarred || starred.has(p.id)) &&
-        (!q || p.title.toLowerCase().includes(q) || p.prompt.toLowerCase().includes(q))
-    )
-  }, [category, difficulty, onlyStarred, starred, search])
+    const todayStr = getLocalDateString(new Date())
+    const yestStr = getYesterdayDateString()
+    const now = new Date()
+
+    return SQL_PROBLEMS.filter((p) => {
+      if (category !== 'all' && p.category !== category) return false
+      if (difficulty !== 'all' && p.difficulty !== difficulty) return false
+
+      // Status filter: all, unsolved (exclude solved), solved, starred
+      if (statusFilter === 'unsolved' && solved.has(p.id)) return false
+      if (statusFilter === 'solved' && !solved.has(p.id)) return false
+      if (statusFilter === 'starred' && !starred.has(p.id)) return false
+
+      // Time filter (when problem was solved)
+      if (timeFilter !== 'all') {
+        const detail = solvedDetails[p.id]
+        if (!detail?.solvedAt) return false
+        const solveDate = new Date(detail.solvedAt)
+        if (isNaN(solveDate.getTime())) return false
+
+        const solveLocalDate = getLocalDateString(solveDate)
+        if (timeFilter === 'today') {
+          if (solveLocalDate !== todayStr) return false
+        } else if (timeFilter === 'yesterday') {
+          if (solveLocalDate !== yestStr) return false
+        } else if (timeFilter === 'week') {
+          const diffDays = (now.getTime() - solveDate.getTime()) / (1000 * 60 * 60 * 24)
+          if (diffDays < 0 || diffDays > 7) return false
+        }
+      }
+
+      if (q && !p.title.toLowerCase().includes(q) && !p.prompt.toLowerCase().includes(q)) {
+        return false
+      }
+
+      return true
+    })
+  }, [category, difficulty, statusFilter, timeFilter, starred, solved, solvedDetails, search])
 
   const totalSqlPages = Math.max(1, Math.ceil(filtered.length / SQL_PAGE_SIZE))
   const paginatedProblems = useMemo(() => {
@@ -507,12 +562,13 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                     </button>
                   ))}
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex gap-1.5 flex-wrap items-center">
+                  <span className="text-xs font-medium text-muted-foreground mr-0.5">Level:</span>
                   {['all', 'EASY', 'MEDIUM', 'HARD'].map((d) => (
                     <button
                       key={d}
                       onClick={() => setDifficulty(d)}
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
                         difficulty === d
                           ? 'bg-foreground text-background border-foreground'
                           : 'bg-background hover:bg-muted'
@@ -521,24 +577,102 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                       {d === 'all' ? 'Any level' : d}
                     </button>
                   ))}
-                  <button
-                    onClick={() => setOnlyStarred(!onlyStarred)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                      onlyStarred
-                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
-                        : 'bg-background hover:bg-muted text-muted-foreground'
-                    }`}
-                  >
-                    <Star
-                      className={`h-3.5 w-3.5 ${
-                        onlyStarred ? 'fill-white text-white' : 'fill-amber-400 text-amber-500'
-                      }`}
-                    />
-                    <span>Starred {starred.size > 0 ? `(${starred.size})` : ''}</span>
-                  </button>
-                  <span className="text-xs text-muted-foreground self-center ml-1">
-                    {solvedInView}/{filtered.length} solved
+                  <span className="text-xs text-muted-foreground ml-auto">
+                    {solvedInView}/{filtered.length} shown ({solved.size}/{SQL_PROBLEMS.length} total solved)
                   </span>
+                </div>
+
+                {/* Status & Solved Date Filters */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-border/50">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-medium text-muted-foreground mr-0.5">Status:</span>
+                    <button
+                      onClick={() => setStatusFilter('all')}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                        statusFilter === 'all'
+                          ? 'bg-foreground text-background border-foreground'
+                          : 'bg-background hover:bg-muted'
+                      }`}
+                    >
+                      All
+                    </button>
+                    <button
+                      onClick={() => setStatusFilter(statusFilter === 'unsolved' ? 'all' : 'unsolved')}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors flex items-center gap-1 ${
+                        statusFilter === 'unsolved'
+                          ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                          : 'bg-background hover:bg-muted text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50'
+                      }`}
+                    >
+                      <span>🚫 Exclude Solved (Unsolved)</span>
+                    </button>
+                    <button
+                      onClick={() => setStatusFilter(statusFilter === 'solved' ? 'all' : 'solved')}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors flex items-center gap-1 ${
+                        statusFilter === 'solved'
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                          : 'bg-background hover:bg-muted text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50'
+                      }`}
+                    >
+                      <CircleCheck className="h-3 w-3" />
+                      <span>Solved ({solved.size})</span>
+                    </button>
+                    <button
+                      onClick={() => setStatusFilter(statusFilter === 'starred' ? 'all' : 'starred')}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors flex items-center gap-1 ${
+                        statusFilter === 'starred'
+                          ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                          : 'bg-background hover:bg-muted text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-900/50'
+                      }`}
+                    >
+                      <Star
+                        className={`h-3 w-3 ${
+                          statusFilter === 'starred' ? 'fill-white text-white' : 'fill-amber-400 text-amber-500'
+                        }`}
+                      />
+                      <span>Starred {starred.size > 0 ? `(${starred.size})` : ''}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                      <Clock className="h-3 w-3" /> Solved:
+                    </span>
+                    {(
+                      [
+                        ['all', 'All time'],
+                        ['today', '⚡ Today'],
+                        ['yesterday', '⏪ Yesterday'],
+                        ['week', '📆 Last 7 Days'],
+                      ] as const
+                    ).map(([tf, label]) => (
+                      <button
+                        key={tf}
+                        onClick={() => setTimeFilter(timeFilter === tf ? 'all' : tf)}
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                          timeFilter === tf
+                            ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                            : 'bg-background hover:bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {(category !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || timeFilter !== 'all' || search) && (
+                      <button
+                        onClick={() => {
+                          setCategory('all')
+                          setDifficulty('all')
+                          setStatusFilter('all')
+                          setTimeFilter('all')
+                          setSearch('')
+                        }}
+                        className="text-[11px] text-muted-foreground underline hover:text-foreground ml-1"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -566,6 +700,12 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                         >
                           {p.difficulty}
                         </span>
+                        {solved.has(p.id) && solvedDetails[p.id]?.solvedAt && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/50 px-1.5 py-0.5 rounded">
+                            <Clock className="h-3 w-3" />
+                            Solved: {formatRelativeReviewed(solvedDetails[p.id].solvedAt)}
+                          </span>
+                        )}
                       </span>
                       <span className="block text-xs text-muted-foreground truncate mt-0.5">
                         {p.category} — {p.prompt.slice(0, 90)}
@@ -590,11 +730,31 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                   </div>
                 ))}
                 {filtered.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    {onlyStarred
-                      ? 'No starred SQL questions yet. Click the star icon on any question to add it here.'
-                      : 'No problems match these filters.'}
-                  </p>
+                  <div className="rounded-xl border border-dashed p-8 text-center">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {statusFilter === 'starred'
+                        ? 'No starred SQL questions yet. Click the star icon on any question to add it here.'
+                        : statusFilter === 'unsolved'
+                          ? 'Great job! No unsolved questions match these filters.'
+                          : timeFilter !== 'all'
+                            ? `No questions found that were solved ${timeFilter === 'today' ? 'today' : timeFilter === 'yesterday' ? 'yesterday' : 'in the last 7 days'}.`
+                            : 'No SQL problems match your selected filters.'}
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3 text-xs"
+                      onClick={() => {
+                        setCategory('all')
+                        setDifficulty('all')
+                        setStatusFilter('all')
+                        setTimeFilter('all')
+                        setSearch('')
+                      }}
+                    >
+                      Reset Filters
+                    </Button>
+                  </div>
                 )}
               </div>
 

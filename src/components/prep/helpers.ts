@@ -262,6 +262,58 @@ export function parseImportText(text: string): ParsedBlock[] {
   return out
 }
 
+export function getLocalDateString(d: Date = new Date()): string {
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function getYesterdayDateString(): string {
+  const d = new Date()
+  d.setDate(d.getDate() - 1)
+  return getLocalDateString(d)
+}
+
+export function formatRelativeReviewed(isoString?: string | null): string | null {
+  if (!isoString) return null
+  const date = new Date(isoString)
+  if (isNaN(date.getTime())) return null
+
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  if (diffMs < 0) return 'Abhi abhi'
+
+  const diffSec = Math.floor(diffMs / 1000)
+  const diffMin = Math.floor(diffSec / 60)
+  const diffHours = Math.floor(diffMin / 60)
+  const diffDays = Math.floor(diffHours / 24)
+
+  const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
+
+  if (diffMin < 1) return 'Abhi abhi (Just now)'
+  if (diffMin < 60) return `${diffMin}m pehle`
+
+  const todayStr = getLocalDateString(now)
+  const dateStr = getLocalDateString(date)
+
+  if (dateStr === todayStr) {
+    return `Aaj (${timeStr})`
+  }
+
+  const yDate = new Date()
+  yDate.setDate(yDate.getDate() - 1)
+  if (dateStr === getLocalDateString(yDate)) {
+    return `Kal (${timeStr})`
+  }
+
+  if (diffDays < 7) {
+    return `${diffDays} din pehle (${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})`
+  }
+
+  return `${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} (${diffDays} din pehle)`
+}
+
 export const IMPORT_EXAMPLE = `Q: What is polymorphism?
 A: One interface, many forms. Method overloading (compile-time) and overriding (runtime).
 D: EASY

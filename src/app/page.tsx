@@ -296,6 +296,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   }
 
   const handleProgressUpdate = async (questionId: number, status: string) => {
+    const nowIso = new Date().toISOString()
     setQuestions((qs) =>
       qs.map((q) =>
         q.id === questionId
@@ -308,6 +309,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                       status,
                       box: q.progress?.box ?? 0,
                       nextReviewAt: q.progress?.nextReviewAt ?? null,
+                      lastReviewedAt: nowIso,
                       revisionCount: (q.progress?.revisionCount ?? 0) + 1,
                       correctCount: q.progress?.correctCount ?? 0,
                       wrongCount: q.progress?.wrongCount ?? 0,
@@ -323,6 +325,16 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         body: JSON.stringify({ questionId, status }),
       })
       if (!res.ok) throw new Error()
+      const data = await res.json()
+      if (data?.lastReviewedAt) {
+        setQuestions((qs) =>
+          qs.map((q) =>
+            q.id === questionId && q.progress
+              ? { ...q, progress: { ...q.progress, lastReviewedAt: data.lastReviewedAt } }
+              : q
+          )
+        )
+      }
       loadStats()
       loadTopics()
     } catch {

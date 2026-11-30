@@ -15,6 +15,7 @@ const XP_BY_DIFFICULTY: Record<string, number> = {
 
 const SOLVED_KEY = 'sql-lab-solved'
 const STARRED_KEY = 'sql-lab-starred'
+const SOLVED_DETAILS_KEY = 'sql-lab-solved-details'
 
 // POST — mark a SQL Lab problem solved OR toggle starred
 // body: { problemId: string, difficulty: 'EASY'|'MEDIUM'|'HARD' } OR { action: 'toggle-star', problemId: string }
@@ -88,6 +89,24 @@ export async function POST(req: NextRequest) {
       update: { value },
     })
 
+    // Store solve timestamp details
+    const detailsSetting = await db.setting.findUnique({
+      where: { userId_key: { userId: user.id, key: SOLVED_DETAILS_KEY } },
+    })
+    let details: Record<string, { solvedAt: string; difficulty: string }> = {}
+    try {
+      if (detailsSetting?.value) details = JSON.parse(detailsSetting.value)
+    } catch {
+      /* ignore */
+    }
+    const nowIso = new Date().toISOString()
+    details[problemId] = { solvedAt: nowIso, difficulty }
+    await db.setting.upsert({
+      where: { userId_key: { userId: user.id, key: SOLVED_DETAILS_KEY } },
+      create: { userId: user.id, key: SOLVED_DETAILS_KEY, value: JSON.stringify(details) },
+      update: { value: JSON.stringify(details) },
+    })
+
     // count towards daily goal / streak / heatmap — IST day bucket
     const today = istDateString()
     await db.studyLog.upsert({
@@ -105,6 +124,7 @@ export async function POST(req: NextRequest) {
       totalXp,
       level,
       solvedCount: solved.size,
+      solvedDetails: details,
     })
   } catch (e) {
     console.error('sql-lab POST error', e)
@@ -112,18 +132,21 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET — MY solved problem ids + starred problem ids
+// GET — MY solved problem ids + starred problem ids + solved timestamps
 export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const [solvedSetting, starredSetting] = await Promise.all([
+    const [solvedSetting, starredSetting, detailsSetting] = await Promise.all([
       db.setting.findUnique({
         where: { userId_key: { userId: user.id, key: SOLVED_KEY } },
       }),
       db.setting.findUnique({
         where: { userId_key: { userId: user.id, key: STARRED_KEY } },
+      }),
+      db.setting.findUnique({
+        where: { userId_key: { userId: user.id, key: SOLVED_DETAILS_KEY } },
       }),
     ])
 
@@ -137,11 +160,19 @@ export async function GET(req: NextRequest) {
       .map((s) => s.trim())
       .filter(Boolean)
 
+    let solvedDetails: Record<string, { solvedAt: string; difficulty?: string }> = {}
+    try {
+      if (detailsSetting?.value) solvedDetails = JSON.parse(detailsSetting.value)
+    } catch {
+      /* ignore */
+    }
+
     return NextResponse.json({
       solved: solvedIds,
       solvedCount: solvedIds.length,
       starred: starredIds,
       starredCount: starredIds.length,
+      solvedDetails,
     })
   } catch (e) {
     console.error('sql-lab GET error', e)

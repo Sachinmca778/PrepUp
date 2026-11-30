@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star,
   BookOpenCheck, Repeat2, Code2, Clock, ChevronLeft, ChevronRight,
+  Calendar, CalendarSearch, EyeOff, X,
 } from 'lucide-react'
 import { setStudyContext } from './study-context'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,7 @@ import QuestionCard from './QuestionCard'
 import QuestionFormDialog from './QuestionFormDialog'
 import ImportDialog from './ImportDialog'
 import { useToast } from '@/hooks/use-toast'
+import { getLocalDateString, getYesterdayDateString } from './helpers'
 import type { Question, Topic, Note } from './types'
 
 export default function QuestionBank({
@@ -55,6 +57,9 @@ export default function QuestionBank({
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [excludeLearned, setExcludeLearned] = useState(false)
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | 'week' | 'custom'>('all')
+  const [customDate, setCustomDate] = useState('')
   const [tagFilter, setTagFilter] = useState('')
   const [starFilter, setStarFilter] = useState('all')
   const [sortBy, setSortBy] = useState('default')
@@ -177,8 +182,37 @@ export default function QuestionBank({
     let list = questions
     if (topic !== 'all') list = list.filter((q) => String(q.topic.id) === topic)
     if (difficulty !== 'all') list = list.filter((q) => q.difficulty === difficulty)
+
+    // Status filter
     if (statusFilter === 'none') list = list.filter((q) => !q.progress)
+    else if (statusFilter === 'unlearned') list = list.filter((q) => q.progress?.status !== 'LEARNED')
     else if (statusFilter !== 'all') list = list.filter((q) => q.progress?.status === statusFilter)
+
+    // Dedicated Exclude Learned toggle
+    if (excludeLearned) {
+      list = list.filter((q) => q.progress?.status !== 'LEARNED')
+    }
+
+    // Date / Activity filter (when was it read/learned?)
+    if (dateFilter !== 'all') {
+      const todayStr = getLocalDateString()
+      const yestStr = getYesterdayDateString()
+      const nowMs = Date.now()
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000
+
+      list = list.filter((q) => {
+        if (!q.progress?.lastReviewedAt) return false
+        const revDate = new Date(q.progress.lastReviewedAt)
+        const qDateStr = getLocalDateString(revDate)
+
+        if (dateFilter === 'today') return qDateStr === todayStr
+        if (dateFilter === 'yesterday') return qDateStr === yestStr
+        if (dateFilter === 'week') return (nowMs - revDate.getTime()) <= sevenDaysMs
+        if (dateFilter === 'custom') return customDate ? qDateStr === customDate : true
+        return true
+      })
+    }
+
     if (starFilter !== 'all') {
       const min = Number(starFilter)
       list = list.filter((q) => (q.starRating ?? 0) >= min)
@@ -204,13 +238,20 @@ export default function QuestionBank({
     else if (sortBy === 'difficult') sorted.sort((a, b) => (diffRank[b.difficulty] ?? 1) - (diffRank[a.difficulty] ?? 1))
     else if (sortBy === 'easy') sorted.sort((a, b) => (diffRank[a.difficulty] ?? 1) - (diffRank[b.difficulty] ?? 1))
     else if (sortBy === 'stars') sorted.sort((a, b) => (b.starRating ?? 0) - (a.starRating ?? 0))
+    else if (sortBy === 'recently-read') {
+      sorted.sort((a, b) => {
+        const ta = a.progress?.lastReviewedAt ? new Date(a.progress.lastReviewedAt).getTime() : 0
+        const tb = b.progress?.lastReviewedAt ? new Date(b.progress.lastReviewedAt).getTime() : 0
+        return tb - ta
+      })
+    }
     return sorted
-  }, [questions, topic, difficulty, statusFilter, tagFilter, starFilter, sortBy, search])
+  }, [questions, topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
 
   // Reset to page 1 whenever any filter or search changes
   useEffect(() => {
     setPage(1)
-  }, [topic, difficulty, statusFilter, tagFilter, starFilter, sortBy, search])
+  }, [topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
 
@@ -418,11 +459,62 @@ export default function QuestionBank({
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
               <SelectItem value="LEARNED">✓ Learned</SelectItem>
+              <SelectItem value="unlearned">🚫 Not Learned yet</SelectItem>
               <SelectItem value="REVISE">↻ Revise</SelectItem>
               <SelectItem value="BOOKMARK">★ Saved</SelectItem>
-              <SelectItem value="none">○ New</SelectItem>
+              <SelectItem value="none">○ New (Unseen)</SelectItem>
             </SelectContent>
           </Select>
+
+          <button
+            type="button"
+            onClick={() => setExcludeLearned(!excludeLearned)}
+            className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all border flex items-center gap-1.5 shrink-0 ${
+              excludeLearned
+                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                : 'bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground'
+            }`}
+            title="Jo questions padh liye hain unko chhupao (Exclude already learned)"
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+            <span>Exclude Learned</span>
+          </button>
+
+          <Select value={dateFilter} onValueChange={(v: any) => setDateFilter(v)}>
+            <SelectTrigger className="w-[155px] sm:w-[175px] h-9 text-xs sm:text-sm">
+              <Calendar className="h-3.5 w-3.5 text-emerald-600 shrink-0 mr-1" />
+              <SelectValue placeholder="Padha Kab Tha?" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">📅 All Time (Kab bhi)</SelectItem>
+              <SelectItem value="today">⚡ Aaj Padha (Today)</SelectItem>
+              <SelectItem value="yesterday">⏪ Kal Padha (Yesterday / Last Day)</SelectItem>
+              <SelectItem value="week">📆 Last 7 Days (Is hafte)</SelectItem>
+              <SelectItem value="custom">🎯 Specific Date (Tarikh chuno...)</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {dateFilter === 'custom' && (
+            <div className="flex items-center gap-1.5 bg-card border rounded-lg px-2.5 h-9 shrink-0 shadow-sm">
+              <CalendarSearch className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <input
+                type="date"
+                value={customDate}
+                onChange={(e) => setCustomDate(e.target.value)}
+                className="bg-transparent text-xs text-foreground focus:outline-none"
+              />
+              {customDate && (
+                <button
+                  type="button"
+                  onClick={() => setCustomDate('')}
+                  className="p-0.5 text-muted-foreground hover:text-foreground"
+                  title="Clear date"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          )}
 
           <Select value={starFilter} onValueChange={setStarFilter}>
             <SelectTrigger className="w-[110px] h-9 text-sm">
@@ -446,6 +538,7 @@ export default function QuestionBank({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="default">Default order</SelectItem>
+              <SelectItem value="recently-read">🕒 Recently Read first</SelectItem>
               <SelectItem value="newest">Newest first</SelectItem>
               <SelectItem value="oldest">Oldest first</SelectItem>
               <SelectItem value="az">A → Z</SelectItem>
@@ -532,7 +625,7 @@ export default function QuestionBank({
               </span>
             )}
           </p>
-          {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || starFilter !== 'all' || sortBy !== 'default') && (
+          {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || starFilter !== 'all' || sortBy !== 'default' || excludeLearned || dateFilter !== 'all' || customDate) && (
             <button
               onClick={() => {
                 setSearch('')
@@ -540,6 +633,9 @@ export default function QuestionBank({
                 setTopic('all')
                 setDifficulty('all')
                 setStatusFilter('all')
+                setExcludeLearned(false)
+                setDateFilter('all')
+                setCustomDate('')
                 setStarFilter('all')
                 setSortBy('default')
               }}

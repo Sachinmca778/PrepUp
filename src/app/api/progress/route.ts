@@ -25,22 +25,29 @@ export async function POST(req: NextRequest) {
       where: { userId_questionId: { userId: user.id, questionId: Number(questionId) } },
     })
 
+    const now = new Date()
+
     if (existing) {
       const updated = await db.progress.update({
         where: { userId_questionId: { userId: user.id, questionId: Number(questionId) } },
         data: {
           status,
-          lastReviewedAt: new Date(),
+          lastReviewedAt: now,
           revisionCount: { increment: 1 },
         },
       })
-      return NextResponse.json({ ok: true, status: updated.status })
+      return NextResponse.json({ ok: true, status: updated.status, lastReviewedAt: updated.lastReviewedAt })
     }
 
     const created = await db.progress.create({
-      data: { userId: user.id, questionId: Number(questionId), status },
+      data: {
+        userId: user.id,
+        questionId: Number(questionId),
+        status,
+        lastReviewedAt: now,
+      },
     })
-    return NextResponse.json({ ok: true, status: created.status })
+    return NextResponse.json({ ok: true, status: created.status, lastReviewedAt: created.lastReviewedAt })
   } catch (e) {
     console.error('progress error', e)
     return NextResponse.json({ error: 'Failed to update progress' }, { status: 500 })

@@ -22,6 +22,7 @@ import {
   Eye,
   EyeOff,
   Code2,
+  Clock,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -33,7 +34,7 @@ import RichContent from './RichContent'
 import Highlightable from './highlights'
 import QuestionFormDialog from './QuestionFormDialog'
 import { useLang } from './lang'
-import { colorStyle, difficultyStyle } from './helpers'
+import { colorStyle, difficultyStyle, formatRelativeReviewed } from './helpers'
 import type { Question, Topic, Note } from './types'
 
 const statusConfig: Record<string, { label: string; cls: string; icon: React.ElementType }> = {
@@ -253,6 +254,16 @@ export default function QuestionCard({
           {status === 'LEARNED' && <Badge className="text-xs bg-emerald-600 text-white">✓ Learned</Badge>}
           {status === 'REVISE' && <Badge className="text-xs bg-amber-600 text-white">↻ Revise</Badge>}
           {status === 'BOOKMARK' && <Badge className="text-xs bg-zinc-700 text-white">★ Saved</Badge>}
+          {question.progress?.lastReviewedAt && (
+            <Badge
+              variant="outline"
+              title={new Date(question.progress.lastReviewedAt).toLocaleString()}
+              className="text-[11px] font-normal border-border/80 text-muted-foreground gap-1 bg-muted/40"
+            >
+              <Clock className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+              <span>Padha tha: {formatRelativeReviewed(question.progress.lastReviewedAt)}</span>
+            </Badge>
+          )}
           {question.starRating != null && question.starRating > 0 && (
             <Badge className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-0 gap-0.5">
               {Array.from({ length: question.starRating }).map((_, i) => (
