@@ -31,6 +31,6 @@ export async function POST(req: NextRequest) {
     return res
   } catch (e) {
     console.error('login error', e)
-    return NextResponse.json({ error: 'Login failed. Please try again.' }, { status: 500 })
+    return NextResponse.json({ error: 'Login failed. Please try again.', details: String((e as Error)?.message || e) }, { status: 500 })
   }
 }
