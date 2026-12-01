@@ -23,6 +23,7 @@ import {
   Code2,
   Users,
   Filter,
+  Clock,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -75,6 +76,16 @@ const VALID_TABS = [
   'settings',
 ] as const
 
+function fmtHeaderTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  const rm = m % 60
+  return rm > 0 ? `${h}h ${rm}m` : `${h}h`
+}
+
 function getInitialTab(): string {
   if (typeof window === 'undefined') return 'dashboard'
   const params = new URLSearchParams(window.location.search)
@@ -109,6 +120,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [mcqTopic, setMcqTopic] = useState('all')
   const [codeLabTarget, setCodeLabTarget] = useState<{ tag?: string; slug?: string }>({})
   const [trackDialogOpen, setTrackDialogOpen] = useState(false)
+  const [liveStudyDelta, setLiveStudyDelta] = useState(0)
   const [myTopicIds, setMyTopicIds] = useState<number[] | null>(() => {
     if (typeof window === 'undefined') return null
     try {
@@ -293,6 +305,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       const res = await fetch('/api/stats')
       if (!res.ok) throw new Error()
       setStats(await res.json())
+      setLiveStudyDelta(0)
     } catch {
       /* silent */
     }
@@ -344,11 +357,17 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       loadStats()
       loadTopics()
     }
+    const onStudyTick = (e: Event) => {
+      const delta = (e as CustomEvent<{ deltaSec?: number }>).detail?.deltaSec ?? 1
+      setLiveStudyDelta((prev) => prev + delta)
+    }
     window.addEventListener('preppup-refresh', onRefresh)
     window.addEventListener('preppup-highlights-changed', loadHighlights)
+    window.addEventListener('preppup-study-tick', onStudyTick)
     return () => {
       window.removeEventListener('preppup-refresh', onRefresh)
       window.removeEventListener('preppup-highlights-changed', loadHighlights)
+      window.removeEventListener('preppup-study-tick', onStudyTick)
     }
   }, [])
 
@@ -493,6 +512,21 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                 <Sparkles className="h-3.5 w-3.5" />
                 Lv {stats.level.level} · {stats.xp} XP
               </span>
+            )}
+            {stats && (
+              <button
+                onClick={() => setActiveTab('profile')}
+                title={`Today: ${fmtHeaderTime((stats.todayStudySec ?? 0) + liveStudyDelta)} · Total Invested: ${fmtHeaderTime((stats.totalStudySec ?? 0) + liveStudyDelta)} (Click for full breakdown)`}
+                className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-200/80 dark:hover:bg-sky-900/60 font-semibold px-2.5 py-1 transition-colors"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                <span className="tabular-nums">
+                  {fmtHeaderTime((stats.todayStudySec ?? 0) + liveStudyDelta)}
+                </span>
+                <span className="hidden lg:inline text-[10px] opacity-75">
+                  today · {fmtHeaderTime((stats.totalStudySec ?? 0) + liveStudyDelta)} total
+                </span>
+              </button>
             )}
             <span className="hidden md:inline text-muted-foreground">{visibleQuestions.length} Q</span>
 
@@ -643,7 +677,6 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="planner" className="mt-0">
             <PlannerTab
-              key={activeTab === 'planner' ? 'planner-active' : 'planner-idle'}
               topics={visibleTopics}
               onGoToTopic={(topicId) => goTo('questions', topicId)}
             />

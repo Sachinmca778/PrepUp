@@ -16,10 +16,11 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const now = new Date()
+    const today = istDateString(now)
     const selectedTopicIds = await getUserSelectedTopicIds(user.id)
     const questionFilter = selectedTopicIds ? { topicId: { in: selectedTopicIds } } : undefined
 
-    const [totalQuestions, notesCount, attempts, logs, settingGoal, xp] = await Promise.all([
+    const [totalQuestions, notesCount, attempts, logs, settingGoal, xp, totalStudyAgg, todayStudyAgg] = await Promise.all([
       db.question.count({ where: questionFilter }),
       db.note.count({ where: { userId: user.id } }),
       db.quizAttempt.findMany({
@@ -30,6 +31,8 @@ export async function GET(req: NextRequest) {
       db.studyLog.findMany({ where: { userId: user.id } }),
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'dailyGoal' } } }),
       getXp(user.id),
+      db.studySession.aggregate({ where: { userId: user.id }, _sum: { durationSec: true } }),
+      db.studySession.aggregate({ where: { userId: user.id, date: today }, _sum: { durationSec: true } }),
     ])
 
     const allQuestions = await db.question.findMany({
@@ -95,7 +98,6 @@ export async function GET(req: NextRequest) {
 
     // streak + last 7 days (IST day buckets)
     const logMap = new Map(logs.map((l) => [l.date, l.reviewed]))
-    const today = istDateString(now)
     const reviewedToday = logMap.get(today) ?? 0
 
     let streak = 0
@@ -139,6 +141,8 @@ export async function GET(req: NextRequest) {
       topics,
       weakTopics,
       last7,
+      todayStudySec: todayStudyAgg._sum.durationSec ?? 0,
+      totalStudySec: totalStudyAgg._sum.durationSec ?? 0,
     })
   } catch (e) {
     console.error('stats error', e)

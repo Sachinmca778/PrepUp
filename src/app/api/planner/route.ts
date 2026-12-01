@@ -8,6 +8,10 @@ export const dynamic = 'force-dynamic'
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const STATUSES = new Set(['PENDING', 'DONE', 'SKIPPED'])
 
+// Throttle automatic unplanned-activity sync to at most once every 3 minutes per user
+const lastAutoSyncAt = new Map<number, number>()
+const AUTO_SYNC_TTL_MS = 3 * 60 * 1000
+
 /**
  * Auto-detect and sync activity (questions read, SQL solved) into completed UNPLANNED plan items.
  * Even if user never created a plan, their work is credited as completed extra/unplanned items.
@@ -56,54 +60,62 @@ async function syncUnplannedActivity(userId: number, dateStr: string) {
       topicQuestionCounts[tid].count++
     }
 
+    const writes: Promise<unknown>[] = []
+
     for (const [tidStr, { count, name }] of Object.entries(topicQuestionCounts)) {
       const tid = Number(tidStr)
       if (tid > 0 && plannedTopicIds.has(tid)) {
         const plannedItem = existingItems.find((i) => i.topicId === tid && i.kind !== 'UNPLANNED')
         if (plannedItem && plannedItem.doneCount < count) {
           const isDone = plannedItem.targetCount > 0 && count >= plannedItem.targetCount
-          await db.planItem.update({
-            where: { id: plannedItem.id },
-            data: {
-              doneCount: count,
-              ...(isDone ? { status: 'DONE', completedAt: new Date() } : {}),
-            },
-          })
+          writes.push(
+            db.planItem.update({
+              where: { id: plannedItem.id },
+              data: {
+                doneCount: count,
+                ...(isDone ? { status: 'DONE', completedAt: new Date() } : {}),
+              },
+            })
+          )
         }
       } else {
         const refKey = `unplanned-topic-${tid}-${dateStr}`
         const existing = existingRefKeys.get(refKey)
         if (existing) {
           if (existing.doneCount !== count || existing.status !== 'DONE') {
-            await db.planItem.update({
-              where: { id: existing.id },
-              data: {
-                title: `Studied ${count} question${count === 1 ? '' : 's'} · ${name}`,
-                targetCount: count,
-                doneCount: count,
-                status: 'DONE',
-                completedAt: existing.completedAt || new Date(),
-              },
-            })
+            writes.push(
+              db.planItem.update({
+                where: { id: existing.id },
+                data: {
+                  title: `Studied ${count} question${count === 1 ? '' : 's'} · ${name}`,
+                  targetCount: count,
+                  doneCount: count,
+                  status: 'DONE',
+                  completedAt: existing.completedAt || new Date(),
+                },
+              })
+            )
           }
         } else {
           maxPosition++
-          await db.planItem.create({
-            data: {
-              userId,
-              date: dateStr,
-              title: `Studied ${count} question${count === 1 ? '' : 's'} · ${name}`,
-              topicId: tid > 0 ? tid : null,
-              targetCount: count,
-              doneCount: count,
-              status: 'DONE',
-              kind: 'UNPLANNED',
-              notes: 'Auto-recorded extra study (unplanned)',
-              refKey,
-              position: maxPosition,
-              completedAt: new Date(),
-            },
-          })
+          writes.push(
+            db.planItem.create({
+              data: {
+                userId,
+                date: dateStr,
+                title: `Studied ${count} question${count === 1 ? '' : 's'} · ${name}`,
+                topicId: tid > 0 ? tid : null,
+                targetCount: count,
+                doneCount: count,
+                status: 'DONE',
+                kind: 'UNPLANNED',
+                notes: 'Auto-recorded extra study (unplanned)',
+                refKey,
+                position: maxPosition,
+                completedAt: new Date(),
+              },
+            })
+          )
         }
       }
     }
@@ -130,40 +142,48 @@ async function syncUnplannedActivity(userId: number, dateStr: string) {
           const existing = existingRefKeys.get(refKey)
           if (existing) {
             if (existing.doneCount !== sqlSolvedCount || existing.status !== 'DONE') {
-              await db.planItem.update({
-                where: { id: existing.id },
-                data: {
-                  title: `Solved ${sqlSolvedCount} problem${sqlSolvedCount === 1 ? '' : 's'} in SQL Lab`,
-                  targetCount: sqlSolvedCount,
-                  doneCount: sqlSolvedCount,
-                  status: 'DONE',
-                  completedAt: existing.completedAt || new Date(),
-                },
-              })
+              writes.push(
+                db.planItem.update({
+                  where: { id: existing.id },
+                  data: {
+                    title: `Solved ${sqlSolvedCount} problem${sqlSolvedCount === 1 ? '' : 's'} in SQL Lab`,
+                    targetCount: sqlSolvedCount,
+                    doneCount: sqlSolvedCount,
+                    status: 'DONE',
+                    completedAt: existing.completedAt || new Date(),
+                  },
+                })
+              )
             }
           } else {
             maxPosition++
-            await db.planItem.create({
-              data: {
-                userId,
-                date: dateStr,
-                title: `Solved ${sqlSolvedCount} problem${sqlSolvedCount === 1 ? '' : 's'} in SQL Lab`,
-                topicId: null,
-                targetCount: sqlSolvedCount,
-                doneCount: sqlSolvedCount,
-                status: 'DONE',
-                kind: 'UNPLANNED',
-                notes: 'Auto-recorded extra SQL practice (unplanned)',
-                refKey,
-                position: maxPosition,
-                completedAt: new Date(),
-              },
-            })
+            writes.push(
+              db.planItem.create({
+                data: {
+                  userId,
+                  date: dateStr,
+                  title: `Solved ${sqlSolvedCount} problem${sqlSolvedCount === 1 ? '' : 's'} in SQL Lab`,
+                  topicId: null,
+                  targetCount: sqlSolvedCount,
+                  doneCount: sqlSolvedCount,
+                  status: 'DONE',
+                  kind: 'UNPLANNED',
+                  notes: 'Auto-recorded extra SQL practice (unplanned)',
+                  refKey,
+                  position: maxPosition,
+                  completedAt: new Date(),
+                },
+              })
+            )
           }
         }
       } catch {
         /* ignore */
       }
+    }
+
+    if (writes.length > 0) {
+      await Promise.all(writes)
     }
   } catch (err) {
     console.error('syncUnplannedActivity error', err)
@@ -183,15 +203,16 @@ export async function GET(req: NextRequest) {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    // Auto sync unplanned activity for today and yesterday so work done is always reflected
-    const today = istDateString()
-    const yesterday = istDateStringOffset(-1)
-    await Promise.all([
-      syncUnplannedActivity(user.id, today),
-      syncUnplannedActivity(user.id, yesterday),
-    ])
-
     const url = new URL(req.url)
+    const forceSync = url.searchParams.get('sync') === '1'
+    const nowMs = Date.now()
+    const lastSync = lastAutoSyncAt.get(user.id) ?? 0
+    if (forceSync || nowMs - lastSync > AUTO_SYNC_TTL_MS) {
+      const today = istDateString()
+      await syncUnplannedActivity(user.id, today)
+      lastAutoSyncAt.set(user.id, nowMs)
+    }
+
     const monthParam = url.searchParams.get('month')
     let month = new Date()
     if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
@@ -212,8 +233,18 @@ export async function GET(req: NextRequest) {
         orderBy: [{ date: 'asc' }, { position: 'asc' }, { id: 'asc' }],
       }),
       db.studySession.findMany({
-        where: { userId: user.id, date: { gte: first, lte: last } },
-        select: { date: true, durationSec: true, source: true, topicId: true },
+        where: { userId: user.id, date: { gte: first, lte: last }, durationSec: { gt: 0 } },
+        select: {
+          id: true,
+          date: true,
+          durationSec: true,
+          source: true,
+          startedAt: true,
+          endedAt: true,
+          topicId: true,
+          topic: { select: { id: true, name: true, color: true } },
+        },
+        orderBy: { startedAt: 'desc' },
       }),
       db.dayReview.findMany({
         where: { userId: user.id, date: { gte: first, lte: last } },
@@ -223,25 +254,26 @@ export async function GET(req: NextRequest) {
     // per-day aggregates
     const days: Record<
       string,
-      { studySec: number; sources: string[]; topicIds: number[]; total: number; done: number; skipped: number; unplanned: number }
+      { studySec: number; sources: string[]; topicIds: number[]; topicNames: string[]; total: number; done: number; skipped: number; unplanned: number }
     > = {}
     for (const s of sessions) {
-      if (!days[s.date]) days[s.date] = { studySec: 0, sources: [], topicIds: [], total: 0, done: 0, skipped: 0, unplanned: 0 }
+      if (!days[s.date]) days[s.date] = { studySec: 0, sources: [], topicIds: [], topicNames: [], total: 0, done: 0, skipped: 0, unplanned: 0 }
       const dur = Math.max(0, s.durationSec || 0)
       if (dur <= 0) continue
       days[s.date].studySec += dur
       if (!days[s.date].sources.includes(s.source)) days[s.date].sources.push(s.source)
       if (s.topicId && !days[s.date].topicIds.includes(s.topicId)) days[s.date].topicIds.push(s.topicId)
+      if (s.topic?.name && !days[s.date].topicNames.includes(s.topic.name)) days[s.date].topicNames.push(s.topic.name)
     }
     for (const it of items) {
-      if (!days[it.date]) days[it.date] = { studySec: 0, sources: [], topicIds: [], total: 0, done: 0, skipped: 0, unplanned: 0 }
+      if (!days[it.date]) days[it.date] = { studySec: 0, sources: [], topicIds: [], topicNames: [], total: 0, done: 0, skipped: 0, unplanned: 0 }
       days[it.date].total++
       if (it.status === 'DONE') days[it.date].done++
       if (it.status === 'SKIPPED') days[it.date].skipped++
       if (it.kind === 'UNPLANNED') days[it.date].unplanned++
     }
 
-    return NextResponse.json({ month: monthStr, items, days, reviews })
+    return NextResponse.json({ month: monthStr, items, days, reviews, sessions })
   } catch (e) {
     console.error('planner GET error', e)
     return NextResponse.json({ error: 'Failed to load planner' }, { status: 500 })

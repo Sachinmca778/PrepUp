@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2, CheckCircle2,
   CircleDashed, Circle, Clock, Target, NotebookPen, Sun, Sunset,
@@ -44,9 +44,22 @@ type DayAgg = {
   studySec: number
   sources: string[]
   topicIds: number[]
+  topicNames?: string[]
   total: number
   done: number
   skipped: number
+  unplanned?: number
+}
+
+type StudySessionItem = {
+  id: number
+  date: string
+  durationSec: number
+  source: string
+  startedAt: string
+  endedAt: string | null
+  topicId: number | null
+  topic: { id: number; name: string; color: string } | null
 }
 
 type PlannerData = {
@@ -54,6 +67,30 @@ type PlannerData = {
   items: PlanItem[]
   days: Record<string, DayAgg>
   reviews: DayReview[]
+  sessions?: StudySessionItem[]
+}
+
+function readCachedPlanner(m: string): PlannerData | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(`prepup_planner_${m}`)
+    return raw ? (JSON.parse(raw) as PlannerData) : null
+  } catch {
+    return null
+  }
+}
+
+function fmtIstTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
+  } catch {
+    return ''
+  }
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -93,8 +130,8 @@ export default function PlannerTab({
   const today = localDate()
   const [month, setMonth] = useState(() => today.slice(0, 7))
   const [selected, setSelected] = useState(today)
-  const [data, setData] = useState<PlannerData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<PlannerData | null>(() => readCachedPlanner(today.slice(0, 7)))
+  const [loading, setLoading] = useState(() => !readCachedPlanner(today.slice(0, 7)))
   const [saving, setSaving] = useState(false)
 
   // add-item form
@@ -103,38 +140,81 @@ export default function PlannerTab({
   const [targetCount, setTargetCount] = useState('')
 
   // end-of-day review form
-  const [review, setReview] = useState({ mood: '', win: '', miss: '', tomorrowNote: '' })
+  const [review, setReview] = useState(() => {
+    const cached = readCachedPlanner(today.slice(0, 7))
+    const r = cached?.reviews?.find((x) => x.date === today)
+    return { mood: r?.mood ?? '', win: r?.win ?? '', miss: r?.miss ?? '', tomorrowNote: r?.tomorrowNote ?? '' }
+  })
 
   const { toast } = useToast()
 
-  const load = useCallback(async (m: string) => {
+  const syncReviewFor = useCallback((nextData: PlannerData | null, dateStr: string) => {
+    if (!nextData) return
+    const r = nextData.reviews.find((x) => x.date === dateStr)
+    setReview({ mood: r?.mood ?? '', win: r?.win ?? '', miss: r?.miss ?? '', tomorrowNote: r?.tomorrowNote ?? '' })
+  }, [])
+
+  const selectedRef = useRef(selected)
+  useEffect(() => {
+    selectedRef.current = selected
+  }, [selected])
+
+  const selectDate = (dateStr: string) => {
+    selectedRef.current = dateStr
+    setSelected(dateStr)
+    syncReviewFor(data, dateStr)
+  }
+
+  const load = useCallback(async (m: string, forceSync = false) => {
     try {
-      const res = await fetch(`/api/planner?month=${m}`)
+      const res = await fetch(`/api/planner?month=${m}${forceSync ? '&sync=1' : ''}`)
       if (!res.ok) throw new Error()
-      setData(await res.json())
+      const json = (await res.json()) as PlannerData
+      setData(json)
+      syncReviewFor(json, selectedRef.current)
+      try {
+        window.sessionStorage.setItem(`prepup_planner_${m}`, JSON.stringify(json))
+      } catch {
+        // ignore quota errors
+      }
     } catch {
       toast({ title: 'Failed to load planner', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
-  }, [toast])
+  }, [toast, syncReviewFor])
 
   useEffect(() => {
-    setLoading(true)
-    load(month)
+    let active = true
+    Promise.resolve().then(() => {
+      if (active) void load(month)
+    })
+    return () => {
+      active = false
+    }
   }, [month, load])
 
-  // when data (re)loads, sync the review form for the selected day
   useEffect(() => {
-    if (!data) return
-    const r = data.reviews.find((x) => x.date === selected)
-    setReview({ mood: r?.mood ?? '', win: r?.win ?? '', miss: r?.miss ?? '', tomorrowNote: r?.tomorrowNote ?? '' })
-  }, [data, selected])
+    const onRefresh = () => {
+      void load(month)
+    }
+    window.addEventListener('preppup-refresh', onRefresh)
+    return () => window.removeEventListener('preppup-refresh', onRefresh)
+  }, [month, load])
 
   const shiftMonth = (delta: number) => {
     const [y, m] = month.split('-').map(Number)
     const d = new Date(y, m - 1 + delta, 1)
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+    const nextMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    const cached = readCachedPlanner(nextMonth)
+    if (cached) {
+      setData(cached)
+      syncReviewFor(cached, selected)
+      setLoading(false)
+    } else {
+      setLoading(true)
+    }
+    setMonth(nextMonth)
   }
 
   // ---- calendar grid (Monday first) ----
@@ -152,8 +232,21 @@ export default function PlannerTab({
     return cells
   }, [month])
 
+  const itemsByDate = useMemo(() => {
+    const map: Record<string, PlanItem[]> = {}
+    for (const item of data?.items ?? []) {
+      if (!map[item.date]) map[item.date] = []
+      map[item.date].push(item)
+    }
+    return map
+  }, [data])
+
   const dayItems = useMemo(
-    () => (data?.items ?? []).filter((i) => i.date === selected),
+    () => itemsByDate[selected] ?? [],
+    [itemsByDate, selected]
+  )
+  const daySessions = useMemo(
+    () => (data?.sessions ?? []).filter((s) => s.date === selected),
     [data, selected]
   )
   const dayAgg = data?.days?.[selected]
@@ -340,9 +433,10 @@ export default function PlannerTab({
           </div>
           <div className="grid grid-cols-7">
             {grid.map((cell, idx) => {
-              if (!cell.date) return <div key={idx} className="min-h-[76px] sm:min-h-[92px] border-b border-r bg-muted/20" />
+              if (!cell.date) return <div key={idx} className="min-h-[96px] sm:min-h-[118px] border-b border-r bg-muted/20" />
               const d = Number(cell.date.slice(8))
               const agg = data?.days?.[cell.date]
+              const cellItems = itemsByDate[cell.date] ?? []
               const isToday = cell.date === today
               const isSelected = cell.date === selected
               const isPast = cell.date < today
@@ -350,41 +444,98 @@ export default function PlannerTab({
               const hasReview = data?.reviews?.some((r) => r.date === cell.date)
               const missed = agg && isPast && agg.total - agg.done - agg.skipped > 0
               const allDone = agg && agg.total > 0 && agg.done + agg.skipped === agg.total
+
+              // Build Google Calendar-style chips: plan items + studied topics not already listed
+              type CalChip = { key: string; label: string; cls: string }
+              const chips: CalChip[] = cellItems.map((it) => {
+                const st = it.status === 'PENDING' && isPast ? 'MISSED' : it.status
+                const isDone = st === 'DONE'
+                const isRevision = it.kind === 'REVISION'
+                const isUnplanned = it.kind === 'UNPLANNED'
+                const prefix = isDone ? (isUnplanned ? '⚡ ' : '✓ ') : isRevision ? '↻ ' : st === 'MISSED' ? '! ' : ''
+                const cls = isDone
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                  : st === 'MISSED'
+                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                    : st === 'SKIPPED'
+                      ? 'bg-muted text-muted-foreground line-through border-border'
+                      : isRevision
+                        ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30'
+                        : 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
+                return {
+                  key: `item-${it.id}`,
+                  label: `${prefix}${it.topic?.name ? `${it.topic.name}: ` : ''}${it.title}`,
+                  cls,
+                }
+              })
+
+              if (agg?.topicNames?.length) {
+                for (const tn of agg.topicNames) {
+                  const alreadyShown = cellItems.some(
+                    (it) => it.topic?.name === tn || it.title.toLowerCase().includes(tn.toLowerCase())
+                  )
+                  if (!alreadyShown) {
+                    chips.push({
+                      key: `topic-${tn}`,
+                      label: `📖 ${tn}`,
+                      cls: 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25',
+                    })
+                  }
+                }
+              }
+
+              const visibleChips = chips.slice(0, 3)
+              const extraChips = chips.length - visibleChips.length
+
               return (
                 <button
                   key={cell.date}
-                  onClick={() => setSelected(cell.date!)}
-                  className={`min-h-[76px] sm:min-h-[92px] border-b border-r p-1.5 text-left align-top transition-colors relative
+                  onClick={() => selectDate(cell.date!)}
+                  className={`min-h-[96px] sm:min-h-[118px] border-b border-r p-1.5 text-left align-top transition-colors relative flex flex-col
                     ${isFuture ? 'bg-muted/10' : dayColor(cell.date)}
-                    ${isSelected ? 'ring-2 ring-inset ring-violet-500' : 'hover:bg-muted/40'}
-                    ${missed ? 'bg-rose-500/10' : ''}
-                    ${allDone ? 'bg-emerald-500/15' : ''}`}
+                    ${isSelected ? 'ring-2 ring-inset ring-violet-500 bg-violet-500/5' : 'hover:bg-muted/40'}
+                    ${missed && !isSelected ? 'bg-rose-500/5' : ''}
+                    ${allDone && !isSelected ? 'bg-emerald-500/10' : ''}`}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-1 w-full">
                     <span
-                      className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[11px] font-bold
+                      className={`inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold
                         ${isToday ? 'bg-violet-600 text-white' : isPast ? 'text-muted-foreground' : 'text-foreground'}`}
                     >
                       {d}
                     </span>
-                    {hasReview && <NotebookPen className="h-3 w-3 text-violet-500" />}
+                    <div className="flex items-center gap-1 min-w-0">
+                      {agg && agg.studySec > 0 && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-sky-500/15 px-1 py-0.5 text-[9px] font-semibold text-sky-700 dark:text-sky-300">
+                          <Clock className="h-2.5 w-2.5" />
+                          {fmtMin(agg.studySec)}
+                        </span>
+                      )}
+                      {hasReview && <NotebookPen className="h-3 w-3 text-violet-500 shrink-0" />}
+                    </div>
                   </div>
-                  <div className="mt-1 space-y-0.5">
-                    {agg && agg.studySec > 0 && (
-                      <div className="flex items-center gap-1 text-[10px] font-semibold text-sky-600 dark:text-sky-400">
-                        <Clock className="h-3 w-3" /> {fmtMin(agg.studySec)}
+                  <div className="mt-1 space-y-0.5 w-full flex-1 overflow-hidden">
+                    {visibleChips.map((chip) => (
+                      <div
+                        key={chip.key}
+                        title={chip.label}
+                        className={`truncate rounded px-1 py-0.5 text-[10px] leading-tight font-medium border ${chip.cls}`}
+                      >
+                        {chip.label}
+                      </div>
+                    ))}
+                    {extraChips > 0 && (
+                      <div className="text-[9px] font-semibold text-muted-foreground px-1">
+                        +{extraChips} more
                       </div>
                     )}
-                    {agg && agg.total > 0 && (
-                      <div className="flex items-center gap-1 text-[10px] font-medium">
+                    {chips.length === 0 && agg && agg.total > 0 && (
+                      <div className="flex items-center gap-1 text-[10px] font-medium px-0.5">
                         <span className={allDone ? 'text-emerald-600 dark:text-emerald-400' : missed ? 'text-rose-600 dark:text-rose-400' : 'text-muted-foreground'}>
                           {allDone ? <CheckCheck className="h-3 w-3 inline" /> : null}
                           {' '}{agg.done}/{agg.total} plan
                         </span>
                       </div>
-                    )}
-                    {!agg && isFuture && (
-                      <span className="text-[10px] text-muted-foreground/60">—</span>
                     )}
                   </div>
                 </button>
@@ -441,6 +592,81 @@ export default function PlannerTab({
                   <Badge variant="outline">{dayAgg?.skipped} skipped</Badge>
                 )}
               </div>
+            )}
+          </div>
+
+          {/* Kab Kya Padha (Study Timeline) */}
+          <div className="rounded-2xl border bg-card p-4 space-y-2.5">
+            <h3 className="font-bold text-sm flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-sky-500" /> Kab Kya Padha (Study Timeline)
+              </span>
+              {daySessions.length > 0 && (
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                  {daySessions.length} {daySessions.length === 1 ? 'session' : 'sessions'}
+                </Badge>
+              )}
+            </h3>
+            {loading && daySessions.length === 0 ? (
+              <p className="text-xs text-muted-foreground animate-pulse">Loading sessions…</p>
+            ) : daySessions.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No study sessions recorded on this date yet.
+              </p>
+            ) : (
+              <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                {daySessions.map((s) => (
+                  <li
+                    key={s.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border bg-muted/20 px-2.5 py-2 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-[11px] font-semibold text-muted-foreground">
+                          {fmtIstTime(s.startedAt)}
+                          {s.endedAt ? ` – ${fmtIstTime(s.endedAt)}` : ''}
+                        </span>
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">
+                          {s.source || 'study'}
+                        </Badge>
+                      </div>
+                      <div className="mt-0.5 truncate">
+                        {s.topic ? (
+                          onGoToTopic ? (
+                            <button
+                              type="button"
+                              onClick={() => onGoToTopic(s.topic!.id)}
+                              className="font-medium text-foreground hover:underline inline-flex items-center gap-1.5 text-left"
+                            >
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: s.topic.color || '#6366f1' }}
+                              />
+                              <span className="truncate">{s.topic.name}</span>
+                            </button>
+                          ) : (
+                            <span className="font-medium inline-flex items-center gap-1.5">
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: s.topic.color || '#6366f1' }}
+                              />
+                              {s.topic.name}
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-muted-foreground">General Study</span>
+                        )}
+                      </div>
+                    </div>
+                    <Badge
+                      variant="secondary"
+                      className="shrink-0 bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[11px] font-semibold"
+                    >
+                      {fmtMin(s.durationSec)}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
 

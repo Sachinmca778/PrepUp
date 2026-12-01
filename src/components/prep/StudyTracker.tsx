@@ -210,6 +210,7 @@ export default function StudyTracker({ source }: { source: string }) {
       // Guard against laptop sleep / background tab timer-throttle spikes
       const delta = rawDelta > MAX_TICK_DELTA_SEC ? 1 : Math.max(0, rawDelta)
       segRef.current.pendingSec += delta
+      window.dispatchEvent(new CustomEvent('preppup-study-tick', { detail: { deltaSec: delta } }))
 
       if (segRef.current.pendingSec >= FLUSH_EVERY_SEC) {
         flush()

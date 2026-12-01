@@ -179,6 +179,8 @@ export type Stats = {
   topics: TopicStats[]
   weakTopics: { name: string; color: string; wrong: number; revise: number; total: number }[]
   last7: { date: string; reviewed: number }[]
+  todayStudySec?: number
+  totalStudySec?: number
 }
 
 export type GameHistoryItem = {
