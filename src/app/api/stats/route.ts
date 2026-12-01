@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { getXp } from '@/lib/server-xp'
 import { levelFromXp } from '@/lib/gamification'
 import { istDateString, istDateStringOffset } from '@/lib/ist-date'
+import { getUserSelectedTopicIds } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,9 +16,11 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const now = new Date()
+    const selectedTopicIds = await getUserSelectedTopicIds(user.id)
+    const questionFilter = selectedTopicIds ? { topicId: { in: selectedTopicIds } } : undefined
 
     const [totalQuestions, notesCount, attempts, logs, settingGoal, xp] = await Promise.all([
-      db.question.count(),
+      db.question.count({ where: questionFilter }),
       db.note.count({ where: { userId: user.id } }),
       db.quizAttempt.findMany({
         where: { userId: user.id },
@@ -30,9 +33,15 @@ export async function GET(req: NextRequest) {
     ])
 
     const allQuestions = await db.question.findMany({
+      where: questionFilter,
       select: { id: true, topicId: true, topic: { select: { id: true, name: true, color: true, icon: true } } },
     })
-    const myProgress = await db.progress.findMany({ where: { userId: user.id } })
+    const myProgress = await db.progress.findMany({
+      where: {
+        userId: user.id,
+        ...(selectedTopicIds ? { question: { topicId: { in: selectedTopicIds } } } : {}),
+      },
+    })
     const progressByQ = new Map(myProgress.map((p) => [p.questionId, p]))
 
     let learned = 0

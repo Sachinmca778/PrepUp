@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { getXp } from '@/lib/server-xp'
 import { levelFromXp } from '@/lib/gamification'
 import { istDateString, istDateStringOffset } from '@/lib/ist-date'
+import { getUserSelectedTopicIds } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const now = new Date()
+    const selectedTopicIds = await getUserSelectedTopicIds(user.id)
 
     const [
       xp,
@@ -35,13 +37,16 @@ export async function GET(req: NextRequest) {
       getXp(user.id),
       db.studyLog.findMany({ where: { userId: user.id } }),
       db.progress.findMany({
-        where: { userId: user.id },
+        where: {
+          userId: user.id,
+          ...(selectedTopicIds ? { question: { topicId: { in: selectedTopicIds } } } : {}),
+        },
         include: { question: { include: { topic: { select: { name: true, color: true } } } } },
       }),
       db.quizAttempt.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 8 }),
       db.gameResult.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 8 }),
-      db.topic.count(),
-      db.question.count(),
+      db.topic.count({ where: selectedTopicIds ? { id: { in: selectedTopicIds } } : undefined }),
+      db.question.count({ where: selectedTopicIds ? { topicId: { in: selectedTopicIds } } : undefined }),
       db.note.count({ where: { userId: user.id } }),
       db.reviewLog.findMany({
         where: { userId: user.id, confidence: { not: null } },

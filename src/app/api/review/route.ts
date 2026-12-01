@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
 import { XP_REVIEW, XP_EXPLAIN_BONUS } from '@/lib/gamification'
 import { istDateString } from '@/lib/ist-date'
+import { getUserSelectedTopicIds } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,10 +19,16 @@ export async function GET(req: NextRequest) {
 
     const now = new Date()
     const mode = req.nextUrl.searchParams.get('mode')
+    const selectedTopicIds = await getUserSelectedTopicIds(user.id)
+    const topicWhere = selectedTopicIds ? { topicId: { in: selectedTopicIds } } : undefined
 
     if (mode === 'weak') {
       const weakProgress = await db.progress.findMany({
-        where: { userId: user.id, wrongCount: { gt: 0 } },
+        where: {
+          userId: user.id,
+          wrongCount: { gt: 0 },
+          ...(topicWhere ? { question: topicWhere } : {}),
+        },
         include: {
           question: {
             include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
@@ -58,7 +65,11 @@ export async function GET(req: NextRequest) {
     }
 
     const dueProgress = await db.progress.findMany({
-      where: { userId: user.id, nextReviewAt: { lte: now } },
+      where: {
+        userId: user.id,
+        nextReviewAt: { lte: now },
+        ...(topicWhere ? { question: topicWhere } : {}),
+      },
       include: {
         question: {
           include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
@@ -74,13 +85,20 @@ export async function GET(req: NextRequest) {
     })
     const seenIds = myProgress.map((p) => p.questionId)
     const fresh = await db.question.findMany({
-      where: seenIds.length ? { id: { notIn: seenIds } } : undefined,
+      where: {
+        ...(seenIds.length ? { id: { notIn: seenIds } } : {}),
+        ...(topicWhere ?? {}),
+      },
       include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
       take: 20,
     })
 
     const upcoming = await db.progress.count({
-      where: { userId: user.id, nextReviewAt: { gt: now } },
+      where: {
+        userId: user.id,
+        nextReviewAt: { gt: now },
+        ...(topicWhere ? { question: topicWhere } : {}),
+      },
     })
 
     const due = dueProgress.map((p) => ({

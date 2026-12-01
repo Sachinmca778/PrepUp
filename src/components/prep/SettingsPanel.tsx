@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Download, Upload, Trash2, Target, Loader2, Check, FileSpreadsheet, Volume2, CalendarClock, UserRound, LogOut } from 'lucide-react'
+import { Download, Upload, Trash2, Target, Loader2, Check, FileSpreadsheet, Volume2, CalendarClock, UserRound, LogOut, Filter } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,12 +15,20 @@ export default function SettingsPanel({
   user,
   onLogout,
   canManage = false,
+  myTopicIds = null,
+  visibleTopicsCount,
+  totalTopicsCount,
+  onOpenMyTopics,
 }: {
   dailyGoal: number
   onRefresh: () => void
   user?: { name: string; email: string } | null
   onLogout?: () => void
   canManage?: boolean
+  myTopicIds?: number[] | null
+  visibleTopicsCount?: number
+  totalTopicsCount?: number
+  onOpenMyTopics?: () => void
 }) {
   const [goal, setGoal] = useState(String(dailyGoal))
   const [savingGoal, setSavingGoal] = useState(false)
@@ -201,6 +209,40 @@ export default function SettingsPanel({
                 <LogOut className="h-4 w-4 mr-2" /> Log out
               </Button>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* My Study Track */}
+      {onOpenMyTopics && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Filter className="h-4 w-4 text-emerald-600" />
+              My Study Track &amp; Selected Topics
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm text-muted-foreground">
+              {myTopicIds ? (
+                <span>
+                  Currently active:{' '}
+                  <strong className="text-foreground">
+                    {visibleTopicsCount ?? myTopicIds.length}
+                    {totalTopicsCount ? ` / ${totalTopicsCount}` : ''} topics
+                  </strong>
+                  . Har login par sirf aapke selected topics hi dikhte hain.
+                </span>
+              ) : (
+                <span>
+                  Currently showing <strong>all topics</strong>. Apne role (Software / QA / DevOps) ke mutabik topics filter kar sakte hain.
+                </span>
+              )}
+            </div>
+            <Button onClick={onOpenMyTopics} size="sm" className="bg-emerald-600 hover:bg-emerald-500 text-white shrink-0">
+              <Filter className="h-3.5 w-3.5 mr-1.5" />
+              {myTopicIds ? 'Add / Edit Topics' : 'Select My Topics'}
+            </Button>
           </CardContent>
         </Card>
       )}

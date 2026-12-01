@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard,
   FolderOpen,
@@ -22,6 +22,7 @@ import {
   UserRound,
   Code2,
   Users,
+  Filter,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -50,6 +51,7 @@ import ProfileTab from '@/components/prep/ProfileTab'
 import CodeLab from '@/components/prep/CodeLab'
 import FriendsTab from '@/components/prep/FriendsTab'
 import StudyTracker from '@/components/prep/StudyTracker'
+import MyTopicsDialog from '@/components/prep/MyTopicsDialog'
 import { LangProvider, useLang } from '@/components/prep/lang'
 import BottomNav from '@/components/prep/BottomNav'
 import { Languages } from 'lucide-react'
@@ -106,8 +108,57 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [studyDrill, setStudyDrill] = useState(false)
   const [mcqTopic, setMcqTopic] = useState('all')
   const [codeLabTarget, setCodeLabTarget] = useState<{ tag?: string; slug?: string }>({})
+  const [trackDialogOpen, setTrackDialogOpen] = useState(false)
+  const [myTopicIds, setMyTopicIds] = useState<number[] | null>(() => {
+    if (typeof window === 'undefined') return null
+    try {
+      const raw = localStorage.getItem(`prepup_my_topics_${user.id}`)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null
+    } catch {
+      return null
+    }
+  })
   const { lang, setLang } = useLang()
   const { toast } = useToast()
+
+  const visibleTopics = useMemo(() => {
+    if (!myTopicIds || myTopicIds.length === 0) return topics
+    const set = new Set(myTopicIds)
+    const filtered = topics.filter((t) => set.has(t.id))
+    return filtered.length > 0 ? filtered : topics
+  }, [topics, myTopicIds])
+
+  const visibleQuestions = useMemo(() => {
+    if (!myTopicIds || myTopicIds.length === 0) return questions
+    const set = new Set(myTopicIds)
+    return questions.filter((q) => set.has(q.topic.id))
+  }, [questions, myTopicIds])
+
+  const handleMyTopicsSaved = useCallback(
+    (nextIds: number[] | null) => {
+      setMyTopicIds(nextIds)
+      if (typeof window !== 'undefined') {
+        try {
+          if (nextIds === null) localStorage.removeItem(`prepup_my_topics_${user.id}`)
+          else localStorage.setItem(`prepup_my_topics_${user.id}`, JSON.stringify(nextIds))
+        } catch {
+          /* ignore */
+        }
+      }
+      if (nextIds && topicFilter !== 'all' && !nextIds.includes(Number(topicFilter))) {
+        setTopicFilter('all')
+      }
+      if (nextIds && mcqTopic !== 'all' && !nextIds.includes(Number(mcqTopic))) {
+        setMcqTopic('all')
+      }
+      loadStats()
+      loadTopics()
+      window.dispatchEvent(new Event('preppup-refresh'))
+    },
+    [user.id, topicFilter, mcqTopic] // eslint-disable-line react-hooks/exhaustive-deps
+  )
 
   // Keep URL query & localStorage in sync with activeTab so page refresh stays on the same tab
   useEffect(() => {
@@ -275,6 +326,20 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     loadStats()
     loadNotes()
     loadHighlights()
+    fetch('/api/settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return
+        const ids = Array.isArray(d.myTopicIds) && d.myTopicIds.length > 0 ? d.myTopicIds : null
+        setMyTopicIds(ids)
+        try {
+          if (ids === null) localStorage.removeItem(`prepup_my_topics_${user.id}`)
+          else localStorage.setItem(`prepup_my_topics_${user.id}`, JSON.stringify(ids))
+        } catch {
+          /* ignore */
+        }
+      })
+      .catch(() => {})
     const onRefresh = () => {
       loadStats()
       loadTopics()
@@ -429,7 +494,24 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                 Lv {stats.level.level} · {stats.xp} XP
               </span>
             )}
-            <span className="hidden md:inline text-muted-foreground">{questions.length} Q</span>
+            <span className="hidden md:inline text-muted-foreground">{visibleQuestions.length} Q</span>
+
+            {/* MY STUDY TRACK / TOPIC FILTER BUTTON */}
+            <button
+              onClick={() => setTrackDialogOpen(true)}
+              title="Apne padhne ke topics & modules choose ya add karein"
+              className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border text-xs ${
+                myTopicIds
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm hover:bg-emerald-500'
+                  : 'bg-muted text-foreground border-border hover:border-emerald-400 hover:text-emerald-600'
+              }`}
+            >
+              <Filter className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {myTopicIds ? `My Track (${visibleTopics.length}/${topics.length})` : 'My Track'}
+              </span>
+              {myTopicIds && <span className="sm:hidden">{visibleTopics.length}</span>}
+            </button>
 
             {/* QUICK PLANNER BUTTON (DESKTOP HEADER) */}
             <button
@@ -547,22 +629,34 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </div>
 
           <TabsContent value="dashboard" className="mt-0">
-            <Dashboard stats={stats} onGoTo={goTo} drillWeak={studyDrill} onDrillChange={setStudyDrill} />
+            <Dashboard
+              stats={stats}
+              onGoTo={goTo}
+              drillWeak={studyDrill}
+              onDrillChange={setStudyDrill}
+              myTopicIds={myTopicIds}
+              visibleTopicsCount={visibleTopics.length}
+              totalTopicsCount={topics.length}
+              onOpenMyTopics={() => setTrackDialogOpen(true)}
+            />
           </TabsContent>
 
           <TabsContent value="planner" className="mt-0">
             <PlannerTab
               key={activeTab === 'planner' ? 'planner-active' : 'planner-idle'}
-              topics={topics}
+              topics={visibleTopics}
               onGoToTopic={(topicId) => goTo('questions', topicId)}
             />
           </TabsContent>
 
           <TabsContent value="topics" className="mt-0">
             <TopicsManager
-              topics={topics}
-              questions={questions}
+              topics={visibleTopics}
+              questions={visibleQuestions}
               canManage={!!user.isAdmin}
+              myTopicIds={myTopicIds}
+              totalAllTopicsCount={topics.length}
+              onOpenMyTopics={() => setTrackDialogOpen(true)}
               onTopicsChanged={() => {
                 loadTopics()
                 loadStats()
@@ -574,12 +668,15 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="questions" className="mt-0">
             <QuestionBank
-              topics={topics}
-              questions={questions}
+              topics={visibleTopics}
+              questions={visibleQuestions}
               loading={loadingQuestions}
               initialTopicId={topicFilter}
               initialSearch={jumpSearch}
               canManage={!!user.isAdmin}
+              myTopicIds={myTopicIds}
+              totalAllTopicsCount={topics.length}
+              onOpenMyTopics={() => setTrackDialogOpen(true)}
               onQuestionsChange={setQuestions}
               onRefresh={refreshAll}
               onProgressUpdate={handleProgressUpdate}
@@ -592,7 +689,11 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="study" className="mt-0">
             <SmartStudy
-              key={activeTab === 'study' ? `study-${studyDrill ? 'weak' : 'normal'}` : 'study-idle'}
+              key={
+                activeTab === 'study'
+                  ? `study-${studyDrill ? 'weak' : 'normal'}-${myTopicIds ? myTopicIds.join(',') : 'all'}`
+                  : 'study-idle'
+              }
               drillWeak={studyDrill}
               onSessionEnd={refreshAll}
               onGoToQuestions={() => goToQuestions('all')}
@@ -601,8 +702,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="cards" className="mt-0">
             <Flashcards
-              questions={questions}
-              topics={topics}
+              questions={visibleQuestions}
+              topics={visibleTopics}
               loading={loadingQuestions}
               onProgressUpdate={handleProgressUpdate}
             />
@@ -610,8 +711,12 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="mcq" className="mt-0">
             <McqTest
-              key={activeTab === 'mcq' ? `mcq-${mcqTopic}` : 'mcq-idle'}
-              topics={topics}
+              key={
+                activeTab === 'mcq'
+                  ? `mcq-${mcqTopic}-${myTopicIds ? myTopicIds.join(',') : 'all'}`
+                  : 'mcq-idle'
+              }
+              topics={visibleTopics}
               initialTopicId={mcqTopic}
               onAttemptSaved={refreshAll}
             />
@@ -635,8 +740,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="games" className="mt-0">
             <GamesHub
-              key={activeTab === 'games' ? 'games-active' : 'games-idle'}
-              topics={topics}
+              key={activeTab === 'games' ? `games-${myTopicIds ? myTopicIds.join(',') : 'all'}` : 'games-idle'}
+              topics={visibleTopics}
               onRefresh={refreshAll}
             />
           </TabsContent>
@@ -662,10 +767,30 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </TabsContent>
 
           <TabsContent value="settings" className="mt-0">
-            <SettingsPanel dailyGoal={stats?.dailyGoal ?? 10} onRefresh={refreshAll} user={user} onLogout={onLogout} canManage={!!user.isAdmin} />
+            <SettingsPanel
+              dailyGoal={stats?.dailyGoal ?? 10}
+              onRefresh={refreshAll}
+              user={user}
+              onLogout={onLogout}
+              canManage={!!user.isAdmin}
+              myTopicIds={myTopicIds}
+              visibleTopicsCount={visibleTopics.length}
+              totalTopicsCount={topics.length}
+              onOpenMyTopics={() => setTrackDialogOpen(true)}
+            />
           </TabsContent>
         </Tabs>
       </main>
+
+      {trackDialogOpen && (
+        <MyTopicsDialog
+          open={trackDialogOpen}
+          onOpenChange={setTrackDialogOpen}
+          allTopics={topics}
+          selectedTopicIds={myTopicIds}
+          onSaved={handleMyTopicsSaved}
+        />
+      )}
 
       {/* FOOTER */}
       <footer className="border-t bg-background mt-auto pb-20 sm:pb-0">

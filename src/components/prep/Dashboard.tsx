@@ -17,6 +17,7 @@ import {
   Sparkles,
   Crosshair,
   ListChecks,
+  Filter,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -32,11 +33,19 @@ export default function Dashboard({
   onGoTo,
   drillWeak = false,
   onDrillChange,
+  myTopicIds = null,
+  visibleTopicsCount,
+  totalTopicsCount,
+  onOpenMyTopics,
 }: {
   stats: Stats | null
   onGoTo: (tab: string, topicId?: number, opts?: { drillWeak?: boolean }) => void
   drillWeak?: boolean
   onDrillChange?: (v: boolean) => void
+  myTopicIds?: number[] | null
+  visibleTopicsCount?: number
+  totalTopicsCount?: number
+  onOpenMyTopics?: () => void
 }) {
   if (!stats) {
     return (
@@ -165,13 +174,49 @@ export default function Dashboard({
         </div>
       </motion.div>
 
+      {/* My Study Track Banner */}
+      {onOpenMyTopics && (
+        <div className="rounded-xl border bg-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+            <Filter className="h-4 w-4 text-emerald-600 shrink-0" />
+            {myTopicIds ? (
+              <span className="truncate">
+                <strong>My Study Track:</strong> Sirf aapke{' '}
+                <strong className="text-emerald-600 dark:text-emerald-400">
+                  {visibleTopicsCount ?? myTopicIds.length}
+                </strong>
+                {totalTopicsCount ? ` / ${totalTopicsCount}` : ''} selected topics active hain
+              </span>
+            ) : (
+              <span className="text-muted-foreground truncate">
+                Sabhi topics dikh rahe hain — apna role (Software / QA / DevOps) ya topics choose karein
+              </span>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant={myTopicIds ? 'outline' : 'default'}
+            onClick={onOpenMyTopics}
+            className={`h-8 text-xs shrink-0 ${
+              myTopicIds ? 'border-emerald-300 text-emerald-700 dark:text-emerald-300' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            {myTopicIds ? 'Add / Edit My Topics' : 'Select My Topics'}
+          </Button>
+        </div>
+      )}
+
       {/* Interview readiness */}
       <ReadinessCard stats={stats} onGoTo={onGoTo} />
 
       {/* Daily challenge + exam countdown + today's plan */}
       <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
         <div className="lg:col-span-2">
-          <DailyChallenge onFinished={() => window.dispatchEvent(new Event('preppup-refresh'))} />
+          <DailyChallenge
+            key={myTopicIds ? myTopicIds.join(',') : 'all'}
+            onFinished={() => window.dispatchEvent(new Event('preppup-refresh'))}
+          />
         </div>
         <div className="space-y-4 sm:space-y-6">
           <ExamCountdown stats={stats} />

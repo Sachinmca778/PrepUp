@@ -15,6 +15,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Search,
+  Filter,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,6 +53,9 @@ export default function TopicsManager({
   onGoToQuestions,
   onGoToMcq,
   canManage = false,
+  myTopicIds = null,
+  totalAllTopicsCount,
+  onOpenMyTopics,
 }: {
   topics: Topic[]
   questions: Question[]
@@ -59,6 +63,9 @@ export default function TopicsManager({
   onGoToQuestions: (topicId: number) => void
   onGoToMcq: (topicId: number) => void
   canManage?: boolean
+  myTopicIds?: number[] | null
+  totalAllTopicsCount?: number
+  onOpenMyTopics?: () => void
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Topic | null>(null)
@@ -346,14 +353,32 @@ export default function TopicsManager({
                 Preparation Tracks
               </h2>
               <p className="text-sm text-muted-foreground">
-                Choose a track to dive into topics, practice interview questions & solve MCQs.
+                {myTopicIds && totalAllTopicsCount
+                  ? `Showing your ${topics.length} selected topics out of ${totalAllTopicsCount}. Kabhi bhi aur topics add karein!`
+                  : 'Choose a track to dive into topics, practice interview questions & solve MCQs.'}
               </p>
             </div>
-            {canManage && (
-              <Button onClick={openCreate} className="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white">
-                <Plus className="h-4 w-4 mr-1.5" /> New Topic
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenMyTopics && (
+                <Button
+                  variant={myTopicIds ? 'outline' : 'default'}
+                  onClick={onOpenMyTopics}
+                  className={
+                    myTopicIds
+                      ? 'border-emerald-300 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  }
+                >
+                  <Filter className="h-4 w-4 mr-1.5" />
+                  {myTopicIds ? 'Add / Edit My Topics' : 'Select My Topics'}
+                </Button>
+              )}
+              {canManage && (
+                <Button onClick={openCreate} className="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white">
+                  <Plus className="h-4 w-4 mr-1.5" /> New Topic
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Global Search across all topics */}

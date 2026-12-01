@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
 import { XP_MOCK_PER_CORRECT, XP_MOCK_PERFECT_BONUS } from '@/lib/gamification'
 import { istDateString } from '@/lib/ist-date'
+import { getUserSelectedTopicIds } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,12 +26,15 @@ const publicSelect = {
 // GET — list MCQs (for browsing / counts)
 export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req)
+    const selectedTopicIds = user ? await getUserSelectedTopicIds(user.id) : null
     const sp = req.nextUrl.searchParams
     const where: Record<string, unknown> = {}
     const topicId = sp.get('topicId')
     const difficulty = sp.get('difficulty')
     const search = sp.get('search')
     if (topicId && topicId !== 'all') where.topicId = Number(topicId)
+    else if (selectedTopicIds) where.topicId = { in: selectedTopicIds }
     if (difficulty && difficulty !== 'all') where.difficulty = difficulty
     if (search?.trim()) {
       where.OR = [
@@ -65,7 +69,12 @@ export async function POST(req: NextRequest) {
     // ---- build a test ----
     if (action === 'test') {
       const where: Record<string, unknown> = {}
-      if (body.topicId && body.topicId !== 'all') where.topicId = Number(body.topicId)
+      if (body.topicId && body.topicId !== 'all') {
+        where.topicId = Number(body.topicId)
+      } else {
+        const selectedTopicIds = await getUserSelectedTopicIds(user.id)
+        if (selectedTopicIds) where.topicId = { in: selectedTopicIds }
+      }
       if (body.difficulty && body.difficulty !== 'all') where.difficulty = body.difficulty
       const n = Math.min(Math.max(Number(body.count) || 10, 1), 50)
       const all = await db.mcqQuestion.findMany({ where, select: publicSelect })

@@ -1,25 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionUser } from '@/lib/auth'
+import { getUserSelectedTopicIds, saveUserSelectedTopicIds } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
-// Per-user settings (dailyGoal, examDate, …) — every account keeps its own.
+// Per-user settings (dailyGoal, examDate, myTopicIds, …) — every account keeps its own.
 export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const [goal, examDate] = await Promise.all([
+    const [goal, examDate, myTopicIds] = await Promise.all([
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'dailyGoal' } } }),
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'examDate' } } }),
+      getUserSelectedTopicIds(user.id),
     ])
     return NextResponse.json({
       dailyGoal: Number(goal?.value ?? 10),
       examDate: examDate?.value ?? '',
+      myTopicIds,
     })
   } catch {
-    return NextResponse.json({ dailyGoal: 10, examDate: '' })
+    return NextResponse.json({ dailyGoal: 10, examDate: '', myTopicIds: null })
   }
 }
 
@@ -49,6 +52,11 @@ export async function PUT(req: NextRequest) {
         update: { value: v },
       })
       out.examDate = v
+    }
+
+    if (body.myTopicIds !== undefined) {
+      const nextIds = body.myTopicIds === null ? null : Array.isArray(body.myTopicIds) ? body.myTopicIds : null
+      out.myTopicIds = await saveUserSelectedTopicIds(user.id, nextIds)
     }
 
     return NextResponse.json(out)

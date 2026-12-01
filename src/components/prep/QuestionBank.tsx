@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star,
   BookOpenCheck, Repeat2, Code2, Clock, ChevronLeft, ChevronRight,
-  Calendar, CalendarSearch, EyeOff, X,
+  Calendar, CalendarSearch, EyeOff, X, Filter,
 } from 'lucide-react'
 import { setStudyContext } from './study-context'
 import { Button } from '@/components/ui/button'
@@ -40,6 +40,9 @@ export default function QuestionBank({
   onGoToTopics,
   canManage = false,
   onGoToCodeLab,
+  myTopicIds = null,
+  totalAllTopicsCount,
+  onOpenMyTopics,
 }: {
   topics: Topic[]
   questions: Question[]
@@ -54,6 +57,9 @@ export default function QuestionBank({
   onGoToTopics: () => void
   canManage?: boolean
   onGoToCodeLab?: (opts?: { tag?: string; slug?: string }) => void
+  myTopicIds?: number[] | null
+  totalAllTopicsCount?: number
+  onOpenMyTopics?: () => void
 }) {
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
@@ -575,6 +581,22 @@ export default function QuestionBank({
               <SelectItem value="stars">Top rated</SelectItem>
             </SelectContent>
           </Select>
+
+          {onOpenMyTopics && (
+            <Button
+              variant="outline"
+              size="sm"
+              className={`h-9 text-xs ${
+                myTopicIds ? 'border-emerald-300 text-emerald-700 dark:text-emerald-300' : ''
+              }`}
+              onClick={onOpenMyTopics}
+            >
+              <Filter className="h-3.5 w-3.5 mr-1.5" />
+              {myTopicIds && totalAllTopicsCount
+                ? `My Track (${topics.length}/${totalAllTopicsCount})`
+                : 'Select My Topics'}
+            </Button>
+          )}
 
           <Button variant="ghost" size="sm" className="h-9 ml-auto" onClick={onRefresh}>
             <RefreshCw className="h-4 w-4 mr-1.5" /> Refresh

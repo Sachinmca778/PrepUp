@@ -9,6 +9,7 @@ import {
   XP_CHALLENGE_PERFECT_BONUS,
 } from '@/lib/gamification'
 import { istDateString, istDateStringOffset } from '@/lib/ist-date'
+import { getUserSelectedTopicIds } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,9 +24,14 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const today = istDateString()
-    const allIds = (await db.question.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map(
-      (q) => q.id
-    )
+    const selectedTopicIds = await getUserSelectedTopicIds(user.id)
+    const allIds = (
+      await db.question.findMany({
+        where: selectedTopicIds ? { topicId: { in: selectedTopicIds } } : undefined,
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      })
+    ).map((q) => q.id)
     const picked = pickDailyIds(allIds, today, CHALLENGE_SIZE)
 
     const questions = await db.question.findMany({

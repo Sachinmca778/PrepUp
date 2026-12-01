@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { addXp } from '@/lib/server-xp'
 import { XP_MOCK_PER_CORRECT, XP_MOCK_PERFECT_BONUS } from '@/lib/gamification'
 import { istDateString } from '@/lib/ist-date'
+import { getUserSelectedTopicIds } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +18,12 @@ export async function POST(req: NextRequest) {
     const n = Math.min(Math.max(Number(count) || 10, 5), 20)
 
     const where: Record<string, unknown> = {}
-    if (topicId && topicId !== 'all') where.topicId = Number(topicId)
+    if (topicId && topicId !== 'all') {
+      where.topicId = Number(topicId)
+    } else {
+      const selectedTopicIds = await getUserSelectedTopicIds(user.id)
+      if (selectedTopicIds) where.topicId = { in: selectedTopicIds }
+    }
     if (difficulty && difficulty !== 'all') where.difficulty = difficulty
 
     const all = await db.question.findMany({
