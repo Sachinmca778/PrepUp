@@ -4,21 +4,20 @@ import { useEffect, useRef } from 'react'
 import type { StudyContextDetail } from '@/components/prep/study-context'
 
 const EVENT = 'preppup-study-context'
+const LOCK_KEY = 'prepup_tracker_lock'
+const LOCK_TTL_MS = 5000
 const TICK_MS = 1000
+const IDLE_TIMEOUT_MS = 90_000 // pause counting if no user interaction for 90s
 const FLUSH_EVERY_SEC = 30 // flush once at least 30 active seconds are pending
-const MIN_FLUSH_SEC = 2 // mobile browsers kill tabs fast — don't lose short bursts
-const MAX_PENDING_SEC = 240 // hard cap per heartbeat (safety)
+const MIN_FLUSH_SEC = 2 // don't lose short bursts when switching tabs
+const MAX_PENDING_SEC = 120 // hard cap per heartbeat
+const MAX_TICK_DELTA_SEC = 3 // if browser slept/throttled >3s, only credit 1s max
 
 type Segment = {
   sid: string
   source: string
   topicId: number | null
-  date: string
   pendingSec: number
-}
-
-function localDate(d = new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function newSid() {
@@ -27,20 +26,56 @@ function newSid() {
 }
 
 /**
- * Silently tracks ACTIVE study time (tab visible) and reports it to
- * /api/study in ~30s heartbeats. A new segment starts whenever the study
- * context (tab / topic) changes, so time can be attributed per topic.
+ * Tracks strictly ACTIVE study time:
+ * 1. Tab must be visible (`visibilityState === 'visible'`)
+ * 2. User must have interacted within the last 90s (prevents AFK / idle inflation)
+ * 3. Only ONE browser tab holds the active tracker lock at a time (prevents 2x/3x counting)
+ * 4. Laptop sleep / Chrome timer-throttle jumps (>3s delta) never inflate time
  */
 export default function StudyTracker({ source }: { source: string }) {
+  const tabIdRef = useRef<string>(newSid())
   const segRef = useRef<Segment>({
     sid: newSid(),
     source,
     topicId: null,
-    date: localDate(),
     pendingSec: 0,
   })
   const lastTickRef = useRef<number>(Date.now())
+  const lastActivityRef = useRef<number>(Date.now())
   const sourceRef = useRef(source)
+
+  // --- cross-tab single-active-leader lock ---
+  const claimLock = (force = false): boolean => {
+    if (typeof window === 'undefined') return true
+    try {
+      const now = Date.now()
+      const raw = localStorage.getItem(LOCK_KEY)
+      if (raw && !force) {
+        const parsed = JSON.parse(raw) as { tabId?: string; ts?: number }
+        if (parsed.tabId && parsed.tabId !== tabIdRef.current && parsed.ts && now - parsed.ts < LOCK_TTL_MS) {
+          return false
+        }
+      }
+      localStorage.setItem(LOCK_KEY, JSON.stringify({ tabId: tabIdRef.current, ts: now }))
+      return true
+    } catch {
+      return true
+    }
+  }
+
+  const releaseLock = () => {
+    if (typeof window === 'undefined') return
+    try {
+      const raw = localStorage.getItem(LOCK_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { tabId?: string }
+      if (parsed.tabId === tabIdRef.current) {
+        localStorage.removeItem(LOCK_KEY)
+      }
+    } catch {
+      /* ignore */
+    }
+  }
 
   // --- heartbeat sender ---
   const send = (payload: Segment, addSec: number, beacon = false) => {
@@ -48,8 +83,7 @@ export default function StudyTracker({ source }: { source: string }) {
       sid: payload.sid,
       source: payload.source,
       topicId: payload.topicId,
-      date: payload.date,
-      addSec: Math.round(addSec),
+      addSec,
     })
     if (beacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
       try {
@@ -65,35 +99,59 @@ export default function StudyTracker({ source }: { source: string }) {
       body,
       keepalive: true,
     }).catch(() => {
-      /* silent — next heartbeat will carry the time */
+      /* silent */
     })
   }
 
   const flush = (beacon = false) => {
     const seg = segRef.current
-    if (!seg || seg.pendingSec < MIN_FLUSH_SEC) return
-    const amount = Math.min(seg.pendingSec, MAX_PENDING_SEC)
-    seg.pendingSec -= amount
-    if (seg.pendingSec < 0) seg.pendingSec = 0
+    if (!seg) return
+    const wholeSec = Math.floor(seg.pendingSec)
+    if (wholeSec < MIN_FLUSH_SEC) return
+    const amount = Math.min(wholeSec, MAX_PENDING_SEC)
+    // Subtract synchronously before sending so concurrent/back-to-back flush() calls never double-send
+    seg.pendingSec = Math.max(0, seg.pendingSec - amount)
     send(seg, amount, beacon)
   }
 
-  // --- source prop change (tab switch) → new segment ---
+  // --- source prop change (tab switch inside app) → new segment ---
   useEffect(() => {
     if (sourceRef.current === source) return
     sourceRef.current = source
+    lastActivityRef.current = Date.now()
     flush()
     segRef.current = {
       sid: newSid(),
       source,
       topicId: null,
-      date: localDate(),
       pendingSec: 0,
     }
   }, [source])
 
   // --- main machinery (mounted once) ---
   useEffect(() => {
+    let lastMouseMark = 0
+
+    const markActivity = (forceLock = false) => {
+      lastActivityRef.current = Date.now()
+      if (document.visibilityState === 'visible') {
+        claimLock(forceLock)
+      }
+    }
+
+    const onMouseMove = () => {
+      const now = Date.now()
+      if (now - lastMouseMark > 1000) {
+        lastMouseMark = now
+        markActivity(false)
+      }
+    }
+
+    const onFocus = () => {
+      lastTickRef.current = Date.now()
+      markActivity(true)
+    }
+
     const onContext = (e: Event) => {
       const detail = (e as CustomEvent<StudyContextDetail>).detail ?? {}
       const cur = segRef.current
@@ -101,45 +159,91 @@ export default function StudyTracker({ source }: { source: string }) {
       const nextSource = detail.source ?? cur.source
       const changed = nextTopic !== cur.topicId || nextSource !== cur.source
       if (!changed) return
+      markActivity(false)
       flush()
       segRef.current = {
         sid: newSid(),
         source: nextSource,
         topicId: nextTopic,
-        date: localDate(),
         pendingSec: 0,
       }
     }
 
     const onVisibility = () => {
-      lastTickRef.current = Date.now()
-      if (document.visibilityState === 'hidden') flush()
+      const now = Date.now()
+      lastTickRef.current = now
+      if (document.visibilityState === 'visible') {
+        markActivity(true)
+      } else {
+        flush()
+        releaseLock()
+      }
     }
 
-    const onPageHide = () => flush(true)
+    const onPageHide = () => {
+      flush(true)
+      releaseLock()
+    }
+
+    // Claim lock initially if visible
+    if (document.visibilityState === 'visible') {
+      claimLock(document.hasFocus())
+    }
 
     const timer = window.setInterval(() => {
       const now = Date.now()
-      const delta = (now - lastTickRef.current) / 1000
+      const rawDelta = (now - lastTickRef.current) / 1000
       lastTickRef.current = now
-      if (document.visibilityState === 'visible') {
-        segRef.current.pendingSec += Math.max(0, Math.min(60, delta))
-        if (segRef.current.pendingSec >= FLUSH_EVERY_SEC) flush()
+
+      if (document.visibilityState !== 'visible') return
+
+      // Pause automatically if user has been AFK / idle for > 90s
+      const idleMs = now - lastActivityRef.current
+      if (idleMs > IDLE_TIMEOUT_MS) {
+        flush()
+        return
+      }
+
+      // Only the single active tab holding the lock may count time
+      if (!claimLock(false)) return
+
+      // Guard against laptop sleep / background tab timer-throttle spikes
+      const delta = rawDelta > MAX_TICK_DELTA_SEC ? 1 : Math.max(0, rawDelta)
+      segRef.current.pendingSec += delta
+
+      if (segRef.current.pendingSec >= FLUSH_EVERY_SEC) {
+        flush()
       }
     }, TICK_MS)
+
+    const onInteraction = () => markActivity(true)
 
     window.addEventListener(EVENT, onContext)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('pointerdown', onInteraction, { passive: true })
+    window.addEventListener('keydown', onInteraction, { passive: true })
+    window.addEventListener('wheel', onInteraction, { passive: true })
+    window.addEventListener('scroll', onInteraction, { passive: true })
+    window.addEventListener('touchstart', onInteraction, { passive: true })
+    window.addEventListener('mousemove', onMouseMove, { passive: true })
 
     return () => {
       window.clearInterval(timer)
       window.removeEventListener(EVENT, onContext)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('pointerdown', onInteraction)
+      window.removeEventListener('keydown', onInteraction)
+      window.removeEventListener('wheel', onInteraction)
+      window.removeEventListener('scroll', onInteraction)
+      window.removeEventListener('touchstart', onInteraction)
+      window.removeEventListener('mousemove', onMouseMove)
       flush(true)
+      releaseLock()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return null
