@@ -5,10 +5,11 @@ import { topic120 } from './redis-data/topic-120.mjs'
 import { topic121 } from './redis-data/topic-121.mjs'
 import { topic122 } from './redis-data/topic-122.mjs'
 import { topic123 } from './redis-data/topic-123.mjs'
+import { topic124 } from './redis-data/topic-124.mjs'
 
 const prisma = new PrismaClient()
 
-const TOPICS = [topic118, topic119, topic120, topic121, topic122, topic123]
+const TOPICS = [topic118, topic119, topic120, topic121, topic122, topic123, topic124]
 
 async function main() {
   console.log('🚀 Starting Redis Mastery Seeding into workspace-ffda8582-2b7b-4365-ae2d-2959bea21297...')
