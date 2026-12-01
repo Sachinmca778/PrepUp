@@ -23,6 +23,8 @@ import {
   EyeOff,
   Code2,
   Clock,
+  Timer,
+  CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -33,6 +35,7 @@ import DiagramBlock from './DiagramBlock'
 import RichContent from './RichContent'
 import Highlightable from './highlights'
 import QuestionFormDialog from './QuestionFormDialog'
+import InlineCodeWorkspace, { formatDuration, type CodeProblemItem, type SolveTimeEntry } from './InlineCodeWorkspace'
 import { useLang } from './lang'
 import { colorStyle, difficultyStyle, formatRelativeReviewed } from './helpers'
 import type { Question, Topic, Note } from './types'
@@ -61,6 +64,10 @@ export default function QuestionCard({
   onNoteAdded,
   onNoteDeleted,
   codeSlug,
+  codeProblem = null,
+  isCodeSolved = false,
+  solveTimeInfo = null,
+  onCodeSolved,
   onGoToCodeLab,
 }: {
   question: Question
@@ -72,10 +79,15 @@ export default function QuestionCard({
   onNoteAdded: (q: Question, note: Note) => void
   onNoteDeleted: (q: Question, noteId: number) => void
   codeSlug?: string | null
+  codeProblem?: CodeProblemItem | null
+  isCodeSolved?: boolean
+  solveTimeInfo?: SolveTimeEntry | null
+  onCodeSolved?: (key: string, solveTime: SolveTimeEntry | null, problemId: number | null, language: string) => void
   onGoToCodeLab?: (opts?: { tag?: string; slug?: string }) => void
 }) {
   const [open, setOpen] = useState(false)
   const [showSolution, setShowSolution] = useState(false)
+  const [showCodeEditor, setShowCodeEditor] = useState(false)
   const [showNoteInput, setShowNoteInput] = useState(false)
   const [noteText, setNoteText] = useState('')
   const [editOpen, setEditOpen] = useState(false)
@@ -254,6 +266,29 @@ export default function QuestionCard({
           {status === 'LEARNED' && <Badge className="text-xs bg-emerald-600 text-white">✓ Learned</Badge>}
           {status === 'REVISE' && <Badge className="text-xs bg-amber-600 text-white">↻ Revise</Badge>}
           {status === 'BOOKMARK' && <Badge className="text-xs bg-zinc-700 text-white">★ Saved</Badge>}
+          {(isCodeSolved || solveTimeInfo) && (
+            <Badge
+              variant="outline"
+              title={
+                solveTimeInfo
+                  ? `Best: ${formatDuration(solveTimeInfo.bestSec)} · Last: ${formatDuration(solveTimeInfo.lastSec)} (${solveTimeInfo.attempts} solve${solveTimeInfo.attempts > 1 ? 's' : ''})`
+                  : 'Code solved'
+              }
+              className="text-[11px] font-semibold border-0 bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 gap-1"
+            >
+              {solveTimeInfo ? (
+                <>
+                  <Timer className="h-3 w-3 text-sky-600 dark:text-sky-400" />
+                  <span>Best: {formatDuration(solveTimeInfo.bestSec)}</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                  <span>Coded</span>
+                </>
+              )}
+            </Badge>
+          )}
           {question.progress?.lastReviewedAt && (
             <Badge
               variant="outline"
@@ -328,48 +363,72 @@ export default function QuestionCard({
                 </div>
               )}
 
-              {/* SOLUTION REVEAL — sirf DSA & Problem Solving wale questions ke liye */}
+              {/* SOLUTION REVEAL & INLINE CODE EDITOR — sirf DSA & Problem Solving wale questions ke liye */}
               {isDsa && (
-                !showSolution ? (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        onClick={() => setShowSolution(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 transition-colors"
-                      >
-                        <Eye className="h-4 w-4" /> Direct Solution Dekho
-                      </button>
-                      {codeSlug && onGoToCodeLab && (
+                <div className="space-y-3">
+                  {!showSolution ? (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
-                          onClick={() => onGoToCodeLab({ slug: codeSlug })}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-4 py-2 transition-colors"
+                          onClick={() => setShowSolution(true)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 transition-colors"
                         >
-                          <Code2 className="h-4 w-4" /> Code Likho / Run Karo
+                          <Eye className="h-4 w-4" /> Direct Solution Dekho
                         </button>
-                      )}
+                        <button
+                          onClick={() => setShowCodeEditor((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg text-white text-xs font-bold px-4 py-2 transition-colors ${
+                            showCodeEditor ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-sky-600 hover:bg-sky-500'
+                          }`}
+                        >
+                          <Code2 className="h-4 w-4" />
+                          {showCodeEditor ? 'Code Editor Band Karo' : 'Code Likho / Run Karo'}
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Pehle khud answer socho — phir solution dekho. Ya yahin inline code likhke stopwatch ke sath solve & submit karo (JS / Python / Java).
+                      </p>
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Pehle khud answer socho — phir solution dekho. {codeSlug ? 'Ya seedha code likhke test cases pass karo (JS / Python / Java).' : ''}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between">
-                    <button
-                      onClick={() => setShowSolution(false)}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <EyeOff className="h-3.5 w-3.5" /> Solution chhupao (khud recall karke check karo)
-                    </button>
-                    {codeSlug && onGoToCodeLab && (
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
-                        onClick={() => onGoToCodeLab({ slug: codeSlug })}
-                        className="inline-flex items-center gap-1.5 text-xs text-sky-600 hover:text-sky-500 font-semibold"
+                        onClick={() => setShowSolution(false)}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                       >
-                        <Code2 className="h-3.5 w-3.5" /> Code Lab me solve karo →
+                        <EyeOff className="h-3.5 w-3.5" /> Solution chhupao (khud recall karke check karo)
                       </button>
-                    )}
-                  </div>
-                )
+                      <button
+                        onClick={() => setShowCodeEditor((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold px-3 py-1.5 transition-colors ${
+                          showCodeEditor
+                            ? 'bg-zinc-200 dark:bg-zinc-800 text-foreground'
+                            : 'bg-sky-600 hover:bg-sky-500 text-white'
+                        }`}
+                      >
+                        <Code2 className="h-3.5 w-3.5" />
+                        {showCodeEditor ? 'Editor Band Karo' : 'Yahin Code Likho / Run Karo'}
+                      </button>
+                    </div>
+                  )}
+
+                  {showCodeEditor && (
+                    <InlineCodeWorkspace
+                      questionId={question.id}
+                      questionTitle={displayTitle}
+                      problem={codeProblem}
+                      isSolved={isCodeSolved}
+                      solveTimeInfo={solveTimeInfo}
+                      isLearned={status === 'LEARNED'}
+                      onMarkLearned={() => {
+                        if (status !== 'LEARNED') onProgressUpdate(question.id, 'LEARNED')
+                      }}
+                      onSolvedUpdated={(key, solveTime, problemId, language) => {
+                        onCodeSolved?.(key, solveTime, problemId, language)
+                      }}
+                      onOpenFullLab={codeSlug && onGoToCodeLab ? (slug) => onGoToCodeLab({ slug }) : undefined}
+                    />
+                  )}
+                </div>
               )}
 
               {shouldShowSolution && (

@@ -21,6 +21,7 @@ import {
 import QuestionCard from './QuestionCard'
 import QuestionFormDialog from './QuestionFormDialog'
 import ImportDialog from './ImportDialog'
+import type { CodeProblemItem, SolveTimeEntry } from './InlineCodeWorkspace'
 import { useToast } from '@/hooks/use-toast'
 import { getLocalDateString, getYesterdayDateString } from './helpers'
 import type { Question, Topic, Note } from './types'
@@ -100,25 +101,52 @@ export default function QuestionBank({
     loadReads()
   }, [loadReads])
 
-  // ---- code problems map (LC number → slug) for "Solve in Code Lab" buttons ----
-  const [lcSlugMap, setLcSlugMap] = useState<Map<number, string>>(new Map())
+  // ---- code problems map (LC number → full problem), solved ids & solve times ----
+  const [lcProblemMap, setLcProblemMap] = useState<Map<number, CodeProblemItem>>(new Map())
+  const [solvedProblemIds, setSolvedProblemIds] = useState<Set<number>>(new Set())
+  const [solveTimes, setSolveTimes] = useState<Record<string, SolveTimeEntry>>({})
+
   useEffect(() => {
     fetch('/api/code')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d?.problems) return
-        const m = new Map<number, string>()
-        for (const p of d.problems) if (p.lcNum) m.set(Number(p.lcNum), p.slug)
-        setLcSlugMap(m)
+        const m = new Map<number, CodeProblemItem>()
+        for (const p of d.problems as CodeProblemItem[]) {
+          if (p.lcNum) m.set(Number(p.lcNum), p)
+        }
+        setLcProblemMap(m)
+        const s = new Set<number>()
+        for (const row of d.solved ?? []) s.add(Number(row.problemId))
+        setSolvedProblemIds(s)
+        if (d.solveTimes && typeof d.solveTimes === 'object') {
+          setSolveTimes(d.solveTimes)
+        }
       })
       .catch(() => {})
   }, [])
 
-  const codeSlugFor = (q: Question): string | null => {
+  const codeProblemFor = (q: Question): CodeProblemItem | null => {
     const m = q.question.match(/LC\s*#?\s*(\d+)/i)
     if (!m) return null
-    return lcSlugMap.get(Number(m[1])) ?? null
+    return lcProblemMap.get(Number(m[1])) ?? null
   }
+
+  const handleCodeSolved = useCallback(
+    (key: string, solveTime: SolveTimeEntry | null, problemId: number | null) => {
+      if (problemId !== null) {
+        setSolvedProblemIds((prev) => {
+          const next = new Set(prev)
+          next.add(problemId)
+          return next
+        })
+      }
+      if (solveTime) {
+        setSolveTimes((prev) => ({ ...prev, [key]: solveTime }))
+      }
+    },
+    []
+  )
 
   const markRead = async (topicId: number) => {
     setMarking(true)
@@ -675,23 +703,31 @@ export default function QuestionBank({
       ) : (
         <div className="space-y-4">
           <div className="space-y-3">
-            {pageQuestions.map((q) => (
-              <QuestionCard
-                key={q.id}
-                question={q}
-                topics={topics}
-                canManage={canManage}
-                codeSlug={codeSlugFor(q)}
-                onGoToCodeLab={onGoToCodeLab}
-                onQuestionUpdated={(updated) =>
-                  onQuestionsChange(questions.map((x) => (x.id === updated.id ? updated : x)))
-                }
-                onQuestionDeleted={(id) => onQuestionsChange(questions.filter((x) => x.id !== id))}
-                onProgressUpdate={onProgressUpdate}
-                onNoteAdded={onNoteAdded}
-                onNoteDeleted={onNoteDeleted}
-              />
-            ))}
+            {pageQuestions.map((q) => {
+              const cp = codeProblemFor(q)
+              const solveTimeInfo = cp ? solveTimes[`p:${cp.id}`] ?? null : solveTimes[`q:${q.id}`] ?? null
+              return (
+                <QuestionCard
+                  key={q.id}
+                  question={q}
+                  topics={topics}
+                  canManage={canManage}
+                  codeSlug={cp?.slug ?? null}
+                  codeProblem={cp}
+                  isCodeSolved={cp ? solvedProblemIds.has(cp.id) : !!solveTimeInfo}
+                  solveTimeInfo={solveTimeInfo}
+                  onCodeSolved={handleCodeSolved}
+                  onGoToCodeLab={onGoToCodeLab}
+                  onQuestionUpdated={(updated) =>
+                    onQuestionsChange(questions.map((x) => (x.id === updated.id ? updated : x)))
+                  }
+                  onQuestionDeleted={(id) => onQuestionsChange(questions.filter((x) => x.id !== id))}
+                  onProgressUpdate={onProgressUpdate}
+                  onNoteAdded={onNoteAdded}
+                  onNoteDeleted={onNoteDeleted}
+                />
+              )
+            })}
           </div>
 
           {/* Bottom Pagination */}

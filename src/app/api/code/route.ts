@@ -406,15 +406,58 @@ function renumberJavaStderr(stderr: string, harnessLines: number): string {
     .trim()
 }
 
-/** GET — problem list + my solved ids */
+export type SolveTimeEntry = {
+  bestSec: number
+  lastSec: number
+  attempts: number
+  solvedAt: string
+  language: string
+}
+export type SolveTimeMap = Record<string, SolveTimeEntry>
+
+async function readSolveTimes(userId: number): Promise<SolveTimeMap> {
+  const row = await db.setting.findUnique({
+    where: { userId_key: { userId, key: 'codeSolveTimes' } },
+  })
+  return safeJson<SolveTimeMap>(row?.value ?? '{}', {})
+}
+
+async function upsertSolveTime(
+  userId: number,
+  key: string,
+  sec: number,
+  language: string
+): Promise<{ entry: SolveTimeEntry; isNewBest: boolean }> {
+  const cleanSec = Math.max(0, Math.min(Math.round(sec), 86400))
+  const map = await readSolveTimes(userId)
+  const prev = map[key]
+  const isNewBest = !prev || cleanSec < prev.bestSec
+  const entry: SolveTimeEntry = {
+    bestSec: prev ? Math.min(prev.bestSec, cleanSec) : cleanSec,
+    lastSec: cleanSec,
+    attempts: (prev?.attempts ?? 0) + 1,
+    solvedAt: new Date().toISOString(),
+    language,
+  }
+  map[key] = entry
+  await db.setting.upsert({
+    where: { userId_key: { userId, key: 'codeSolveTimes' } },
+    create: { userId, key: 'codeSolveTimes', value: JSON.stringify(map) },
+    update: { value: JSON.stringify(map) },
+  })
+  return { entry, isNewBest }
+}
+
+/** GET — problem list + my solved ids + per-problem solve times */
 export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const [problems, solves] = await Promise.all([
+    const [problems, solves, solveTimes] = await Promise.all([
       db.codeProblem.findMany({ orderBy: [{ order: 'asc' }, { id: 'asc' }] }),
       db.codeSolve.findMany({ where: { userId: user.id }, select: { problemId: true, language: true, solvedAt: true } }),
+      readSolveTimes(user.id),
     ])
 
     return NextResponse.json({
@@ -436,6 +479,7 @@ export async function GET(req: NextRequest) {
         xp: p.xp,
       })),
       solved: solves.map((s) => ({ problemId: s.problemId, language: s.language, solvedAt: s.solvedAt })),
+      solveTimes,
     })
   } catch (e) {
     console.error('code GET error', e)
@@ -631,6 +675,9 @@ export async function POST(req: NextRequest) {
       let xpGained = 0
       let totalXp: number | null = null
       let level: { level: number; title: string; floor: number; next: number; progress: number } | null = null
+      let solveTime: SolveTimeEntry | null = null
+      let isNewBest = false
+
       if (allPassed) {
         const existing = await db.codeSolve.findUnique({
           where: { userId_problemId: { userId: user.id, problemId: problem.id } },
@@ -643,6 +690,11 @@ export async function POST(req: NextRequest) {
           xpGained = problem.xp
           totalXp = r.totalXp
           level = r.level
+        }
+        if (typeof body?.timeTakenSec === 'number' && Number.isFinite(body.timeTakenSec)) {
+          const saved = await upsertSolveTime(user.id, `p:${problem.id}`, body.timeTakenSec, language)
+          solveTime = saved.entry
+          isNewBest = saved.isNewBest
         }
       }
 
@@ -657,6 +709,8 @@ export async function POST(req: NextRequest) {
         xpGained,
         totalXp,
         level,
+        solveTime,
+        isNewBest,
       })
     } finally {
       rm(dir, { recursive: true, force: true }).catch(() => {})
@@ -664,5 +718,31 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     console.error('code POST error', e)
     return NextResponse.json({ error: 'Code run fail' }, { status: 500 })
+  }
+}
+
+/** PATCH — record stopwatch solve time for scratchpad DSA questions (no CodeProblem) or problem */
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await getSessionUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const body = await req.json().catch(() => null)
+    const timeTakenSec = Number(body?.timeTakenSec)
+    const language = LANGS.has(String(body?.language ?? '')) ? String(body.language) : 'javascript'
+    if (!Number.isFinite(timeTakenSec) || timeTakenSec < 0) {
+      return NextResponse.json({ error: 'Invalid timeTakenSec' }, { status: 400 })
+    }
+
+    const problemId = body?.problemId ? Number(body.problemId) : null
+    const questionId = body?.questionId ? Number(body.questionId) : null
+    const key = problemId ? `p:${problemId}` : questionId ? `q:${questionId}` : null
+    if (!key) return NextResponse.json({ error: 'problemId or questionId required' }, { status: 400 })
+
+    const { entry, isNewBest } = await upsertSolveTime(user.id, key, timeTakenSec, language)
+    return NextResponse.json({ ok: true, key, solveTime: entry, isNewBest })
+  } catch (e) {
+    console.error('code PATCH error', e)
+    return NextResponse.json({ error: 'Failed to save solve time' }, { status: 500 })
   }
 }
