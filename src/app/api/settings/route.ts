@@ -1,28 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionUser } from '@/lib/auth'
-import { getUserSelectedTopicIds, saveUserSelectedTopicIds } from '@/lib/user-scope'
+import {
+  getUserSelectedTopicIds,
+  saveUserSelectedTopicIds,
+  getUserArchivedTopicIds,
+  saveUserArchivedTopicIds,
+  getUserArchivedQuestionIds,
+  saveUserArchivedQuestionIds,
+} from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
 
-// Per-user settings (dailyGoal, examDate, myTopicIds, …) — every account keeps its own.
+// Per-user settings (dailyGoal, examDate, myTopicIds, archivedTopicIds, archivedQuestionIds, …) — every account keeps its own.
 export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const [goal, examDate, myTopicIds] = await Promise.all([
+    const [goal, examDate, myTopicIds, archivedTopicIds, archivedQuestionIds] = await Promise.all([
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'dailyGoal' } } }),
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'examDate' } } }),
       getUserSelectedTopicIds(user.id),
+      getUserArchivedTopicIds(user.id),
+      getUserArchivedQuestionIds(user.id),
     ])
     return NextResponse.json({
       dailyGoal: Number(goal?.value ?? 10),
       examDate: examDate?.value ?? '',
       myTopicIds,
+      archivedTopicIds,
+      archivedQuestionIds,
     })
   } catch {
-    return NextResponse.json({ dailyGoal: 10, examDate: '', myTopicIds: null })
+    return NextResponse.json({ dailyGoal: 10, examDate: '', myTopicIds: null, archivedTopicIds: [], archivedQuestionIds: [] })
   }
 }
 
@@ -57,6 +68,16 @@ export async function PUT(req: NextRequest) {
     if (body.myTopicIds !== undefined) {
       const nextIds = body.myTopicIds === null ? null : Array.isArray(body.myTopicIds) ? body.myTopicIds : null
       out.myTopicIds = await saveUserSelectedTopicIds(user.id, nextIds)
+    }
+
+    if (body.archivedTopicIds !== undefined) {
+      const nextIds = Array.isArray(body.archivedTopicIds) ? body.archivedTopicIds : []
+      out.archivedTopicIds = await saveUserArchivedTopicIds(user.id, nextIds)
+    }
+
+    if (body.archivedQuestionIds !== undefined) {
+      const nextIds = Array.isArray(body.archivedQuestionIds) ? body.archivedQuestionIds : []
+      out.archivedQuestionIds = await saveUserArchivedQuestionIds(user.id, nextIds)
     }
 
     return NextResponse.json(out)

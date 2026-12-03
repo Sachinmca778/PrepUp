@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star,
   BookOpenCheck, Repeat2, Code2, Clock, ChevronLeft, ChevronRight,
-  Calendar, CalendarSearch, EyeOff, X, Filter,
+  Calendar, CalendarSearch, EyeOff, X, Filter, Archive,
 } from 'lucide-react'
 import { setStudyContext } from './study-context'
 import { Button } from '@/components/ui/button'
@@ -43,6 +43,9 @@ export default function QuestionBank({
   myTopicIds = null,
   totalAllTopicsCount,
   onOpenMyTopics,
+  archivedQuestions = [],
+  archivedQuestionIds = [],
+  onToggleArchiveQuestion,
 }: {
   topics: Topic[]
   questions: Question[]
@@ -60,6 +63,9 @@ export default function QuestionBank({
   myTopicIds?: number[] | null
   totalAllTopicsCount?: number
   onOpenMyTopics?: () => void
+  archivedQuestions?: Question[]
+  archivedQuestionIds?: number[]
+  onToggleArchiveQuestion?: (questionId: number) => void
 }) {
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
@@ -212,15 +218,19 @@ export default function QuestionBank({
     return [...map.entries()]
   }, [topics])
 
+  const archivedSet = useMemo(() => new Set(archivedQuestionIds), [archivedQuestionIds])
+
   const filtered = useMemo(() => {
-    let list = questions
+    let list = statusFilter === 'ARCHIVED' ? archivedQuestions : questions
     if (topic !== 'all') list = list.filter((q) => String(q.topic.id) === topic)
     if (difficulty !== 'all') list = list.filter((q) => q.difficulty === difficulty)
 
     // Status filter
     if (statusFilter === 'none') list = list.filter((q) => !q.progress)
     else if (statusFilter === 'unlearned') list = list.filter((q) => q.progress?.status !== 'LEARNED')
-    else if (statusFilter !== 'all') list = list.filter((q) => q.progress?.status === statusFilter)
+    else if (statusFilter !== 'all' && statusFilter !== 'ARCHIVED') {
+      list = list.filter((q) => q.progress?.status === statusFilter)
+    }
 
     // Dedicated Exclude Learned toggle
     if (excludeLearned) {
@@ -280,7 +290,7 @@ export default function QuestionBank({
       })
     }
     return sorted
-  }, [questions, topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
+  }, [questions, archivedQuestions, topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
 
   // Reset to page 1 whenever any filter or search changes
   useEffect(() => {
@@ -497,8 +507,25 @@ export default function QuestionBank({
               <SelectItem value="REVISE">↻ Revise</SelectItem>
               <SelectItem value="BOOKMARK">★ Saved</SelectItem>
               <SelectItem value="none">○ New (Unseen)</SelectItem>
+              <SelectItem value="ARCHIVED">📦 Archived ({archivedQuestions.length})</SelectItem>
             </SelectContent>
           </Select>
+
+          {onToggleArchiveQuestion && (
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === 'ARCHIVED' ? 'all' : 'ARCHIVED')}
+              className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all border flex items-center gap-1.5 shrink-0 ${
+                statusFilter === 'ARCHIVED'
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                  : 'bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground'
+              }`}
+              title="Show archived questions to review or unarchive"
+            >
+              <Archive className="h-3.5 w-3.5" />
+              Archived ({archivedQuestions.length})
+            </button>
+          )}
 
           <button
             type="button"
@@ -740,6 +767,8 @@ export default function QuestionBank({
                   solveTimeInfo={solveTimeInfo}
                   onCodeSolved={handleCodeSolved}
                   onGoToCodeLab={onGoToCodeLab}
+                  isArchived={archivedSet.has(q.id)}
+                  onToggleArchive={onToggleArchiveQuestion}
                   onQuestionUpdated={(updated) =>
                     onQuestionsChange(questions.map((x) => (x.id === updated.id ? updated : x)))
                   }

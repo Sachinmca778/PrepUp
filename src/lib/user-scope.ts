@@ -48,3 +48,50 @@ export async function saveUserSelectedTopicIds(
   })
   return clean
 }
+
+const ARCHIVED_TOPICS_KEY = 'archivedTopicIds'
+const ARCHIVED_QUESTIONS_KEY = 'archivedQuestionIds'
+
+async function getIdListSetting(userId: number, key: string): Promise<number[]> {
+  try {
+    const row = await db.setting.findUnique({
+      where: { userId_key: { userId, key } },
+    })
+    if (!row || !row.value) return []
+    const parsed = JSON.parse(row.value)
+    if (!Array.isArray(parsed)) return []
+    return [...new Set(parsed.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+  } catch {
+    return []
+  }
+}
+
+async function saveIdListSetting(userId: number, key: string, ids: number[]): Promise<number[]> {
+  const clean = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+  if (clean.length === 0) {
+    await db.setting.deleteMany({ where: { userId, key } })
+    return []
+  }
+  await db.setting.upsert({
+    where: { userId_key: { userId, key } },
+    create: { userId, key, value: JSON.stringify(clean) },
+    update: { value: JSON.stringify(clean) },
+  })
+  return clean
+}
+
+export function getUserArchivedTopicIds(userId: number): Promise<number[]> {
+  return getIdListSetting(userId, ARCHIVED_TOPICS_KEY)
+}
+
+export function saveUserArchivedTopicIds(userId: number, ids: number[]): Promise<number[]> {
+  return saveIdListSetting(userId, ARCHIVED_TOPICS_KEY, ids)
+}
+
+export function getUserArchivedQuestionIds(userId: number): Promise<number[]> {
+  return getIdListSetting(userId, ARCHIVED_QUESTIONS_KEY)
+}
+
+export function saveUserArchivedQuestionIds(userId: number, ids: number[]): Promise<number[]> {
+  return saveIdListSetting(userId, ARCHIVED_QUESTIONS_KEY, ids)
+}

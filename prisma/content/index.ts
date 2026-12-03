@@ -49,6 +49,7 @@ import { mcqQaTopic, mcqQa } from './mcqQa'
 // Interview guide topics 47-66: user's "Top 10" study guides (Java 8 + Spring 12),
 // answers kept VERBATIM from the uploaded markdown files (see scripts/md-to-guides.mjs)
 import guidesJson from './interview-guides.json'
+import { springDesignPatternsTopic } from './springDesignPatterns'
 
 const CATEGORY_BACKEND = 'Backend Development'
 const CATEGORY_DSA = 'DSA & Problem Solving'
@@ -99,4 +100,5 @@ export const allContent: SeedTopic[] = [
   { ...sqlStudyTopic, questions: sqlStudyContent },
   ...mcqPacks.map((p) => ({ ...p.topic, questions: [] })),
   ...guidesContent,
+  springDesignPatternsTopic,
 ]

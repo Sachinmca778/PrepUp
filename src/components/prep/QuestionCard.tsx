@@ -25,6 +25,8 @@ import {
   Clock,
   Timer,
   CheckCircle2,
+  Archive,
+  ArchiveRestore,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -69,6 +71,8 @@ export default function QuestionCard({
   solveTimeInfo = null,
   onCodeSolved,
   onGoToCodeLab,
+  isArchived = false,
+  onToggleArchive,
 }: {
   question: Question
   topics: Topic[]
@@ -84,6 +88,8 @@ export default function QuestionCard({
   solveTimeInfo?: SolveTimeEntry | null
   onCodeSolved?: (key: string, solveTime: SolveTimeEntry | null, problemId: number | null, language: string) => void
   onGoToCodeLab?: (opts?: { tag?: string; slug?: string }) => void
+  isArchived?: boolean
+  onToggleArchive?: (questionId: number) => void
 }) {
   const [open, setOpen] = useState(false)
   const [showSolution, setShowSolution] = useState(false)
@@ -658,6 +664,29 @@ export default function QuestionCard({
                   <MessageSquareText className="h-3.5 w-3.5 mr-1" />
                   Note
                 </Button>
+                {onToggleArchive && (
+                  <Button
+                    size="sm"
+                    variant={isArchived ? 'default' : 'outline'}
+                    className={`h-8 text-xs ${
+                      isArchived
+                        ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                        : 'text-muted-foreground hover:text-amber-700 dark:hover:text-amber-300'
+                    }`}
+                    onClick={() => onToggleArchive(question.id)}
+                    title={isArchived ? 'Restore question to active study' : 'Archive question for later'}
+                  >
+                    {isArchived ? (
+                      <>
+                        <ArchiveRestore className="h-3.5 w-3.5 mr-1" /> Unarchive
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="h-3.5 w-3.5 mr-1" /> Archive
+                      </>
+                    )}
+                  </Button>
+                )}
                 {canManage && (
                   <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEditOpen(true)}>
                     <Pencil className="h-3.5 w-3.5 mr-1" />

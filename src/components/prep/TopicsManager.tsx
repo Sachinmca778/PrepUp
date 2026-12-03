@@ -16,6 +16,8 @@ import {
   ArrowRight,
   Search,
   Filter,
+  Archive,
+  ArchiveRestore,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,6 +58,8 @@ export default function TopicsManager({
   myTopicIds = null,
   totalAllTopicsCount,
   onOpenMyTopics,
+  archivedTopics = [],
+  onToggleArchiveTopic,
 }: {
   topics: Topic[]
   questions: Question[]
@@ -66,6 +70,8 @@ export default function TopicsManager({
   myTopicIds?: number[] | null
   totalAllTopicsCount?: number
   onOpenMyTopics?: () => void
+  archivedTopics?: Topic[]
+  onToggleArchiveTopic?: (topicId: number) => void
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Topic | null>(null)
@@ -73,6 +79,7 @@ export default function TopicsManager({
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
   const [cheatTopicId, setCheatTopicId] = useState<number | null>(null)
+  const [showArchived, setShowArchived] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null
     const params = new URLSearchParams(window.location.search)
@@ -217,7 +224,7 @@ export default function TopicsManager({
     }
   }
 
-  const renderTopicCard = (t: Topic, i = 0) => {
+  const renderTopicCard = (t: Topic, i = 0, isArchivedCard = false) => {
     const Icon = topicIcon(t.icon)
     const tcs = colorStyle(t.color)
     return (
@@ -233,6 +240,20 @@ export default function TopicsManager({
             <Icon className="h-5 w-5" />
           </div>
           <div className="flex gap-1 items-center">
+            {onToggleArchiveTopic && (
+              <button
+                onClick={() => onToggleArchiveTopic(t.id)}
+                className={`p-1.5 rounded-md transition-colors ${
+                  isArchivedCard
+                    ? 'text-amber-600 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                    : 'text-muted-foreground hover:text-amber-600 hover:bg-muted'
+                }`}
+                aria-label={isArchivedCard ? `Unarchive ${t.name}` : `Archive ${t.name}`}
+                title={isArchivedCard ? 'Unarchive topic (restore to active)' : 'Archive topic (hide for later)'}
+              >
+                {isArchivedCard ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+              </button>
+            )}
             <button
               onClick={() => setCheatTopicId(t.id)}
               className="p-1.5 rounded-md text-muted-foreground hover:text-teal-600 hover:bg-muted transition-colors"
@@ -359,6 +380,22 @@ export default function TopicsManager({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onToggleArchiveTopic && (
+                <Button
+                  variant={showArchived ? 'default' : 'outline'}
+                  onClick={() => setShowArchived((v) => !v)}
+                  className={
+                    showArchived
+                      ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                      : archivedTopics.length > 0
+                        ? 'border-amber-300 text-amber-700 dark:text-amber-300'
+                        : ''
+                  }
+                >
+                  <Archive className="h-4 w-4 mr-1.5" />
+                  Archived ({archivedTopics.length})
+                </Button>
+              )}
               {onOpenMyTopics && (
                 <Button
                   variant={myTopicIds ? 'outline' : 'default'}
@@ -400,7 +437,30 @@ export default function TopicsManager({
             )}
           </div>
 
-          {topics.length === 0 ? (
+          {showArchived ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Archived Topics ({archivedTopics.length}) — click <span className="font-semibold text-amber-600">Unarchive</span> icon to restore.
+                </p>
+                <button
+                  onClick={() => setShowArchived(false)}
+                  className="text-xs text-emerald-600 hover:underline font-medium"
+                >
+                  Back to Active Tracks
+                </button>
+              </div>
+              {archivedTopics.length === 0 ? (
+                <div className="text-center py-14 rounded-xl border border-dashed text-muted-foreground text-sm">
+                  Koi archived topic nahi hai. Kisi bhi topic card par Archive icon dabakar usse baad me padhne ke liye yahan move kar sakte hain.
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {archivedTopics.map((t, idx) => renderTopicCard(t, idx, true))}
+                </div>
+              )}
+            </div>
+          ) : topics.length === 0 ? (
             <div className="text-center py-16 rounded-xl border border-dashed">
               <p className="text-4xl mb-3">📚</p>
               <p className="font-medium mb-1">No topics yet</p>

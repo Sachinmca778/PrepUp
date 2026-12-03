@@ -131,21 +131,128 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       return null
     }
   })
+  const [archivedTopicIds, setArchivedTopicIds] = useState<number[]>(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      const raw = localStorage.getItem(`prepup_archived_topics_${user.id}`)
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []
+    } catch {
+      return []
+    }
+  })
+  const [archivedQuestionIds, setArchivedQuestionIds] = useState<number[]>(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      const raw = localStorage.getItem(`prepup_archived_questions_${user.id}`)
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []
+    } catch {
+      return []
+    }
+  })
   const { lang, setLang } = useLang()
   const { toast } = useToast()
 
+  const archivedTopicSet = useMemo(() => new Set(archivedTopicIds), [archivedTopicIds])
+  const archivedQuestionSet = useMemo(() => new Set(archivedQuestionIds), [archivedQuestionIds])
+
   const visibleTopics = useMemo(() => {
-    if (!myTopicIds || myTopicIds.length === 0) return topics
+    const active = topics.filter((t) => !archivedTopicSet.has(t.id))
+    if (!myTopicIds || myTopicIds.length === 0) return active
     const set = new Set(myTopicIds)
-    const filtered = topics.filter((t) => set.has(t.id))
-    return filtered.length > 0 ? filtered : topics
-  }, [topics, myTopicIds])
+    const filtered = active.filter((t) => set.has(t.id))
+    return filtered.length > 0 ? filtered : active
+  }, [topics, myTopicIds, archivedTopicSet])
+
+  const archivedTopics = useMemo(
+    () => topics.filter((t) => archivedTopicSet.has(t.id)),
+    [topics, archivedTopicSet]
+  )
 
   const visibleQuestions = useMemo(() => {
-    if (!myTopicIds || myTopicIds.length === 0) return questions
-    const set = new Set(myTopicIds)
-    return questions.filter((q) => set.has(q.topic.id))
-  }, [questions, myTopicIds])
+    const mySet = myTopicIds && myTopicIds.length > 0 ? new Set(myTopicIds) : null
+    return questions.filter(
+      (q) =>
+        !archivedTopicSet.has(q.topic.id) &&
+        !archivedQuestionSet.has(q.id) &&
+        (!mySet || mySet.has(q.topic.id))
+    )
+  }, [questions, myTopicIds, archivedTopicSet, archivedQuestionSet])
+
+  const archivedQuestions = useMemo(
+    () => questions.filter((q) => archivedQuestionSet.has(q.id)),
+    [questions, archivedQuestionSet]
+  )
+
+  const toggleArchiveTopic = useCallback(
+    async (topicId: number) => {
+      const isArchiving = !archivedTopicSet.has(topicId)
+      const next = isArchiving
+        ? [...archivedTopicIds, topicId]
+        : archivedTopicIds.filter((id) => id !== topicId)
+      setArchivedTopicIds(next)
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(`prepup_archived_topics_${user.id}`, JSON.stringify(next))
+        } catch {
+          /* ignore */
+        }
+      }
+      if (isArchiving && topicFilter === String(topicId)) {
+        setTopicFilter('all')
+      }
+      toast({
+        title: isArchiving ? 'Topic archived' : 'Topic unarchived',
+        description: isArchiving
+          ? 'Baad me padhne ke liye Archived section me move kar diya gaya.'
+          : 'Topic wapas active study me aa gaya.',
+      })
+      try {
+        await fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ archivedTopicIds: next }),
+        })
+      } catch {
+        /* silent */
+      }
+    },
+    [archivedTopicIds, archivedTopicSet, user.id, topicFilter, toast]
+  )
+
+  const toggleArchiveQuestion = useCallback(
+    async (questionId: number) => {
+      const isArchiving = !archivedQuestionSet.has(questionId)
+      const next = isArchiving
+        ? [...archivedQuestionIds, questionId]
+        : archivedQuestionIds.filter((id) => id !== questionId)
+      setArchivedQuestionIds(next)
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(`prepup_archived_questions_${user.id}`, JSON.stringify(next))
+        } catch {
+          /* ignore */
+        }
+      }
+      toast({
+        title: isArchiving ? 'Question archived' : 'Question unarchived',
+        description: isArchiving
+          ? 'Archived filter me jaakar kabhi bhi unarchive kar sakte hain.'
+          : 'Question wapas active list me restore ho gaya.',
+      })
+      try {
+        await fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ archivedQuestionIds: next }),
+        })
+      } catch {
+        /* silent */
+      }
+    },
+    [archivedQuestionIds, archivedQuestionSet, user.id, toast]
+  )
 
   const handleMyTopicsSaved = useCallback(
     (nextIds: number[] | null) => {
@@ -344,9 +451,15 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         if (!d) return
         const ids = Array.isArray(d.myTopicIds) && d.myTopicIds.length > 0 ? d.myTopicIds : null
         setMyTopicIds(ids)
+        const archT = Array.isArray(d.archivedTopicIds) ? d.archivedTopicIds : []
+        const archQ = Array.isArray(d.archivedQuestionIds) ? d.archivedQuestionIds : []
+        setArchivedTopicIds(archT)
+        setArchivedQuestionIds(archQ)
         try {
           if (ids === null) localStorage.removeItem(`prepup_my_topics_${user.id}`)
           else localStorage.setItem(`prepup_my_topics_${user.id}`, JSON.stringify(ids))
+          localStorage.setItem(`prepup_archived_topics_${user.id}`, JSON.stringify(archT))
+          localStorage.setItem(`prepup_archived_questions_${user.id}`, JSON.stringify(archQ))
         } catch {
           /* ignore */
         }
@@ -717,6 +830,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               myTopicIds={myTopicIds}
               totalAllTopicsCount={topics.length}
               onOpenMyTopics={() => setTrackDialogOpen(true)}
+              archivedTopics={archivedTopics}
+              onToggleArchiveTopic={toggleArchiveTopic}
               onTopicsChanged={() => {
                 loadTopics()
                 loadStats()
@@ -730,6 +845,9 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             <QuestionBank
               topics={visibleTopics}
               questions={visibleQuestions}
+              archivedQuestions={archivedQuestions}
+              archivedQuestionIds={archivedQuestionIds}
+              onToggleArchiveQuestion={toggleArchiveQuestion}
               loading={loadingQuestions}
               initialTopicId={topicFilter}
               initialSearch={jumpSearch}
