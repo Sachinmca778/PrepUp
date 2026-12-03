@@ -95,3 +95,62 @@ export function getUserArchivedQuestionIds(userId: number): Promise<number[]> {
 export function saveUserArchivedQuestionIds(userId: number, ids: number[]): Promise<number[]> {
   return saveIdListSetting(userId, ARCHIVED_QUESTIONS_KEY, ids)
 }
+
+export const ALL_MODULES = [
+  'dashboard',
+  'planner',
+  'topics',
+  'questions',
+  'study',
+  'cards',
+  'mcq',
+  'sql',
+  'code',
+  'games',
+  'friends',
+  'insights',
+  'notes',
+  'profile',
+  'settings',
+] as const
+
+const ALLOWED_MODULES_SET = new Set<string>(ALL_MODULES)
+const ALLOWED_MODULES_KEY = 'allowedModules'
+
+/**
+ * Returns the list of module keys allowed for a user by Admin,
+ * or `null` when all modules are allowed (default).
+ */
+export async function getUserAllowedModules(userId: number): Promise<string[] | null> {
+  try {
+    const row = await db.setting.findUnique({
+      where: { userId_key: { userId, key: ALLOWED_MODULES_KEY } },
+    })
+    if (!row || !row.value || row.value === 'ALL') return null
+    const parsed = JSON.parse(row.value)
+    if (!Array.isArray(parsed)) return null
+    const clean = [...new Set(parsed.map(String).filter((k) => ALLOWED_MODULES_SET.has(k)))]
+    return clean
+  } catch {
+    return null
+  }
+}
+
+export async function saveUserAllowedModules(
+  userId: number,
+  modules: string[] | null
+): Promise<string[] | null> {
+  if (modules === null) {
+    await db.setting.deleteMany({ where: { userId, key: ALLOWED_MODULES_KEY } })
+    return null
+  }
+  const clean = [...new Set(modules.map(String).filter((k) => ALLOWED_MODULES_SET.has(k)))]
+  // Always ensure settings & dashboard aren't accidentally omitted if empty, or allow explicit list + settings
+  if (!clean.includes('settings')) clean.push('settings')
+  await db.setting.upsert({
+    where: { userId_key: { userId, key: ALLOWED_MODULES_KEY } },
+    create: { userId, key: ALLOWED_MODULES_KEY, value: JSON.stringify(clean) },
+    update: { value: JSON.stringify(clean) },
+  })
+  return clean
+}

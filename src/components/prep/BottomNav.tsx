@@ -50,13 +50,18 @@ const PRIMARY = ['dashboard', 'planner', 'code', 'friends'] as const
 export default function BottomNav({
   active,
   onChange,
+  allowedModules = null,
 }: {
   active: string
   onChange: (tab: string) => void
+  allowedModules?: string[] | null
 }) {
   const [moreOpen, setMoreOpen] = useState(false)
-  const primaryItems = NAV_ITEMS.filter((n) => (PRIMARY as readonly string[]).includes(n.key))
-  const moreItems = NAV_ITEMS.filter((n) => !(PRIMARY as readonly string[]).includes(n.key))
+  const visibleNav = allowedModules
+    ? NAV_ITEMS.filter((n) => n.key === 'settings' || allowedModules.includes(n.key))
+    : NAV_ITEMS
+  const primaryItems = visibleNav.filter((n) => (PRIMARY as readonly string[]).includes(n.key))
+  const moreItems = visibleNav.filter((n) => !(PRIMARY as readonly string[]).includes(n.key))
   const moreActive = moreItems.some((n) => n.key === active)
 
   const go = (key: string) => {
@@ -64,12 +69,14 @@ export default function BottomNav({
     onChange(key)
   }
 
+  const colCount = primaryItems.length + (moreItems.length > 0 ? 1 : 0)
+
   return (
     <nav
       className="sm:hidden fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85"
       aria-label="Main navigation"
     >
-      <div className="grid grid-cols-5">
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(1, colCount)}, minmax(0, 1fr))` }}>
         {primaryItems.map((n) => {
           const Icon = n.icon
           const isActive = active === n.key

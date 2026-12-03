@@ -8,6 +8,7 @@ import {
   saveUserArchivedTopicIds,
   getUserArchivedQuestionIds,
   saveUserArchivedQuestionIds,
+  getUserAllowedModules,
 } from '@/lib/user-scope'
 
 export const dynamic = 'force-dynamic'
@@ -18,12 +19,13 @@ export async function GET(req: NextRequest) {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const [goal, examDate, myTopicIds, archivedTopicIds, archivedQuestionIds] = await Promise.all([
+    const [goal, examDate, myTopicIds, archivedTopicIds, archivedQuestionIds, allowedModules] = await Promise.all([
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'dailyGoal' } } }),
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'examDate' } } }),
       getUserSelectedTopicIds(user.id),
       getUserArchivedTopicIds(user.id),
       getUserArchivedQuestionIds(user.id),
+      getUserAllowedModules(user.id),
     ])
     return NextResponse.json({
       dailyGoal: Number(goal?.value ?? 10),
@@ -31,9 +33,10 @@ export async function GET(req: NextRequest) {
       myTopicIds,
       archivedTopicIds,
       archivedQuestionIds,
+      allowedModules: user.isAdmin ? null : allowedModules,
     })
   } catch {
-    return NextResponse.json({ dailyGoal: 10, examDate: '', myTopicIds: null, archivedTopicIds: [], archivedQuestionIds: [] })
+    return NextResponse.json({ dailyGoal: 10, examDate: '', myTopicIds: null, archivedTopicIds: [], archivedQuestionIds: [], allowedModules: null })
   }
 }
 

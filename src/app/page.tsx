@@ -24,6 +24,8 @@ import {
   Users,
   Filter,
   Clock,
+  Sun,
+  Moon,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -151,8 +153,45 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       return []
     }
   })
+  const [allowedModules, setAllowedModules] = useState<string[] | null>(() => {
+    if (user.isAdmin || typeof window === 'undefined') return null
+    try {
+      const raw = localStorage.getItem(`prepup_allowed_modules_${user.id}`)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed.map(String) : null
+    } catch {
+      return null
+    }
+  })
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
+      return 'dark'
+    }
+    return 'light'
+  })
   const { lang, setLang } = useLang()
   const { toast } = useToast()
+
+  const canAccessModule = useCallback(
+    (modKey: string) => {
+      if (user.isAdmin || allowedModules === null || modKey === 'settings') return true
+      return allowedModules.includes(modKey)
+    },
+    [user.isAdmin, allowedModules]
+  )
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    document.documentElement.classList.toggle('dark', next === 'dark')
+    try {
+      localStorage.setItem('prepup_theme', next)
+    } catch {
+      /* ignore */
+    }
+    window.dispatchEvent(new Event('preppup-theme-changed'))
+  }
 
   const archivedTopicSet = useMemo(() => new Set(archivedTopicIds), [archivedTopicIds])
   const archivedQuestionSet = useMemo(() => new Set(archivedQuestionIds), [archivedQuestionIds])
@@ -453,18 +492,28 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         setMyTopicIds(ids)
         const archT = Array.isArray(d.archivedTopicIds) ? d.archivedTopicIds : []
         const archQ = Array.isArray(d.archivedQuestionIds) ? d.archivedQuestionIds : []
+        const mods = !user.isAdmin && Array.isArray(d.allowedModules) ? d.allowedModules.map(String) : null
         setArchivedTopicIds(archT)
         setArchivedQuestionIds(archQ)
+        setAllowedModules(mods)
+        if (mods && activeTab !== 'settings' && !mods.includes(activeTab)) {
+          setActiveTab(mods[0] ?? 'settings')
+        }
         try {
           if (ids === null) localStorage.removeItem(`prepup_my_topics_${user.id}`)
           else localStorage.setItem(`prepup_my_topics_${user.id}`, JSON.stringify(ids))
           localStorage.setItem(`prepup_archived_topics_${user.id}`, JSON.stringify(archT))
           localStorage.setItem(`prepup_archived_questions_${user.id}`, JSON.stringify(archQ))
+          if (mods === null) localStorage.removeItem(`prepup_allowed_modules_${user.id}`)
+          else localStorage.setItem(`prepup_allowed_modules_${user.id}`, JSON.stringify(mods))
         } catch {
           /* ignore */
         }
       })
       .catch(() => {})
+    const onThemeSync = () => {
+      setTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light')
+    }
     const onRefresh = () => {
       loadStats()
       loadTopics()
@@ -492,12 +541,14 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     window.addEventListener('preppup-study-tick', onStudyTick)
     window.addEventListener('preppup-study-flushing', onStudyFlushing)
     window.addEventListener('preppup-study-synced', onStudySynced)
+    window.addEventListener('preppup-theme-changed', onThemeSync)
     return () => {
       window.removeEventListener('preppup-refresh', onRefresh)
       window.removeEventListener('preppup-highlights-changed', loadHighlights)
       window.removeEventListener('preppup-study-tick', onStudyTick)
       window.removeEventListener('preppup-study-flushing', onStudyFlushing)
       window.removeEventListener('preppup-study-synced', onStudySynced)
+      window.removeEventListener('preppup-theme-changed', onThemeSync)
     }
   }, [])
 
@@ -620,6 +671,18 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </div>
           <div className="flex items-center gap-2 text-xs">
             <button
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label="Toggle dark mode"
+              className="inline-flex items-center justify-center rounded-full border border-border bg-muted text-foreground hover:bg-muted/80 h-7 w-7 transition-colors"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5 text-amber-400" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-slate-600" />
+              )}
+            </button>
+            <button
               onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
               title={lang === 'en' ? 'Switch to Hinglish' : 'Switch to English'}
               className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border ${
@@ -688,18 +751,20 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             </button>
 
             {/* QUICK PLANNER BUTTON (DESKTOP HEADER) */}
-            <button
-              onClick={() => setActiveTab('planner')}
-              title="Daily Study Planner"
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border text-xs ${
-                activeTab === 'planner'
-                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
-                  : 'bg-muted text-foreground border-border hover:border-violet-400 hover:text-violet-600'
-              }`}
-            >
-              <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
-              <span>Planner</span>
-            </button>
+            {canAccessModule('planner') && (
+              <button
+                onClick={() => setActiveTab('planner')}
+                title="Daily Study Planner"
+                className={`hidden sm:inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border text-xs ${
+                  activeTab === 'planner'
+                    ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                    : 'bg-muted text-foreground border-border hover:border-violet-400 hover:text-violet-600'
+                }`}
+              >
+                <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
+                <span>Planner</span>
+              </button>
+            )}
 
             {/* USER MENU */}
             <DropdownMenu>
@@ -739,62 +804,90 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="hidden sm:block sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6 overflow-x-auto no-scrollbar">
             <TabsList className="inline-flex w-max h-auto p-1 gap-1">
-              <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <LayoutDashboard className="h-4 w-4" />
-                <span className="ml-1.5">Dashboard</span>
-              </TabsTrigger>
-              <TabsTrigger value="planner" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <CalendarDays className="h-4 w-4 text-violet-500" />
-                <span className="ml-1.5 font-medium">Planner</span>
-              </TabsTrigger>
-              <TabsTrigger value="topics" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <FolderOpen className="h-4 w-4" />
-                <span className="ml-1.5">Topics</span>
-              </TabsTrigger>
-              <TabsTrigger value="questions" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <BookOpen className="h-4 w-4" />
-                <span className="ml-1.5">Questions</span>
-              </TabsTrigger>
-              <TabsTrigger value="study" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <Zap className="h-4 w-4 text-emerald-500" />
-                <span className="ml-1.5">Smart Study</span>
-              </TabsTrigger>
-              <TabsTrigger value="cards" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <Layers className="h-4 w-4" />
-                <span className="ml-1.5">Cards</span>
-              </TabsTrigger>
-              <TabsTrigger value="mcq" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <ListChecks className="h-4 w-4" />
-                <span className="ml-1.5">MCQ Test</span>
-              </TabsTrigger>
-              <TabsTrigger value="sql" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <Database className="h-4 w-4" />
-                <span className="ml-1.5">SQL Lab</span>
-              </TabsTrigger>
-              <TabsTrigger value="code" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <Code2 className="h-4 w-4 text-blue-500" />
-                <span className="ml-1.5">Code Lab</span>
-              </TabsTrigger>
-              <TabsTrigger value="games" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <Gamepad2 className="h-4 w-4" />
-                <span className="ml-1.5">Games</span>
-              </TabsTrigger>
-              <TabsTrigger value="friends" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <Users className="h-4 w-4" />
-                <span className="ml-1.5">Friends</span>
-              </TabsTrigger>
-              <TabsTrigger value="insights" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <BarChart3 className="h-4 w-4" />
-                <span className="ml-1.5">Insights</span>
-              </TabsTrigger>
-              <TabsTrigger value="notes" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <StickyNote className="h-4 w-4" />
-                <span className="ml-1.5">Notes</span>
-              </TabsTrigger>
-              <TabsTrigger value="profile" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
-                <UserRound className="h-4 w-4" />
-                <span className="ml-1.5">Profile</span>
-              </TabsTrigger>
+              {canAccessModule('dashboard') && (
+                <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <LayoutDashboard className="h-4 w-4" />
+                  <span className="ml-1.5">Dashboard</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('planner') && (
+                <TabsTrigger value="planner" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <CalendarDays className="h-4 w-4 text-violet-500" />
+                  <span className="ml-1.5 font-medium">Planner</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('topics') && (
+                <TabsTrigger value="topics" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <FolderOpen className="h-4 w-4" />
+                  <span className="ml-1.5">Topics</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('questions') && (
+                <TabsTrigger value="questions" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <BookOpen className="h-4 w-4" />
+                  <span className="ml-1.5">Questions</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('study') && (
+                <TabsTrigger value="study" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Zap className="h-4 w-4 text-emerald-500" />
+                  <span className="ml-1.5">Smart Study</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('cards') && (
+                <TabsTrigger value="cards" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Layers className="h-4 w-4" />
+                  <span className="ml-1.5">Cards</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('mcq') && (
+                <TabsTrigger value="mcq" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <ListChecks className="h-4 w-4" />
+                  <span className="ml-1.5">MCQ Test</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('sql') && (
+                <TabsTrigger value="sql" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Database className="h-4 w-4" />
+                  <span className="ml-1.5">SQL Lab</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('code') && (
+                <TabsTrigger value="code" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Code2 className="h-4 w-4 text-blue-500" />
+                  <span className="ml-1.5">Code Lab</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('games') && (
+                <TabsTrigger value="games" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Gamepad2 className="h-4 w-4" />
+                  <span className="ml-1.5">Games</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('friends') && (
+                <TabsTrigger value="friends" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Users className="h-4 w-4" />
+                  <span className="ml-1.5">Friends</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('insights') && (
+                <TabsTrigger value="insights" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <BarChart3 className="h-4 w-4" />
+                  <span className="ml-1.5">Insights</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('notes') && (
+                <TabsTrigger value="notes" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <StickyNote className="h-4 w-4" />
+                  <span className="ml-1.5">Notes</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('profile') && (
+                <TabsTrigger value="profile" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <UserRound className="h-4 w-4" />
+                  <span className="ml-1.5">Profile</span>
+                </TabsTrigger>
+              )}
               <TabsTrigger value="settings" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                 <Settings className="h-4 w-4" />
                 <span className="ml-1.5">Settings</span>
@@ -982,7 +1075,11 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       </footer>
 
       {/* MOBILE BOTTOM NAV */}
-      <BottomNav active={activeTab} onChange={setActiveTab} />
+      <BottomNav
+        active={activeTab}
+        onChange={setActiveTab}
+        allowedModules={user.isAdmin ? null : allowedModules}
+      />
     </div>
   )
 }
