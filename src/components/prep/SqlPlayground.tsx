@@ -95,6 +95,7 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
   const [check, setCheck] = useState<CheckOutcome | null>(null)
   const [showHint, setShowHint] = useState(false)
   const [showSolution, setShowSolution] = useState(false)
+  const [showInlineSchema, setShowInlineSchema] = useState(false)
   const [busy, setBusy] = useState(false)
   const [category, setCategory] = useState<string>('all')
   const [difficulty, setDifficulty] = useState<string>('all')
@@ -909,7 +910,76 @@ export default function SqlPlayground({ onSolved }: { onSolved?: () => void }) {
                 >
                   <Eye className="h-4 w-4 mr-1" /> {showSolution ? 'Hide' : 'Show'} Solution
                 </Button>
+                <Button
+                  onClick={() => setShowInlineSchema((s) => !s)}
+                  size="sm"
+                  variant={showInlineSchema ? 'secondary' : 'outline'}
+                  className={showInlineSchema ? 'border-teal-500/50 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300' : ''}
+                >
+                  <Table2 className="h-4 w-4 mr-1 text-teal-600" /> {showInlineSchema ? 'Hide Schema' : 'Schema'}
+                </Button>
               </div>
+
+              {showInlineSchema && db && (
+                <div className="rounded-xl border border-teal-200 dark:border-teal-900/60 bg-muted/20 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300 flex items-center gap-1.5">
+                      <Table2 className="h-3.5 w-3.5" /> Database Schema & Sample Rows
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowInlineSchema(false)}
+                      className="text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 max-h-[420px] overflow-y-auto pr-1">
+                    {SQL_LAB_TABLES.map((t) => {
+                      const info = db.exec(`PRAGMA table_info(${t})`)
+                      const cols =
+                        info.length > 0
+                          ? (info[0].values as (string | number)[][]).map((r) => ({
+                              name: String(r[1]),
+                              type: String(r[2]),
+                            }))
+                          : []
+                      const sample = (() => {
+                        try {
+                          const r = db.exec(`SELECT * FROM ${t} LIMIT 3`)
+                          return r.length ? r[0] : null
+                        } catch {
+                          return null
+                        }
+                      })()
+                      return (
+                        <div key={t} className="rounded-xl border bg-card overflow-hidden">
+                          <div className="px-3 py-2 border-b bg-muted/50 flex items-center gap-2">
+                            <Table2 className="h-3.5 w-3.5 text-teal-600" />
+                            <span className="font-mono font-semibold text-xs">{t}</span>
+                          </div>
+                          <div className="p-2.5 space-y-1">
+                            {cols.map((c) => (
+                              <div key={c.name} className="flex items-center justify-between text-xs">
+                                <span className="font-mono">{c.name}</span>
+                                <span className="text-muted-foreground font-mono text-[10px]">{c.type}</span>
+                              </div>
+                            ))}
+                          </div>
+                          {sample && sample.values.length > 0 && (
+                            <div className="border-t">
+                              <p className="px-3 pt-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
+                                first rows
+                              </p>
+                              <ResultTable outcome={{ columns: sample.columns, rows: sample.values as (string | number | null)[][] }} compact />
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {showHint && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 p-3 text-sm text-amber-900 dark:text-amber-200">

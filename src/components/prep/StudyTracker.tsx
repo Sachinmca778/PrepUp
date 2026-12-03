@@ -98,9 +98,20 @@ export default function StudyTracker({ source }: { source: string }) {
       headers: { 'Content-Type': 'application/json' },
       body,
       keepalive: true,
-    }).catch(() => {
-      /* silent */
     })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { addedSec?: number; skipped?: boolean } | null) => {
+        if (!data) return
+        const accepted = data.skipped ? 0 : (data.addedSec ?? addSec)
+        window.dispatchEvent(
+          new CustomEvent('preppup-study-synced', {
+            detail: { requestedSec: addSec, addedSec: accepted },
+          })
+        )
+      })
+      .catch(() => {
+        /* silent */
+      })
   }
 
   const flush = (beacon = false) => {
@@ -111,6 +122,7 @@ export default function StudyTracker({ source }: { source: string }) {
     const amount = Math.min(wholeSec, MAX_PENDING_SEC)
     // Subtract synchronously before sending so concurrent/back-to-back flush() calls never double-send
     seg.pendingSec = Math.max(0, seg.pendingSec - amount)
+    window.dispatchEvent(new CustomEvent('preppup-study-flushing', { detail: { amount } }))
     send(seg, amount, beacon)
   }
 
@@ -120,11 +132,12 @@ export default function StudyTracker({ source }: { source: string }) {
     sourceRef.current = source
     lastActivityRef.current = Date.now()
     flush()
+    const leftover = segRef.current.pendingSec
     segRef.current = {
       sid: newSid(),
       source,
       topicId: null,
-      pendingSec: 0,
+      pendingSec: leftover,
     }
   }, [source])
 
@@ -161,11 +174,12 @@ export default function StudyTracker({ source }: { source: string }) {
       if (!changed) return
       markActivity(false)
       flush()
+      const leftover = segRef.current.pendingSec
       segRef.current = {
         sid: newSid(),
         source: nextSource,
         topicId: nextTopic,
-        pendingSec: 0,
+        pendingSec: leftover,
       }
     }
 

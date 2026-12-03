@@ -78,12 +78,10 @@ const VALID_TABS = [
 
 function fmtHeaderTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec))
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m`
-  const h = Math.floor(m / 60)
-  const rm = m % 60
-  return rm > 0 ? `${h}h ${rm}m` : `${h}h`
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const rem = s % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
 }
 
 function getInitialTab(): string {
@@ -120,7 +118,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [mcqTopic, setMcqTopic] = useState('all')
   const [codeLabTarget, setCodeLabTarget] = useState<{ tag?: string; slug?: string }>({})
   const [trackDialogOpen, setTrackDialogOpen] = useState(false)
-  const [liveStudyDelta, setLiveStudyDelta] = useState(0)
+  const [pendingStudySec, setPendingStudySec] = useState(0)
+  const [flushedStudyDelta, setFlushedStudyDelta] = useState(0)
   const [myTopicIds, setMyTopicIds] = useState<number[] | null>(() => {
     if (typeof window === 'undefined') return null
     try {
@@ -305,7 +304,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       const res = await fetch('/api/stats')
       if (!res.ok) throw new Error()
       setStats(await res.json())
-      setLiveStudyDelta(0)
+      setFlushedStudyDelta(0)
     } catch {
       /* silent */
     }
@@ -359,15 +358,33 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     }
     const onStudyTick = (e: Event) => {
       const delta = (e as CustomEvent<{ deltaSec?: number }>).detail?.deltaSec ?? 1
-      setLiveStudyDelta((prev) => prev + delta)
+      setPendingStudySec((prev) => prev + delta)
+    }
+    const onStudyFlushing = (e: Event) => {
+      const amount = (e as CustomEvent<{ amount?: number }>).detail?.amount ?? 0
+      if (amount <= 0) return
+      setPendingStudySec((prev) => Math.max(0, prev - amount))
+      setFlushedStudyDelta((prev) => prev + amount)
+    }
+    const onStudySynced = (e: Event) => {
+      const { requestedSec = 0, addedSec = 0 } =
+        (e as CustomEvent<{ requestedSec?: number; addedSec?: number }>).detail ?? {}
+      const diff = addedSec - requestedSec
+      if (diff !== 0) {
+        setFlushedStudyDelta((prev) => Math.max(0, prev + diff))
+      }
     }
     window.addEventListener('preppup-refresh', onRefresh)
     window.addEventListener('preppup-highlights-changed', loadHighlights)
     window.addEventListener('preppup-study-tick', onStudyTick)
+    window.addEventListener('preppup-study-flushing', onStudyFlushing)
+    window.addEventListener('preppup-study-synced', onStudySynced)
     return () => {
       window.removeEventListener('preppup-refresh', onRefresh)
       window.removeEventListener('preppup-highlights-changed', loadHighlights)
       window.removeEventListener('preppup-study-tick', onStudyTick)
+      window.removeEventListener('preppup-study-flushing', onStudyFlushing)
+      window.removeEventListener('preppup-study-synced', onStudySynced)
     }
   }, [])
 
@@ -516,15 +533,25 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             {stats && (
               <button
                 onClick={() => setActiveTab('profile')}
-                title={`Today: ${fmtHeaderTime((stats.todayStudySec ?? 0) + liveStudyDelta)} · Total Invested: ${fmtHeaderTime((stats.totalStudySec ?? 0) + liveStudyDelta)} (Click for full breakdown)`}
-                className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-200/80 dark:hover:bg-sky-900/60 font-semibold px-2.5 py-1 transition-colors"
+                title={`Today: ${fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} · All Time: ${fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} (Click for full breakdown)`}
+                className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-3 py-1 transition-colors"
               >
-                <Clock className="h-3.5 w-3.5" />
-                <span className="tabular-nums">
-                  {fmtHeaderTime((stats.todayStudySec ?? 0) + liveStudyDelta)}
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                 </span>
-                <span className="hidden lg:inline text-[10px] opacity-75">
-                  today · {fmtHeaderTime((stats.totalStudySec ?? 0) + liveStudyDelta)} total
+                <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span className="inline-flex items-center gap-1">
+                  <span className="text-[10px] uppercase tracking-wide opacity-75 font-semibold">Today</span>
+                  <span className="font-mono font-bold tabular-nums text-xs">
+                    {fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
+                  </span>
+                </span>
+                <span className="hidden lg:inline-flex items-center gap-1 pl-2 border-l border-sky-300 dark:border-sky-700">
+                  <span className="text-[10px] uppercase tracking-wide opacity-75 font-semibold">All Time</span>
+                  <span className="font-mono font-semibold tabular-nums text-xs">
+                    {fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
+                  </span>
                 </span>
               </button>
             )}

@@ -11,7 +11,7 @@ const ALLOWED_SOURCES = new Set([
 ])
 
 const MAX_HEARTBEAT_SEC = 120
-const JITTER_GRACE_SEC = 5
+const JITTER_GRACE_SEC = 1
 
 /**
  * Study-time heartbeat. The client tracker sends accumulated active seconds
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (addSec <= 0) {
-      return NextResponse.json({ ok: true, durationSec: existing?.durationSec ?? 0, skipped: true })
+      return NextResponse.json({ ok: true, durationSec: existing?.durationSec ?? 0, addedSec: 0, skipped: true })
     }
 
     if (existing) {
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
           ...(topicId > 0 ? { topicId } : {}),
         },
       })
-      return NextResponse.json({ ok: true, id: updated.id, durationSec: updated.durationSec })
+      return NextResponse.json({ ok: true, id: updated.id, durationSec: updated.durationSec, addedSec: addSec })
     }
 
     // Back-date startedAt by addSec so (endedAt - startedAt) matches actual studied span
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
         endedAt: now,
       },
     })
-    return NextResponse.json({ ok: true, id: created.id, durationSec: created.durationSec })
+    return NextResponse.json({ ok: true, id: created.id, durationSec: created.durationSec, addedSec: addSec })
   } catch (e) {
     console.error('study heartbeat error', e)
     return NextResponse.json({ error: 'Heartbeat failed' }, { status: 500 })
