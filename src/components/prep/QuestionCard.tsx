@@ -87,6 +87,15 @@ export default function QuestionCard({
 }) {
   const [open, setOpen] = useState(false)
   const [showSolution, setShowSolution] = useState(false)
+  const [recallMode, setRecallMode] = useState(false)
+  const [roughAnswer, setRoughAnswer] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    try {
+      return window.localStorage.getItem(`prepup_rough_${question.id}`) ?? ''
+    } catch {
+      return ''
+    }
+  })
   const [showCodeEditor, setShowCodeEditor] = useState(false)
   const [showNoteInput, setShowNoteInput] = useState(false)
   const [noteText, setNoteText] = useState('')
@@ -117,9 +126,23 @@ export default function QuestionCard({
     }
   }, [isDsa, question.question])
 
-  // Non-DSA questions reveal solution immediately when opened.
+  // Non-DSA questions reveal solution immediately when opened unless Recall Mode is enabled.
   // DSA questions require clicking the solution button.
-  const shouldShowSolution = !isDsa || showSolution
+  const shouldShowSolution = isDsa ? showSolution : (!recallMode || showSolution)
+
+  const updateRoughAnswer = (val: string) => {
+    setRoughAnswer(val)
+    if (typeof window === 'undefined') return
+    try {
+      if (val.trim()) {
+        window.localStorage.setItem(`prepup_rough_${question.id}`, val)
+      } else {
+        window.localStorage.removeItem(`prepup_rough_${question.id}`)
+      }
+    } catch {
+      /* ignore quota errors */
+    }
+  }
 
   const setStatus = (s: string) => {
     onProgressUpdate(question.id, status === s ? 'CLEAR' : s)
@@ -363,11 +386,40 @@ export default function QuestionCard({
                 </div>
               )}
 
-              {/* SOLUTION REVEAL & INLINE CODE EDITOR — sirf DSA & Problem Solving wale questions ke liye */}
-              {isDsa && (
+              {/* SOLUTION REVEAL & ACTIVE RECALL GATE */}
+              {(isDsa || recallMode) && (
                 <div className="space-y-3">
                   {!showSolution ? (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
+                      <div className="rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor={`rough-ans-${question.id}`}
+                            className="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Apna Rough Answer Likho (optional)
+                          </label>
+                          {roughAnswer.trim().length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => updateRoughAnswer('')}
+                              className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5"
+                            >
+                              <X className="h-3 w-3" /> Clear
+                            </button>
+                          )}
+                        </div>
+                        <textarea
+                          id={`rough-ans-${question.id}`}
+                          rows={3}
+                          value={roughAnswer}
+                          onChange={(e) => updateRoughAnswer(e.target.value)}
+                          placeholder="Solution dekhne se pehle 2-3 lines me apni approach ya key points likho... Phir side-by-side compare karo!"
+                          className="w-full rounded-lg border bg-background px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-400/50 resize-y"
+                        />
+                      </div>
+
                       <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => setShowSolution(true)}
@@ -375,18 +427,22 @@ export default function QuestionCard({
                         >
                           <Eye className="h-4 w-4" /> Direct Solution Dekho
                         </button>
-                        <button
-                          onClick={() => setShowCodeEditor((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 rounded-lg text-white text-xs font-bold px-4 py-2 transition-colors ${
-                            showCodeEditor ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-sky-600 hover:bg-sky-500'
-                          }`}
-                        >
-                          <Code2 className="h-4 w-4" />
-                          {showCodeEditor ? 'Code Editor Band Karo' : 'Code Likho / Run Karo'}
-                        </button>
+                        {isDsa && (
+                          <button
+                            onClick={() => setShowCodeEditor((v) => !v)}
+                            className={`inline-flex items-center gap-1.5 rounded-lg text-white text-xs font-bold px-4 py-2 transition-colors ${
+                              showCodeEditor ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-sky-600 hover:bg-sky-500'
+                            }`}
+                          >
+                            <Code2 className="h-4 w-4" />
+                            {showCodeEditor ? 'Code Editor Band Karo' : 'Code Likho / Run Karo'}
+                          </button>
+                        )}
                       </div>
                       <p className="text-[11px] text-muted-foreground">
-                        Pehle khud answer socho — phir solution dekho. Ya yahin inline code likhke stopwatch ke sath solve & submit karo (JS / Python / Java).
+                        {isDsa
+                          ? 'Pehle khud answer socho ya upar likho — phir solution ke saath side-by-side compare karo. Ya yahin inline code likhke stopwatch ke sath solve & submit karo.'
+                          : 'Pehle khud recall karke upar likho — phir Direct Solution Dekho dabake actual answer se compare karo.'}
                       </p>
                     </div>
                   ) : (
@@ -397,21 +453,23 @@ export default function QuestionCard({
                       >
                         <EyeOff className="h-3.5 w-3.5" /> Solution chhupao (khud recall karke check karo)
                       </button>
-                      <button
-                        onClick={() => setShowCodeEditor((v) => !v)}
-                        className={`inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold px-3 py-1.5 transition-colors ${
-                          showCodeEditor
-                            ? 'bg-zinc-200 dark:bg-zinc-800 text-foreground'
-                            : 'bg-sky-600 hover:bg-sky-500 text-white'
-                        }`}
-                      >
-                        <Code2 className="h-3.5 w-3.5" />
-                        {showCodeEditor ? 'Editor Band Karo' : 'Yahin Code Likho / Run Karo'}
-                      </button>
+                      {isDsa && (
+                        <button
+                          onClick={() => setShowCodeEditor((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold px-3 py-1.5 transition-colors ${
+                            showCodeEditor
+                              ? 'bg-zinc-200 dark:bg-zinc-800 text-foreground'
+                              : 'bg-sky-600 hover:bg-sky-500 text-white'
+                          }`}
+                        >
+                          <Code2 className="h-3.5 w-3.5" />
+                          {showCodeEditor ? 'Editor Band Karo' : 'Yahin Code Likho / Run Karo'}
+                        </button>
+                      )}
                     </div>
                   )}
 
-                  {showCodeEditor && (
+                  {isDsa && showCodeEditor && (
                     <InlineCodeWorkspace
                       questionId={question.id}
                       questionTitle={displayTitle}
@@ -433,22 +491,58 @@ export default function QuestionCard({
 
               {shouldShowSolution && (
                 <>
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-2">
-                  Answer
-                  {lang === 'hi' && question.answerHi && (
-                    <span className="normal-case tracking-normal rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 px-2 py-0.5 text-[10px] font-semibold">
-                      हिं Hinglish
-                    </span>
-                  )}
-                </h4>
-                <Highlightable
-                  questionId={question.id}
-                  field="answer"
-                  meta
-                >
-                  <RichContent content={pick(question.answer, question.answerHi)} className="text-foreground/90" />
-                </Highlightable>
+              <div className={roughAnswer.trim().length > 0 ? 'grid gap-4 md:grid-cols-2 items-start' : ''}>
+                {roughAnswer.trim().length > 0 && (
+                  <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                        <Pencil className="h-3.5 w-3.5" /> Aapka Rough Answer
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => updateRoughAnswer('')}
+                        className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5"
+                      >
+                        <X className="h-3 w-3" /> Clear
+                      </button>
+                    </div>
+                    <p className="text-xs sm:text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                      {roughAnswer}
+                    </p>
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                      {roughAnswer.trim().length > 0 ? 'Actual Solution' : 'Answer'}
+                      {lang === 'hi' && question.answerHi && (
+                        <span className="normal-case tracking-normal rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 px-2 py-0.5 text-[10px] font-semibold">
+                          हिं Hinglish
+                        </span>
+                      )}
+                    </h4>
+                    {!isDsa && !recallMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRecallMode(true)
+                          setShowSolution(false)
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 hover:underline"
+                      >
+                        <Pencil className="h-3 w-3" /> Khud Recall Karo
+                      </button>
+                    )}
+                  </div>
+                  <Highlightable
+                    questionId={question.id}
+                    field="answer"
+                    meta
+                  >
+                    <RichContent content={pick(question.answer, question.answerHi)} className="text-foreground/90" />
+                  </Highlightable>
+                </div>
               </div>
 
               {pick(question.explanation, question.explanationHi) && (
