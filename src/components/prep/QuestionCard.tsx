@@ -93,6 +93,7 @@ export default function QuestionCard({
 }) {
   const [open, setOpen] = useState(false)
   const [showSolution, setShowSolution] = useState(false)
+  const [showExplanation, setShowExplanation] = useState(false)
   const [recallMode, setRecallMode] = useState(false)
   const [roughAnswer, setRoughAnswer] = useState(() => {
     if (typeof window === 'undefined') return ''
@@ -497,6 +498,100 @@ export default function QuestionCard({
 
               {shouldShowSolution && (
                 <>
+              {isDsa && question.codeExample ? (
+                <>
+                  {/* DSA: Show ONLY Code Solution by default (side-by-side with Rough Answer if written) */}
+                  <div className={roughAnswer.trim().length > 0 ? 'grid gap-4 md:grid-cols-2 items-start' : ''}>
+                    {roughAnswer.trim().length > 0 && (
+                      <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 p-3.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                            <Pencil className="h-3.5 w-3.5" /> Aapka Rough Answer
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => updateRoughAnswer('')}
+                            className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5"
+                          >
+                            <X className="h-3 w-3" /> Clear
+                          </button>
+                        </div>
+                        <p className="text-xs sm:text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                          {roughAnswer}
+                        </p>
+                      </div>
+                    )}
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                          Code Solution
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => setShowExplanation((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            showExplanation
+                              ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700'
+                              : 'border-border bg-muted hover:bg-muted/80 text-foreground'
+                          }`}
+                        >
+                          <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                          {showExplanation ? 'Explanation Chhupao' : 'Explanation Dekho'}
+                        </button>
+                      </div>
+                      <CodeBlock code={question.codeExample} />
+                    </div>
+                  </div>
+
+                  {/* DSA Explanation (only shown when user clicks "Explanation Dekho") */}
+                  {showExplanation && (
+                    <div className="space-y-4 pt-2 border-t border-dashed">
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-2">
+                          Approach / Answer
+                          {lang === 'hi' && question.answerHi && (
+                            <span className="normal-case tracking-normal rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 px-2 py-0.5 text-[10px] font-semibold">
+                              हिं Hinglish
+                            </span>
+                          )}
+                        </h4>
+                        <Highlightable questionId={question.id} field="answer" meta>
+                          <RichContent content={pick(question.answer, question.answerHi)} className="text-foreground/90" />
+                        </Highlightable>
+                      </div>
+
+                      {pick(question.explanation, question.explanationHi) && (
+                        <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 p-3 sm:p-4">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">
+                            {lang === 'hi' && question.explanationHi ? 'Simple Samjhaana (Hinglish)' : 'Simple Explanation'}
+                          </h4>
+                          <Highlightable questionId={question.id} field="explanation">
+                            <RichContent
+                              content={pick(question.explanation, question.explanationHi)}
+                              className="text-amber-900 dark:text-amber-100/90"
+                            />
+                          </Highlightable>
+                        </div>
+                      )}
+
+                      {question.diagram && <DiagramBlock diagram={question.diagram} />}
+
+                      {question.memoryHook && (
+                        <div className="rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 p-3 sm:p-4">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-2 flex items-center gap-1.5">
+                            <Lightbulb className="h-3.5 w-3.5" />
+                            Memory Hook
+                          </h4>
+                          <p className="text-sm leading-relaxed text-sky-900 dark:text-sky-100/90 whitespace-pre-wrap">
+                            🧠 {question.memoryHook}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
               <div className={roughAnswer.trim().length > 0 ? 'grid gap-4 md:grid-cols-2 items-start' : ''}>
                 {roughAnswer.trim().length > 0 && (
                   <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 p-3.5 space-y-2">
@@ -571,6 +666,8 @@ export default function QuestionCard({
               {question.diagram && <DiagramBlock diagram={question.diagram} />}
                 </>
               )}
+                </>
+              )}
 
               {question.hint && (
                 <div className="rounded-lg bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/50 p-3 sm:p-4">
@@ -584,7 +681,7 @@ export default function QuestionCard({
                 </div>
               )}
 
-              {shouldShowSolution && (
+              {shouldShowSolution && !(isDsa && question.codeExample) && (
                 <>
               {question.memoryHook && (
                 <div className="rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 p-3 sm:p-4">
