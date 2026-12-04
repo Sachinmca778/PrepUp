@@ -311,7 +311,18 @@ export async function POST(req: NextRequest) {
     const kind = typeof body?.kind === 'string' && ['STUDY', 'UNPLANNED', 'REVISION'].includes(body.kind)
       ? body.kind
       : 'STUDY'
+    const refKey = typeof body?.refKey === 'string' ? body.refKey.trim().slice(0, 120) : ''
     const status = kind === 'UNPLANNED' ? 'DONE' : 'PENDING'
+
+    if (refKey) {
+      const existing = await db.planItem.findFirst({
+        where: { userId: user.id, date, refKey },
+        include: { topic: { select: { id: true, name: true, color: true, icon: true } } },
+      })
+      if (existing) {
+        return NextResponse.json({ ...existing, alreadyPlanned: true }, { status: 200 })
+      }
+    }
 
     const last = await db.planItem.findFirst({
       where: { userId: user.id, date },
@@ -329,6 +340,7 @@ export async function POST(req: NextRequest) {
         doneCount: kind === 'UNPLANNED' ? targetCount : 0,
         status,
         kind,
+        refKey,
         notes,
         position: (last?.position ?? 0) + 1,
         completedAt: kind === 'UNPLANNED' ? new Date() : null,

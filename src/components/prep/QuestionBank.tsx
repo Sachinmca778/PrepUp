@@ -54,7 +54,7 @@ export default function QuestionBank({
   initialSearch?: string
   onQuestionsChange: (q: Question[]) => void
   onRefresh: () => void
-  onProgressUpdate: (questionId: number, status: string) => void
+  onProgressUpdate: (questionId: number, status: string, confidence?: 'EASY' | 'MEDIUM' | 'HARD') => void
   onNoteAdded: (q: Question, note: Note) => void
   onNoteDeleted: (q: Question, noteId: number) => void
   onGoToTopics: () => void

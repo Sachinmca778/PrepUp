@@ -4,13 +4,19 @@ import { getSessionUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
+const CONFIDENCE_DAYS: Record<string, number> = {
+  EASY: 7,
+  MEDIUM: 3,
+  HARD: 1,
+}
+
 // POST — set / clear the current user's status for a question
 export async function POST(req: NextRequest) {
   try {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const { questionId, status } = await req.json()
+    const { questionId, status, confidence } = await req.json()
 
     if (!questionId || !['LEARNED', 'REVISE', 'BOOKMARK', 'CLEAR'].includes(status)) {
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 })
@@ -26,6 +32,8 @@ export async function POST(req: NextRequest) {
     })
 
     const now = new Date()
+    const days = typeof confidence === 'string' ? CONFIDENCE_DAYS[confidence.toUpperCase()] : undefined
+    const nextReviewAt = days ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000) : undefined
 
     if (existing) {
       const updated = await db.progress.update({
@@ -34,9 +42,15 @@ export async function POST(req: NextRequest) {
           status,
           lastReviewedAt: now,
           revisionCount: { increment: 1 },
+          ...(nextReviewAt ? { nextReviewAt } : {}),
         },
       })
-      return NextResponse.json({ ok: true, status: updated.status, lastReviewedAt: updated.lastReviewedAt })
+      return NextResponse.json({
+        ok: true,
+        status: updated.status,
+        lastReviewedAt: updated.lastReviewedAt,
+        nextReviewAt: updated.nextReviewAt,
+      })
     }
 
     const created = await db.progress.create({
@@ -45,9 +59,15 @@ export async function POST(req: NextRequest) {
         questionId: Number(questionId),
         status,
         lastReviewedAt: now,
+        ...(nextReviewAt ? { nextReviewAt } : {}),
       },
     })
-    return NextResponse.json({ ok: true, status: created.status, lastReviewedAt: created.lastReviewedAt })
+    return NextResponse.json({
+      ok: true,
+      status: created.status,
+      lastReviewedAt: created.lastReviewedAt,
+      nextReviewAt: created.nextReviewAt,
+    })
   } catch (e) {
     console.error('progress error', e)
     return NextResponse.json({ error: 'Failed to update progress' }, { status: 500 })

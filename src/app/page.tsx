@@ -560,8 +560,16 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     loadHighlights()
   }
 
-  const handleProgressUpdate = async (questionId: number, status: string) => {
+  const handleProgressUpdate = async (
+    questionId: number,
+    status: string,
+    confidence?: 'EASY' | 'MEDIUM' | 'HARD'
+  ) => {
     const nowIso = new Date().toISOString()
+    const confDays = confidence === 'EASY' ? 7 : confidence === 'MEDIUM' ? 3 : confidence === 'HARD' ? 1 : null
+    const optimisticNextReview = confDays
+      ? new Date(Date.now() + confDays * 24 * 60 * 60 * 1000).toISOString()
+      : null
     setQuestions((qs) =>
       qs.map((q) =>
         q.id === questionId
@@ -573,7 +581,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                   : {
                       status,
                       box: q.progress?.box ?? 0,
-                      nextReviewAt: q.progress?.nextReviewAt ?? null,
+                      nextReviewAt: optimisticNextReview ?? q.progress?.nextReviewAt ?? null,
                       lastReviewedAt: nowIso,
                       revisionCount: (q.progress?.revisionCount ?? 0) + 1,
                       correctCount: q.progress?.correctCount ?? 0,
@@ -587,15 +595,22 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       const res = await fetch('/api/progress', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ questionId, status }),
+        body: JSON.stringify({ questionId, status, ...(confidence ? { confidence } : {}) }),
       })
       if (!res.ok) throw new Error()
       const data = await res.json()
-      if (data?.lastReviewedAt) {
+      if (data?.lastReviewedAt || data?.nextReviewAt) {
         setQuestions((qs) =>
           qs.map((q) =>
             q.id === questionId && q.progress
-              ? { ...q, progress: { ...q.progress, lastReviewedAt: data.lastReviewedAt } }
+              ? {
+                  ...q,
+                  progress: {
+                    ...q.progress,
+                    ...(data.lastReviewedAt ? { lastReviewedAt: data.lastReviewedAt } : {}),
+                    ...(data.nextReviewAt ? { nextReviewAt: data.nextReviewAt } : {}),
+                  },
+                }
               : q
           )
         )
