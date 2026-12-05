@@ -269,7 +269,7 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
           </div>
           <div>
             <h2 className="font-bold text-lg leading-tight">Code Lab</h2>
-            <p className="text-xs text-muted-foreground">LeetCode-style practice — code likho, run karo, submit karo</p>
+            <p className="text-xs text-muted-foreground">LeetCode-style practice — write code, run tests, and submit</p>
           </div>
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -390,7 +390,7 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
                 {current.hint && (
                   <div>
                     <button onClick={() => setHintOpen(!hintOpen)} className="text-xs font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
-                      <Lightbulb className="h-3.5 w-3.5" /> {hintOpen ? 'Hint chhupao' : 'Hint dekho'}
+                      <Lightbulb className="h-3.5 w-3.5" /> {hintOpen ? 'Hide Hint' : 'Show Hint'}
                     </button>
                     {hintOpen && <p className="mt-1.5 text-xs bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-2.5">{current.hint}</p>}
                   </div>
@@ -421,7 +421,7 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                     </button>
-                    <span className="text-[10px] text-zinc-500 hidden sm:inline">{language === 'java' ? 'class Solution me method likho' : 'Ctrl+Enter = Run'}</span>
+                    <span className="text-[10px] text-zinc-500 hidden sm:inline">{language === 'java' ? 'Write method inside class Solution' : 'Ctrl+Enter = Run'}</span>
                   </div>
                 </div>
                 <div className="flex max-h-[320px] sm:max-h-[380px] overflow-hidden">
@@ -525,7 +525,7 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
                   </div>
                   {submitOut.ok && submitOut.xpGained ? (
                     <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                      <Trophy className="h-4 w-4 text-amber-500" /> First solve — +{submitOut.xpGained} XP! Profile aur Friends tab me dikhega.
+                      <Trophy className="h-4 w-4 text-amber-500" /> First solve — +{submitOut.xpGained} XP! Visible in Profile and Friends tabs.
                     </p>
                   ) : null}
                 </div>
@@ -534,8 +534,8 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
           ) : (
             <div className="rounded-2xl border border-dashed p-10 text-center">
               <p className="text-4xl mb-3">👨‍💻</p>
-              <p className="font-medium mb-1">Left se ek problem choose karo</p>
-              <p className="text-sm text-muted-foreground">Code likho → Run (custom args) → Submit (hidden test cases)</p>
+              <p className="font-medium mb-1">Choose a problem from the left panel</p>
+              <p className="text-sm text-muted-foreground">Write code → Run (custom args) → Submit (hidden test cases)</p>
             </div>
           )}
         </div>

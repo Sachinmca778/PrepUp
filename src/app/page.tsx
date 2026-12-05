@@ -264,8 +264,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       toast({
         title: isArchiving ? 'Topic archived' : 'Topic unarchived',
         description: isArchiving
-          ? 'Baad me padhne ke liye Archived section me move kar diya gaya.'
-          : 'Topic wapas active study me aa gaya.',
+          ? 'Moved to the Archived section for later study.'
+          : 'Topic restored to active study.',
       })
       try {
         await fetch('/api/settings', {
@@ -297,8 +297,8 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       toast({
         title: isArchiving ? 'Question archived' : 'Question unarchived',
         description: isArchiving
-          ? 'Archived filter me jaakar kabhi bhi unarchive kar sakte hain.'
-          : 'Question wapas active list me restore ho gaya.',
+          ? 'Open the Archived filter anytime to unarchive.'
+          : 'Question restored to your active list.',
       })
       try {
         await fetch('/api/settings', {
@@ -798,7 +798,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             {/* MY STUDY TRACK / TOPIC FILTER BUTTON */}
             <button
               onClick={() => setTrackDialogOpen(true)}
-              title="Apne padhne ke topics & modules choose ya add karein"
+              title="Choose or add topics and modules to study"
               className={`inline-flex items-center gap-1 rounded-full font-semibold px-2 sm:px-2.5 py-1 transition-colors border text-xs shrink-0 ${
                 myTopicIds
                   ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm hover:bg-emerald-500'

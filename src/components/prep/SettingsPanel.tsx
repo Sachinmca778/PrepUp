@@ -339,11 +339,11 @@ export default function SettingsPanel({
                     {visibleTopicsCount ?? myTopicIds.length}
                     {totalTopicsCount ? ` / ${totalTopicsCount}` : ''} topics
                   </strong>
-                  . Har login par sirf aapke selected topics hi dikhte hain.
+                  . Only your selected topics are shown on every login.
                 </span>
               ) : (
                 <span>
-                  Currently showing <strong>all topics</strong>. Apne role (Software / QA / DevOps) ke mutabik topics filter kar sakte hain.
+                  Currently showing <strong>all topics</strong>. Filter topics based on your role (Software / QA / DevOps).
                 </span>
               )}
             </div>
@@ -368,7 +368,7 @@ export default function SettingsPanel({
             <div>
               <p className="text-sm font-medium">Dark Mode</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Poori app ko dark ya light theme me switch karein.
+                Switch the entire application between dark and light theme.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -406,7 +406,7 @@ export default function SettingsPanel({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-xs text-muted-foreground">
-              Control karein ki kis user ko kaunse modules dikhne chahiye (e.g. kisi QA ya Backend user ke liye specific modules enable/disable karein).
+              Control which modules each user can access (e.g., enable or disable specific modules for a QA or Backend user).
             </p>
             {loadingAdminUsers ? (
               <p className="text-xs text-muted-foreground animate-pulse">Loading users…</p>

@@ -105,7 +105,7 @@ export default function ExternalStudyControls({
       })
       toast({
         title: `+${mins}m External Study Logged`,
-        description: `${awaySource.toUpperCase()} time aaj ke study total me add ho gaya.`,
+        description: `${awaySource.toUpperCase()} time has been added to today's study total.`,
       })
       setAwayPrompt(null)
     } catch {
@@ -131,7 +131,7 @@ export default function ExternalStudyControls({
       })
       toast({
         title: `+${mins}m Logged (${source.toUpperCase()})`,
-        description: 'Aapka external study time & timeline update ho gaya.',
+        description: 'Your external study time and timeline have been updated.',
       })
       onOpenChange(false)
     } catch {
@@ -155,10 +155,10 @@ export default function ExternalStudyControls({
               </div>
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  Welcome back! Aap {awayMins} min bahar the
+                  Welcome back! You were away for {awayMins} min
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  Kya bahar (ChatGPT / LeetCode / Docs) padhai kar rahe the?
+                  Were you studying externally (ChatGPT / LeetCode / Docs)?
                 </p>
               </div>
             </div>
@@ -207,7 +207,7 @@ export default function ExternalStudyControls({
               className="h-7 text-xs bg-sky-600 hover:bg-sky-500 text-white"
             >
               <Check className="h-3.5 w-3.5 mr-1" />
-              +{awayMins}m Log Karo
+              Log +{awayMins}m
             </Button>
           </div>
         </div>
@@ -224,7 +224,7 @@ export default function ExternalStudyControls({
           </DialogHeader>
           <form onSubmit={handleManualSubmit} className="space-y-4">
             <p className="text-xs text-muted-foreground">
-              ChatGPT, LeetCode, Docs ya Book se padha hua time yahan log karein — aapke Today / All-Time timer aur Study Timeline me add ho jayega.
+              Log time spent studying on ChatGPT, LeetCode, Docs, or Books — it will be added to your Today / All-Time timer and Study Timeline.
             </p>
 
             <div className="space-y-1.5">

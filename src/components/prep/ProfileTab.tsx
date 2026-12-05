@@ -145,7 +145,7 @@ export default function ProfileTab({ user }: { user: AuthUser }) {
       {/* STAT CARDS */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Total padhai', value: fmtDur(t?.totalSec ?? 0), icon: Clock, cls: 'from-violet-500 to-indigo-600' },
+          { label: 'Total study time', value: fmtDur(t?.totalSec ?? 0), icon: Clock, cls: 'from-violet-500 to-indigo-600' },
           { label: 'Aaj', value: fmtDur(t?.todaySec ?? 0), icon: CalendarCheck, cls: 'from-emerald-500 to-teal-600' },
           { label: 'Last 7 days', value: fmtDur(t?.weekSec ?? 0), icon: TrendingUp, cls: 'from-sky-500 to-blue-600' },
           { label: 'Active days', value: String(t?.activeDays ?? 0), icon: Flame, cls: 'from-rose-500 to-orange-600' },
@@ -164,7 +164,7 @@ export default function ProfileTab({ user }: { user: AuthUser }) {
       <div className="rounded-2xl border bg-card p-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-bold text-sm flex items-center gap-1.5">
-            <BarChart3 className="h-4 w-4 text-violet-500" /> Last 30 days — kitna padha
+            <BarChart3 className="h-4 w-4 text-violet-500" /> Last 30 days — study time
           </h3>
           {t && t.avgSecPerDay > 0 && (
             <span className="text-[11px] text-muted-foreground">avg {fmtDur(t.avgSecPerDay)}/day</span>
@@ -196,13 +196,13 @@ export default function ProfileTab({ user }: { user: AuthUser }) {
       {/* TOPIC-WISE TIME */}
       <div className="rounded-2xl border bg-card p-4">
         <h3 className="font-bold text-sm flex items-center gap-1.5 mb-3">
-          <BookOpen className="h-4 w-4 text-emerald-500" /> Kya kya padha — topic-wise time
+          <BookOpen className="h-4 w-4 text-emerald-500" /> Topic-wise study time
         </h3>
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading…</p>
         ) : !data?.byTopic.length ? (
           <p className="text-xs text-muted-foreground">
-            Abhi tak topic-wise time record nahi hua. Kisi topic ke Questions/MCQ/Cards kholo — time apne aap track hoga.
+            No topic-wise time recorded yet. Open Questions, MCQs, or Cards for any topic to start tracking automatically.
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -262,7 +262,7 @@ export default function ProfileTab({ user }: { user: AuthUser }) {
           {loading ? (
             <p className="text-xs text-muted-foreground animate-pulse">Loading…</p>
           ) : !data?.recentSessions.length ? (
-            <p className="text-xs text-muted-foreground">Abhi koi session nahi. Site par padhna shuru karo — time track hota rahega.</p>
+            <p className="text-xs text-muted-foreground">No study sessions yet. Start studying on the site to track your time.</p>
           ) : (
             <ul className="space-y-2">
               {data.recentSessions.slice(0, 6).map((s) => {

@@ -535,7 +535,7 @@ export default function QuestionBank({
                 ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                 : 'bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground'
             }`}
-            title="Jo questions padh liye hain unko chhupao (Exclude already learned)"
+            title="Hide questions already marked Learned (Exclude Learned)"
           >
             <EyeOff className="h-3.5 w-3.5" />
             <span>Exclude Learned</span>

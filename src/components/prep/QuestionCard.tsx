@@ -162,10 +162,10 @@ export default function QuestionCard({
     onProgressUpdate(question.id, 'LEARNED', level)
     const msg =
       level === 'EASY'
-        ? 'Next review 7 din baad schedule hua'
+        ? 'Next review scheduled in 7 days'
         : level === 'MEDIUM'
-          ? 'Next review 3 din baad schedule hua'
-          : 'Next review kal (1 day) schedule hua'
+          ? 'Next review scheduled in 3 days'
+          : 'Next review scheduled for tomorrow (1 day)'
     toast({ title: `Marked Learned (${level})`, description: msg })
   }
 
@@ -193,7 +193,7 @@ export default function QuestionCard({
       window.dispatchEvent(new Event('preppup-refresh'))
       toast({
         title: data.alreadyPlanned ? 'Already in Tomorrow’s Plan' : 'Added to Tomorrow’s Plan 📅',
-        description: `Kal (${tomorrowStr}) ke Study Planner me revision task add ho gaya.`,
+        description: `Revision task added to your Study Planner for ${tomorrowStr}.`,
       })
     } catch {
       toast({ title: 'Could not add to planner', variant: 'destructive' })
@@ -452,7 +452,7 @@ export default function QuestionCard({
                             className="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5"
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                            Apna Rough Answer Likho (optional)
+                            Write Your Rough Answer (optional)
                           </label>
                           {roughAnswer.trim().length > 0 && (
                             <button
@@ -469,7 +469,7 @@ export default function QuestionCard({
                           rows={3}
                           value={roughAnswer}
                           onChange={(e) => updateRoughAnswer(e.target.value)}
-                          placeholder="Solution dekhne se pehle 2-3 lines me apni approach ya key points likho... Phir side-by-side compare karo!"
+                          placeholder="Jot down your approach or key points in 2-3 lines before revealing the solution, then compare side-by-side!"
                           className="w-full rounded-lg border bg-background px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-400/50 resize-y"
                         />
                       </div>
@@ -479,7 +479,7 @@ export default function QuestionCard({
                           onClick={() => setShowSolution(true)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 transition-colors"
                         >
-                          <Eye className="h-4 w-4" /> Direct Solution Dekho
+                          <Eye className="h-4 w-4" /> Show Solution
                         </button>
                         {isDsa && (
                           <button
@@ -489,14 +489,14 @@ export default function QuestionCard({
                             }`}
                           >
                             <Code2 className="h-4 w-4" />
-                            {showCodeEditor ? 'Code Editor Band Karo' : 'Code Likho / Run Karo'}
+                            {showCodeEditor ? 'Close Code Editor' : 'Write & Run Code'}
                           </button>
                         )}
                       </div>
                       <p className="text-[11px] text-muted-foreground">
                         {isDsa
-                          ? 'Pehle khud answer socho ya upar likho — phir solution ke saath side-by-side compare karo. Ya yahin inline code likhke stopwatch ke sath solve & submit karo.'
-                          : 'Pehle khud recall karke upar likho — phir Direct Solution Dekho dabake actual answer se compare karo.'}
+                          ? 'Think or draft your approach above before revealing the solution, or write and submit code inline with the built-in stopwatch.'
+                          : 'Try recalling and writing your answer above, then click Show Solution to compare side-by-side.'}
                       </p>
                     </div>
                   ) : (
@@ -505,7 +505,7 @@ export default function QuestionCard({
                         onClick={() => setShowSolution(false)}
                         className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                       >
-                        <EyeOff className="h-3.5 w-3.5" /> Solution chhupao (khud recall karke check karo)
+                        <EyeOff className="h-3.5 w-3.5" /> Hide Solution (test recall)
                       </button>
                       {isDsa && (
                         <button
@@ -517,7 +517,7 @@ export default function QuestionCard({
                           }`}
                         >
                           <Code2 className="h-3.5 w-3.5" />
-                          {showCodeEditor ? 'Editor Band Karo' : 'Yahin Code Likho / Run Karo'}
+                          {showCodeEditor ? 'Close Editor' : 'Write & Run Code Here'}
                         </button>
                       )}
                     </div>
@@ -553,7 +553,7 @@ export default function QuestionCard({
                       <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 p-3.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-                            <Pencil className="h-3.5 w-3.5" /> Aapka Rough Answer
+                            <Pencil className="h-3.5 w-3.5" /> Your Rough Answer
                           </h4>
                           <button
                             type="button"
@@ -583,7 +583,7 @@ export default function QuestionCard({
                           }`}
                         >
                           <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
-                          {showExplanation ? 'Explanation Chhupao' : 'Explanation Dekho'}
+                          {showExplanation ? 'Hide Explanation' : 'Show Explanation'}
                         </button>
                       </div>
                       <CodeBlock code={question.codeExample} />
@@ -644,7 +644,7 @@ export default function QuestionCard({
                   <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 p-3.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-                        <Pencil className="h-3.5 w-3.5" /> Aapka Rough Answer
+                        <Pencil className="h-3.5 w-3.5" /> Your Rough Answer
                       </h4>
                       <button
                         type="button"
@@ -679,7 +679,7 @@ export default function QuestionCard({
                         }}
                         className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 hover:underline"
                       >
-                        <Pencil className="h-3 w-3" /> Khud Recall Karo
+                        <Pencil className="h-3 w-3" /> Practice Recall
                       </button>
                     )}
                   </div>
@@ -800,7 +800,7 @@ export default function QuestionCard({
                     }`}
                   >
                     <CalendarPlus className="h-3.5 w-3.5 mr-1" />
-                    {plannedTomorrow ? '✓ Kal ke Plan me Added' : 'Kal Revise Karo'}
+                    {plannedTomorrow ? '✓ Added to Tomorrow’s Plan' : 'Revise Tomorrow'}
                   </Button>
                 </div>
               )}

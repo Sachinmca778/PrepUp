@@ -58,7 +58,7 @@ function runProcess(
         let stderrMsg = String(stderr ?? '').slice(0, MAX_OUTPUT)
         if (err && !timedOut) {
           if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-            stderrMsg = `Runtime '${cmd}' environment me available nahi hai.\nServerless environment (jaise Vercel) par JavaScript natively supported hai.`
+            stderrMsg = `Runtime '${cmd}' is not available in this environment.\nJavaScript is natively supported on serverless environments (like Vercel).`
           } else {
             stderrMsg = String(err.message) + '\n' + stderrMsg
           }
@@ -101,7 +101,7 @@ const JS_HARNESS = (fn: string, testFile: string) => `
   if (typeof fn !== 'function' && typeof module !== 'undefined' && module.exports) fn = module.exports[${JSON.stringify(fn)}];
   var out = [];
   tests.forEach(function(t){
-    if (typeof fn !== 'function') { out.push({ ok:false, error:'Function "${fn}" not found — starter code change mat karo' }); return; }
+    if (typeof fn !== 'function') { out.push({ ok:false, error:'Function "${fn}" not found — do not rename the starter function' }); return; }
     try {
       var args = JSON.parse(JSON.stringify(t.args));
       var r = fn.apply(null, args);
@@ -124,7 +124,7 @@ for _name in (${JSON.stringify(snake(fn))}, ${JSON.stringify(fn)}):
 _out = []
 for _t in _tests:
     if not callable(_fn):
-        _out.append({'ok': False, 'error': 'Function "${snake(fn)}" not found — starter code change mat karo'})
+        _out.append({'ok': False, 'error': 'Function "${snake(fn)}" not found — do not rename the starter function'})
         break
     try:
         _r = _fn(*_t['args'])
@@ -177,7 +177,7 @@ public class Main {
     for (Method mm : cls.getDeclaredMethods()) {
       if (mm.getName().equals(FN)) { m = mm; break; }
     }
-    if (m == null) throw new RuntimeException("Method " + FN + "() not found in Solution — starter code change mat karo");
+    if (m == null) throw new RuntimeException("Method " + FN + "() not found in Solution — do not rename the starter method");
     Object inst = Modifier.isStatic(m.getModifiers()) ? null : cls.getDeclaredConstructor().newInstance();
     Type[] pt = m.getGenericParameterTypes();
     boolean first = true;
@@ -187,7 +187,7 @@ public class Main {
       if (!first) out.append(",");
       first = false;
       try {
-        if (args.size() != pt.length) throw new RuntimeException(args.size() + " args mile, " + pt.length + " chahiye");
+        if (args.size() != pt.length) throw new RuntimeException("Expected " + pt.length + " args, got " + args.size());
         Object[] c = new Object[args.size()];
         for (int i = 0; i < c.length; i++) c[i] = C.convert(args.get(i), pt[i]);
         m.setAccessible(true);
@@ -392,7 +392,7 @@ class C {
   }
   static Number num(Object v) throws Exception {
     if (v instanceof Number) return (Number) v;
-    throw new RuntimeException("number chahiye, mila: " + v);
+    throw new RuntimeException("Expected a number, got: " + v);
   }
 }
 `
@@ -506,11 +506,11 @@ export async function POST(req: NextRequest) {
     const language = String(body?.language ?? 'javascript')
     const code = String(body?.code ?? '')
     if (!LANGS.has(language)) return NextResponse.json({ error: 'Unsupported language' }, { status: 400 })
-    if (!code.trim()) return NextResponse.json({ error: 'Code likho pehle' }, { status: 400 })
+    if (!code.trim()) return NextResponse.json({ error: 'Please write some code first' }, { status: 400 })
     if (code.length > MAX_CODE) return NextResponse.json({ error: 'Code too long' }, { status: 400 })
     for (const rx of BLOCKED) {
       if (rx.test(code)) {
-        return NextResponse.json({ error: 'Yeh sandbox me allowed nahi hai (network/process access blocked)' }, { status: 400 })
+        return NextResponse.json({ error: 'Not allowed in sandbox (network/process access blocked)' }, { status: 400 })
       }
     }
 
@@ -572,8 +572,8 @@ export async function POST(req: NextRequest) {
             ok: false,
             mode: 'practice',
             stderr: isJava
-              ? renumberJavaStderr(res.stderr || 'Code compile nahi hua — class Solution me method likho', harnessLines)
-              : res.stderr || 'Code crash ho gaya',
+              ? renumberJavaStderr(res.stderr || 'Compilation failed — write your method inside class Solution', harnessLines)
+              : res.stderr || 'Execution crashed',
             timeMs: res.timeMs,
           })
         }
@@ -621,7 +621,7 @@ export async function POST(req: NextRequest) {
           ok: false,
           mode: 'submit',
           timedOut: true,
-          stderr: `Time limit exceeded (${Math.round(timeoutMs / 1000)}s) — infinite loop check karo`,
+          stderr: `Time limit exceeded (${Math.round(timeoutMs / 1000)}s) — check for an infinite loop`,
           results: [],
           passed: 0,
           total: tests.length,
@@ -635,8 +635,8 @@ export async function POST(req: NextRequest) {
           ok: false,
           mode: 'submit',
           stderr: isJava
-            ? renumberJavaStderr(res.stderr || 'Code compile nahi hua — class Solution me method likho', harnessLines)
-            : res.stderr || 'Code crash ho gaya (kuch bhi return nahi hua)',
+            ? renumberJavaStderr(res.stderr || 'Compilation failed — write your method inside class Solution', harnessLines)
+            : res.stderr || 'Execution crashed (no output returned)',
           results: [],
           passed: 0,
           total: tests.length,
@@ -651,7 +651,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           ok: false,
           mode: 'submit',
-          stderr: 'Result parse fail — function se normal value return karo',
+          stderr: 'Failed to parse result — ensure your function returns a standard value',
           results: [],
           passed: 0,
           total: tests.length,

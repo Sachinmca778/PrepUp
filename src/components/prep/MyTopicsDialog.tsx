@@ -165,7 +165,7 @@ export default function MyTopicsDialog({
     let payload: number[] | null = null
     if (mode === 'custom') {
       if (draftIds.size === 0) {
-        toast({ title: 'Kam se kam 1 topic select karein', variant: 'destructive' })
+        toast({ title: 'Please select at least 1 topic', variant: 'destructive' })
         return
       }
       payload = draftIds.size >= allTopics.length ? null : [...draftIds]
@@ -187,7 +187,7 @@ export default function MyTopicsDialog({
           ? `Study Track updated — ${saved.length} topics active 🎯`
           : 'Showing all topics & modules 🌐',
         description: saved
-          ? 'Ab app kholne par sirf aapke selected topics hi dikhenge. Kabhi bhi aur add kar sakte hain!'
+          ? 'Only your selected topics will be shown on startup. You can add or edit topics anytime!'
           : undefined,
       })
     } catch {
@@ -206,8 +206,8 @@ export default function MyTopicsDialog({
             My Study Track — Select Topics & Modules
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Apne role (Software / QA / DevOps) ke hisaab se sirf wahi topics choose karein jo aapko padhne hain.
-            Agli baar jab bhi open karenge, sirf wahi dikhenge — aur baad me kabhi bhi aur add kar sakte hain.
+            Select the topics you want to study based on your role (Software / QA / DevOps).
+            Next time you open the app, only those topics will appear — and you can add more anytime.
           </DialogDescription>
         </DialogHeader>
 

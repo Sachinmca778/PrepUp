@@ -99,7 +99,7 @@ export default function FriendsTab() {
           </div>
           <div>
             <h2 className="font-bold text-lg leading-tight">Friends & Comparison</h2>
-            <p className="text-xs text-muted-foreground">Sabhi PrepUp users ka padhai, plan completion aur XP — ek jagah</p>
+            <p className="text-xs text-muted-foreground">All PrepUp users&apos; study time, plan completion, and XP in one place</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -154,7 +154,7 @@ export default function FriendsTab() {
               <p className="mt-2 text-xs text-muted-foreground">
                 {me.weekSec >= avgWeek
                   ? `Aap average se ${fmtDur(me.weekSec - avgWeek)} aage ho 🎉`
-                  : `Average se ${fmtDur(Math.max(60, avgWeek - me.weekSec))} peeche ho — thoda aur padh lo!`}
+                  : `${fmtDur(Math.max(60, avgWeek - me.weekSec))} behind the group average — keep going!`}
               </p>
             </div>
           )}
@@ -243,7 +243,7 @@ export default function FriendsTab() {
 
           <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <ListChecks className="h-3.5 w-3.5" />
-            Yeh data server-side hai — kisi bhi device se login karo, same comparison dikhega. Study time tab khula hone par count hota hai.
+            This data is stored server-side — log in from any device to see the same comparison. Study time is tracked while the tab is open and active.
           </p>
         </>
       )}

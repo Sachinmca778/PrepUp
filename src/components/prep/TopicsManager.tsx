@@ -375,7 +375,7 @@ export default function TopicsManager({
               </h2>
               <p className="text-sm text-muted-foreground">
                 {myTopicIds && totalAllTopicsCount
-                  ? `Showing your ${topics.length} selected topics out of ${totalAllTopicsCount}. Kabhi bhi aur topics add karein!`
+                  ? `Showing your ${topics.length} selected topics out of ${totalAllTopicsCount}. Add or edit topics anytime!`
                   : 'Choose a track to dive into topics, practice interview questions & solve MCQs.'}
               </p>
             </div>
@@ -452,7 +452,7 @@ export default function TopicsManager({
               </div>
               {archivedTopics.length === 0 ? (
                 <div className="text-center py-14 rounded-xl border border-dashed text-muted-foreground text-sm">
-                  Koi archived topic nahi hai. Kisi bhi topic card par Archive icon dabakar usse baad me padhne ke liye yahan move kar sakte hain.
+                  No archived topics yet. Click the Archive icon on any topic card to move it here for later.
                 </div>
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">

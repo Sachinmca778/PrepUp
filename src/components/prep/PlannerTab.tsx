@@ -605,11 +605,11 @@ export default function PlannerTab({
             )}
           </div>
 
-          {/* Kab Kya Padha (Study Timeline) */}
+          {/* Study Timeline */}
           <div className="rounded-2xl border bg-card p-4 space-y-2.5">
             <h3 className="font-bold text-sm flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-sky-500" /> Kab Kya Padha (Study Timeline)
+                <Clock className="h-4 w-4 text-sky-500" /> Study Timeline (What &amp; When)
               </span>
               {daySessions.length > 0 && (
                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0">

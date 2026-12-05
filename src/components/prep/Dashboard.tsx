@@ -181,15 +181,15 @@ export default function Dashboard({
             <Filter className="h-4 w-4 text-emerald-600 shrink-0" />
             {myTopicIds ? (
               <span className="truncate">
-                <strong>My Study Track:</strong> Sirf aapke{' '}
+                <strong>My Study Track:</strong> Only your{' '}
                 <strong className="text-emerald-600 dark:text-emerald-400">
                   {visibleTopicsCount ?? myTopicIds.length}
                 </strong>
-                {totalTopicsCount ? ` / ${totalTopicsCount}` : ''} selected topics active hain
+                {totalTopicsCount ? ` / ${totalTopicsCount}` : ''} selected topics are active
               </span>
             ) : (
               <span className="text-muted-foreground truncate">
-                Sabhi topics dikh rahe hain — apna role (Software / QA / DevOps) ya topics choose karein
+                Showing all topics — choose your role (Software / QA / DevOps) or specific topics
               </span>
             )}
           </div>
