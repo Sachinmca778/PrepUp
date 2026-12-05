@@ -432,7 +432,7 @@ export default function QuestionCard({
           >
             <div className="px-4 sm:px-5 pb-5 space-y-4 border-t pt-4">
               {dsaStatement && (
-                <div className="rounded-lg bg-muted/60 border border-border/70 p-3 text-xs sm:text-sm text-foreground/90 leading-relaxed">
+                <div className="rounded-lg bg-muted/60 border border-border/70 p-3 text-xs sm:text-sm text-foreground/90 leading-relaxed whitespace-pre-line">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
                     Problem Statement
                   </span>
