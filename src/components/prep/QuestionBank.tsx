@@ -4,17 +4,20 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Search, Plus, RefreshCw, ListFilter, Upload, Tags, FileDown, ArrowUpDown, Star,
   BookOpenCheck, Repeat2, Code2, Clock, ChevronLeft, ChevronRight,
-  Calendar, CalendarSearch, EyeOff, X, Filter, Archive,
+  Calendar, CalendarSearch, EyeOff, X, Filter, Archive, Check, ChevronDown, FolderOpen,
 } from 'lucide-react'
 import { setStudyContext } from './study-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -82,6 +85,8 @@ export default function QuestionBank({
   const listTopRef = useRef<HTMLDivElement>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [topicPickerOpen, setTopicPickerOpen] = useState(false)
+  const [topicSearch, setTopicSearch] = useState('')
   const { toast } = useToast()
 
   // ---- topic reading marks (server-side, multi-device) ----
@@ -217,6 +222,42 @@ export default function QuestionBank({
     }
     return [...map.entries()]
   }, [topics])
+
+  const topicStatsMap = useMemo(() => {
+    const map = new Map<number, { total: number; learned: number; revise: number }>()
+    for (const q of questions) {
+      const s = map.get(q.topic.id) ?? { total: 0, learned: 0, revise: 0 }
+      s.total++
+      if (q.progress?.status === 'LEARNED') s.learned++
+      else if (q.progress?.status === 'REVISE') s.revise++
+      map.set(q.topic.id, s)
+    }
+    return map
+  }, [questions])
+
+  const totalLearnedAll = useMemo(
+    () => questions.filter((q) => q.progress?.status === 'LEARNED').length,
+    [questions]
+  )
+
+  const filteredTopicsByCategory = useMemo(() => {
+    const q = topicSearch.trim().toLowerCase()
+    if (!q) return topicsByCategory
+    return topicsByCategory
+      .map(([cat, list]) => {
+        const catMatches = cat.toLowerCase().includes(q)
+        const matching = catMatches
+          ? list
+          : list.filter((t) => t.name.toLowerCase().includes(q))
+        return [cat, matching] as [string, Topic[]]
+      })
+      .filter(([, list]) => list.length > 0)
+  }, [topicsByCategory, topicSearch])
+
+  const selectedTopicObj = useMemo(
+    () => (topic === 'all' ? null : topics.find((t) => String(t.id) === topic) ?? null),
+    [topics, topic]
+  )
 
   const archivedSet = useMemo(() => new Set(archivedQuestionIds), [archivedQuestionIds])
 
@@ -415,30 +456,202 @@ export default function QuestionBank({
     <div className="space-y-4 sm:space-y-5">
       {/* Filters */}
       <div className="rounded-xl border bg-card p-3 sm:p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search questions & answers..."
-              className="pl-9"
+              placeholder="Search questions, answers, or keywords..."
+              className="pl-9 pr-8"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-          <div className="flex gap-2">
+
+          {/* Searchable Topic Picker with Progress Signal */}
+          <Popover
+            open={topicPickerOpen}
+            onOpenChange={(o) => {
+              setTopicPickerOpen(o)
+              if (!o) setTopicSearch('')
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                role="combobox"
+                aria-expanded={topicPickerOpen}
+                className="w-full sm:w-[290px] justify-between h-9 px-3 text-sm font-normal bg-background"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <FolderOpen className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span className="truncate font-medium">
+                    {selectedTopicObj ? selectedTopicObj.name : 'All Topics'}
+                  </span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0 ml-2">
+                  {selectedTopicObj ? (() => {
+                    const st = topicStatsMap.get(selectedTopicObj.id)
+                    const learned = st?.learned ?? selectedTopicObj.learned ?? 0
+                    const total = st?.total ?? selectedTopicObj.totalQuestions
+                    const done = total > 0 && learned >= total
+                    return (
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                        done
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-muted text-muted-foreground'
+                      }`}>
+                        {learned}/{total}
+                      </span>
+                    )
+                  })() : (
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground tabular-nums">
+                      {totalLearnedAll}/{questions.length}
+                    </span>
+                  )}
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[330px] sm:w-[380px] p-0" align="start">
+              <div className="p-2 border-b bg-muted/20">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    value={topicSearch}
+                    onChange={(e) => setTopicSearch(e.target.value)}
+                    placeholder="Search topic (e.g. Redis, DSA, Spring, SQL)..."
+                    className="h-8 pl-8 pr-7 text-xs bg-background"
+                    autoFocus
+                  />
+                  {topicSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setTopicSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="max-h-[340px] overflow-y-auto p-1.5 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopic('all')
+                    setTopicPickerOpen(false)
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors text-left ${
+                    topic === 'all'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold'
+                      : 'hover:bg-muted/70'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Check className={`h-3.5 w-3.5 ${topic === 'all' ? 'opacity-100 text-emerald-600' : 'opacity-0'}`} />
+                    <span>All Topics ({topics.length})</span>
+                  </span>
+                  <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                    {totalLearnedAll}/{questions.length} read
+                  </span>
+                </button>
+
+                {filteredTopicsByCategory.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-6">
+                    No topics matched &quot;{topicSearch}&quot;
+                  </p>
+                ) : (
+                  filteredTopicsByCategory.map(([cat, list]) => (
+                    <div key={cat} className="pt-1.5">
+                      <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        {cat}
+                      </div>
+                      <div className="space-y-0.5">
+                        {list.map((t) => {
+                          const st = topicStatsMap.get(t.id)
+                          const learned = st?.learned ?? t.learned ?? 0
+                          const total = st?.total ?? t.totalQuestions
+                          const pct = total > 0 ? Math.round((learned / total) * 100) : 0
+                          const isDone = total > 0 && learned >= total
+                          const isSelected = String(t.id) === topic
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => {
+                                setTopic(String(t.id))
+                                setTopicPickerOpen(false)
+                              }}
+                              className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors text-left ${
+                                isSelected
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold'
+                                  : 'hover:bg-muted/70'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0 flex-1">
+                                <Check className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'opacity-100 text-emerald-600' : 'opacity-0'}`} />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate">{t.name}</div>
+                                  <div className="mt-1 h-1 w-full rounded-full bg-muted overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full transition-all ${
+                                        isDone ? 'bg-emerald-500' : 'bg-sky-500'
+                                      }`}
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                                    isDone
+                                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                      : learned > 0
+                                        ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                                        : 'bg-muted text-muted-foreground'
+                                  }`}
+                                >
+                                  {isDone ? `✓ ${learned}/${total}` : `${learned}/${total} read`}
+                                </span>
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <div className="flex gap-2 shrink-0">
             {canManage && (
-              <Button onClick={() => setAddOpen(true)} className="shrink-0" disabled={topics.length === 0}>
-                <Plus className="h-4 w-4 mr-1.5" /> Add
+              <Button onClick={() => setAddOpen(true)} size="sm" className="h-9 shrink-0" disabled={topics.length === 0}>
+                <Plus className="h-4 w-4 mr-1" /> Add
               </Button>
             )}
             {canManage && (
-              <Button variant="outline" onClick={() => setImportOpen(true)} className="shrink-0">
-                <Upload className="h-4 w-4 mr-1.5" /> Import
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)} className="h-9 shrink-0">
+                <Upload className="h-4 w-4 mr-1" /> Import
               </Button>
             )}
             <Button
               variant="outline"
-              className="shrink-0"
+              size="sm"
+              className="h-9 shrink-0"
               title="Download your bank as CSV — opens in Excel, imports into Anki"
               onClick={async () => {
                 try {
@@ -456,36 +669,73 @@ export default function QuestionBank({
                 }
               }}
             >
-              <FileDown className="h-4 w-4 mr-1.5" /> CSV
+              <FileDown className="h-4 w-4 mr-1" /> CSV
             </Button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ListFilter className="hidden sm:block h-4 w-4 text-muted-foreground" />
-          <Select value={topic} onValueChange={setTopic}>
-            <SelectTrigger className="w-full sm:w-[200px] h-9 text-sm">
-              <SelectValue placeholder="Topic" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Topics</SelectItem>
-              {topicsByCategory.map(([cat, list]) => (
-                <SelectGroup key={cat}>
-                  <SelectLabel className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                    {cat}
-                  </SelectLabel>
-                  {list.map((t) => (
-                    <SelectItem key={t.id} value={String(t.id)} className="text-[13px]">
-                      {t.name} ({t.totalQuestions})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
+        {/* Status Quick Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ['all', 'All'],
+              ['none', 'New'],
+              ['LEARNED', '✓ Learned'],
+              ['REVISE', '↻ Revise'],
+              ['BOOKMARK', '★ Saved'],
+              ['unlearned', 'Not Learned'],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setStatusFilter(val)}
+              className={`h-7 px-2.5 rounded-full text-xs font-medium transition-colors border ${
+                statusFilter === val
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                  : 'bg-muted/40 border-border/80 text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
 
+          {onToggleArchiveQuestion && (
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === 'ARCHIVED' ? 'all' : 'ARCHIVED')}
+              className={`h-7 px-2.5 rounded-full text-xs font-medium transition-colors border inline-flex items-center gap-1 ${
+                statusFilter === 'ARCHIVED'
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                  : 'bg-muted/40 border-border/80 text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+              title="Show archived questions to review or unarchive"
+            >
+              <Archive className="h-3 w-3" />
+              Archived ({archivedQuestions.length})
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setExcludeLearned(!excludeLearned)}
+            className={`h-7 px-2.5 rounded-full text-xs font-medium transition-colors border inline-flex items-center gap-1 ml-auto ${
+              excludeLearned
+                ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                : 'bg-muted/40 border-border/80 text-muted-foreground hover:bg-muted hover:text-foreground'
+            }`}
+            title="Hide questions already marked Learned (Exclude Learned)"
+          >
+            <EyeOff className="h-3 w-3" />
+            <span>Exclude Learned</span>
+          </button>
+        </div>
+
+        {/* Secondary Filters */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/60">
+          <ListFilter className="hidden sm:block h-3.5 w-3.5 text-muted-foreground shrink-0" />
           <Select value={difficulty} onValueChange={setDifficulty}>
-            <SelectTrigger className="flex-1 min-w-[120px] sm:flex-none sm:w-[120px] h-9 text-sm">
+            <SelectTrigger className="flex-1 min-w-[115px] sm:flex-none sm:w-[125px] h-8 text-xs">
               <SelectValue placeholder="Difficulty" />
             </SelectTrigger>
             <SelectContent>
@@ -495,51 +745,6 @@ export default function QuestionBank({
               <SelectItem value="HARD">Hard</SelectItem>
             </SelectContent>
           </Select>
-
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="flex-1 min-w-[130px] sm:flex-none sm:w-[135px] h-9 text-sm">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="LEARNED">✓ Learned</SelectItem>
-              <SelectItem value="unlearned">🚫 Not Learned yet</SelectItem>
-              <SelectItem value="REVISE">↻ Revise</SelectItem>
-              <SelectItem value="BOOKMARK">★ Saved</SelectItem>
-              <SelectItem value="none">○ New (Unseen)</SelectItem>
-              <SelectItem value="ARCHIVED">📦 Archived ({archivedQuestions.length})</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {onToggleArchiveQuestion && (
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === 'ARCHIVED' ? 'all' : 'ARCHIVED')}
-              className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all border flex items-center gap-1.5 shrink-0 ${
-                statusFilter === 'ARCHIVED'
-                  ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                  : 'bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground'
-              }`}
-              title="Show archived questions to review or unarchive"
-            >
-              <Archive className="h-3.5 w-3.5" />
-              Archived ({archivedQuestions.length})
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setExcludeLearned(!excludeLearned)}
-            className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all border flex items-center gap-1.5 shrink-0 ${
-              excludeLearned
-                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                : 'bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground'
-            }`}
-            title="Hide questions already marked Learned (Exclude Learned)"
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-            <span>Exclude Learned</span>
-          </button>
 
           <Select value={dateFilter} onValueChange={(v: any) => setDateFilter(v)}>
             <SelectTrigger className="w-[155px] sm:w-[175px] h-9 text-xs sm:text-sm">
