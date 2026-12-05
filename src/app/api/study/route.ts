@@ -8,9 +8,11 @@ export const dynamic = 'force-dynamic'
 const ALLOWED_SOURCES = new Set([
   'dashboard', 'topics', 'questions', 'study', 'cards', 'mcq', 'sql',
   'code', 'games', 'friends', 'insights', 'notes', 'planner', 'profile', 'settings',
+  'chatgpt', 'leetcode', 'docs', 'video', 'book', 'external',
 ])
 
 const MAX_HEARTBEAT_SEC = 120
+const MAX_MANUAL_SEC = 7200 // 2 hours max per manual/external log
 const JITTER_GRACE_SEC = 1
 
 /**
@@ -27,12 +29,18 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null)
     if (!body) return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
 
-    const sid = typeof body.sid === 'string' ? body.sid.slice(0, 64) : ''
+    const isManual = body.manual === true
+    const sid = typeof body.sid === 'string' && body.sid.trim()
+      ? body.sid.slice(0, 64)
+      : isManual
+        ? `manual-${Date.now()}`
+        : ''
     if (!sid) return NextResponse.json({ error: 'sid required' }, { status: 400 })
 
-    const rawAddSec = Math.max(0, Math.min(MAX_HEARTBEAT_SEC, Math.floor(Number(body.addSec) || 0)))
+    const capSec = isManual ? MAX_MANUAL_SEC : MAX_HEARTBEAT_SEC
+    const rawAddSec = Math.max(0, Math.min(capSec, Math.floor(Number(body.addSec) || 0)))
     if (rawAddSec <= 0) {
-      return NextResponse.json({ ok: true, durationSec: 0, skipped: true })
+      return NextResponse.json({ ok: true, durationSec: 0, addedSec: 0, skipped: true })
     }
 
     const source = ALLOWED_SOURCES.has(body.source) ? body.source : 'APP'
@@ -58,10 +66,9 @@ export async function POST(req: NextRequest) {
       }),
     ])
 
-    // Anti-overcount wall-clock cap: across all tabs/devices, a user cannot gain
-    // more study seconds than real elapsed wall-clock time since their last heartbeat
+    // Anti-overcount wall-clock cap for automatic heartbeats (skipped for explicit manual/external logs)
     let addSec = rawAddSec
-    if (latestSession?.endedAt) {
+    if (!isManual && latestSession?.endedAt) {
       const elapsedSec = Math.max(0, Math.floor((now.getTime() - latestSession.endedAt.getTime()) / 1000))
       if (elapsedSec < MAX_HEARTBEAT_SEC) {
         addSec = Math.min(rawAddSec, elapsedSec + JITTER_GRACE_SEC)

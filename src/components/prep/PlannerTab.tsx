@@ -559,6 +559,16 @@ export default function PlannerTab({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="h-7 text-xs px-2 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                  onClick={() => window.dispatchEvent(new Event('preppup-open-log-study'))}
+                  title="Log external study time (ChatGPT, LeetCode, Docs, Video)"
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  Log Time
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
                   disabled={syncing}
                   onClick={syncActivity}

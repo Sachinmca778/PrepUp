@@ -26,6 +26,7 @@ import {
   Clock,
   Sun,
   Moon,
+  Plus,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -54,6 +55,7 @@ import ProfileTab from '@/components/prep/ProfileTab'
 import CodeLab from '@/components/prep/CodeLab'
 import FriendsTab from '@/components/prep/FriendsTab'
 import StudyTracker from '@/components/prep/StudyTracker'
+import ExternalStudyControls from '@/components/prep/ExternalStudyControls'
 import MyTopicsDialog from '@/components/prep/MyTopicsDialog'
 import { LangProvider, useLang } from '@/components/prep/lang'
 import BottomNav from '@/components/prep/BottomNav'
@@ -137,6 +139,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [mcqTopic, setMcqTopic] = useState('all')
   const [codeLabTarget, setCodeLabTarget] = useState<{ tag?: string; slug?: string }>({})
   const [trackDialogOpen, setTrackDialogOpen] = useState(false)
+  const [logStudyOpen, setLogStudyOpen] = useState(false)
   const [pendingStudySec, setPendingStudySec] = useState(0)
   const [flushedStudyDelta, setFlushedStudyDelta] = useState(0)
   const [myTopicIds, setMyTopicIds] = useState<number[] | null>(() => {
@@ -756,29 +759,39 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               </span>
             )}
             {stats && (
-              <button
-                onClick={() => setActiveTab('profile')}
-                title={`Today: ${fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} · All Time: ${fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} (Click for full breakdown)`}
-                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-2 sm:px-3 py-1 transition-colors shrink-0"
-              >
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                </span>
-                <Clock className="hidden sm:inline h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                <span className="inline-flex items-center gap-1">
-                  <span className="hidden sm:inline text-[10px] uppercase tracking-wide opacity-75 font-semibold">Today</span>
-                  <span className="font-mono font-bold tabular-nums text-[11px] sm:text-xs">
-                    {fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
+              <div className="inline-flex items-center shrink-0">
+                <button
+                  onClick={() => setActiveTab('profile')}
+                  title={`Today: ${fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} · All Time: ${fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} (Click for full breakdown)`}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 rounded-l-full border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-2 sm:px-3 py-1 transition-colors"
+                >
+                  <span className="relative flex h-2 w-2 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                   </span>
-                </span>
-                <span className="hidden lg:inline-flex items-center gap-1 pl-2 border-l border-sky-300 dark:border-sky-700">
-                  <span className="text-[10px] uppercase tracking-wide opacity-75 font-semibold">All Time</span>
-                  <span className="font-mono font-semibold tabular-nums text-xs">
-                    {fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
+                  <Clock className="hidden sm:inline h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                  <span className="inline-flex items-center gap-1">
+                    <span className="hidden sm:inline text-[10px] uppercase tracking-wide opacity-75 font-semibold">Today</span>
+                    <span className="font-mono font-bold tabular-nums text-[11px] sm:text-xs">
+                      {fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
+                    </span>
                   </span>
-                </span>
-              </button>
+                  <span className="hidden lg:inline-flex items-center gap-1 pl-2 border-l border-sky-300 dark:border-sky-700">
+                    <span className="text-[10px] uppercase tracking-wide opacity-75 font-semibold">All Time</span>
+                    <span className="font-mono font-semibold tabular-nums text-xs">
+                      {fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  onClick={() => setLogStudyOpen(true)}
+                  title="Log external study time (ChatGPT / LeetCode / Docs)"
+                  aria-label="Log external study time"
+                  className="inline-flex items-center justify-center rounded-r-full border border-l-0 border-sky-200 dark:border-sky-800/80 bg-sky-100/80 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 hover:bg-sky-200 dark:hover:bg-sky-800/80 px-1.5 py-1 transition-colors h-[26px] sm:h-[28px]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )}
             <span className="hidden md:inline text-muted-foreground">{visibleQuestions.length} Q</span>
 
@@ -1130,6 +1143,13 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           onSaved={handleMyTopicsSaved}
         />
       )}
+
+      <ExternalStudyControls
+        topics={visibleTopics}
+        open={logStudyOpen}
+        onOpenChange={setLogStudyOpen}
+        onLogged={loadStats}
+      />
 
       {/* FOOTER */}
       <footer className="border-t bg-background mt-auto pb-20 sm:pb-0">

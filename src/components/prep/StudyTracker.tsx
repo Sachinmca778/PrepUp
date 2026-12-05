@@ -42,6 +42,7 @@ export default function StudyTracker({ source }: { source: string }) {
   })
   const lastTickRef = useRef<number>(Date.now())
   const lastActivityRef = useRef<number>(Date.now())
+  const hiddenAtRef = useRef<number | null>(null)
   const sourceRef = useRef(source)
 
   // --- cross-tab single-active-leader lock ---
@@ -188,7 +189,23 @@ export default function StudyTracker({ source }: { source: string }) {
       lastTickRef.current = now
       if (document.visibilityState === 'visible') {
         markActivity(true)
+        if (hiddenAtRef.current !== null) {
+          const awaySec = Math.floor((now - hiddenAtRef.current) / 1000)
+          hiddenAtRef.current = null
+          if (awaySec >= 120 && awaySec <= 7200) {
+            window.dispatchEvent(
+              new CustomEvent('preppup-away-return', {
+                detail: {
+                  awaySec,
+                  topicId: segRef.current.topicId,
+                  source: segRef.current.source,
+                },
+              })
+            )
+          }
+        }
       } else {
+        hiddenAtRef.current = now
         flush()
         releaseLock()
       }
