@@ -12,6 +12,8 @@ import { s9 } from './s9'
 import { s10 } from './s10'
 // NeetCode 150 DSA content (Java solutions, dry runs, Hinglish)
 import { dsaBasics } from './dsaBasics'
+import { dsaInterview1 } from './dsaInterview1'
+import { dsaInterview2 } from './dsaInterview2'
 import { dsa1 } from './dsa1'
 import { dsa2 } from './dsa2'
 import { dsa3 } from './dsa3'
@@ -61,7 +63,7 @@ export const springBootContent: SeedTopic[] = [...s1, ...s2, ...s3, ...s4, ...s5
 )
 
 export const dsaContent: SeedTopic[] = [
-  ...dsaBasics, ...dsa1, ...dsa2, ...dsa3, ...dsa4, ...dsa5, ...dsa6, ...dsa7, ...dsa8, ...dsa9, ...dsa10, ...dsa11,
+  ...dsaBasics, ...dsa1, ...dsa2, ...dsa3, ...dsa4, ...dsa5, ...dsa6, ...dsa7, ...dsa8, ...dsa9, ...dsa10, ...dsa11, ...dsaInterview1, ...dsaInterview2,
 ].map((t) => ({ ...t, category: CATEGORY_DSA }))
 
 const qaExtraMaps: Record<string, SeedQuestion[]>[] = [qa9, qa10, qa11, qa12, qa13]
