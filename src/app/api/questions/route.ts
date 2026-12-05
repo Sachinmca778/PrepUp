@@ -7,7 +7,6 @@ export const dynamic = 'force-dynamic'
 
 const questionInclude = {
   topic: { select: { id: true, name: true, color: true, icon: true, category: true } },
-  notes: { orderBy: { createdAt: 'desc' as const } },
 }
 
 export async function GET(req: NextRequest) {
@@ -25,20 +24,35 @@ export async function GET(req: NextRequest) {
       : Math.min(1000, Math.max(1, parseInt(sp.get('limit') ?? '100', 10) || 100))
     const after = Math.max(0, parseInt(sp.get('after') ?? '0', 10) || 0)
 
-    const questions = await db.question.findMany({
-      where: after > 0 ? { id: { gt: after } } : undefined,
-      orderBy: { id: 'asc' },
-      take: limit,
-      include: { ...questionInclude, notes: { where: { userId: user.id }, orderBy: { createdAt: 'desc' as const } } },
-    })
-    const progressRows = await db.progress.findMany({
-      where: { userId: user.id, questionId: { in: questions.map((q) => q.id) } },
-    })
+    const [questions, progressRows, noteRows] = await Promise.all([
+      db.question.findMany({
+        where: after > 0 ? { id: { gt: after } } : undefined,
+        orderBy: { id: 'asc' },
+        take: limit,
+        include: questionInclude,
+      }),
+      db.progress.findMany({
+        where: { userId: user.id },
+      }),
+      db.note.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ])
+
     const progressByQ = new Map(progressRows.map((p) => [p.questionId, p]))
+    const notesByQ = new Map<number, typeof noteRows>()
+    for (const n of noteRows) {
+      const list = notesByQ.get(n.questionId)
+      if (list) list.push(n)
+      else notesByQ.set(n.questionId, [n])
+    }
+
     const merged = questions.map((q) => {
       const p = progressByQ.get(q.id)
       return {
         ...q,
+        notes: notesByQ.get(q.id) ?? [],
         progress: p
           ? {
               status: p.status,

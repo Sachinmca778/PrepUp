@@ -46,6 +46,9 @@ model Topic {
   studySessions StudySession[]
   planItems     PlanItem[]
   topicReads    TopicRead[]
+
+  @@index([order, id])
+  @@index([category])
 }
 
 model Question {
@@ -69,6 +72,8 @@ model Question {
   notes         Note[]
   highlights    Highlight[]
   reviewLogs    ReviewLog[]
+
+  @@index([topicId])
 }
 
 model McqQuestion {
@@ -104,6 +109,7 @@ model Highlight {
 
   @@index([questionId])
   @@index([userId])
+  @@index([userId, questionId])
 }
 
 model Progress {
@@ -124,6 +130,8 @@ model Progress {
   @@unique([userId, questionId])
   @@index([userId])
   @@index([questionId])
+  @@index([userId, status])
+  @@index([userId, nextReviewAt])
 }
 
 model Note {
@@ -137,6 +145,8 @@ model Note {
 
   @@index([userId])
   @@index([questionId])
+  @@index([userId, questionId])
+  @@index([userId, createdAt])
 }
 
 model QuizAttempt {
@@ -152,6 +162,7 @@ model QuizAttempt {
   createdAt      DateTime @default(now())
 
   @@index([userId])
+  @@index([userId, createdAt])
 }
 
 model StudyLog {
@@ -190,6 +201,7 @@ model ReviewLog {
   @@index([reviewedAt])
   @@index([questionId])
   @@index([userId])
+  @@index([userId, questionId])
 }
 
 model GameResult {
@@ -204,6 +216,7 @@ model GameResult {
   createdAt      DateTime @default(now())
 
   @@index([userId])
+  @@index([userId, createdAt])
 }
 
 model StudySession {
@@ -221,6 +234,8 @@ model StudySession {
 
   @@index([userId, date])
   @@index([userId, sid])
+  @@index([userId, endedAt])
+  @@index([userId, startedAt])
 }
 
 model PlanItem {
@@ -292,6 +307,7 @@ model CodeSolve {
 
   @@unique([userId, problemId])
   @@index([userId])
+  @@index([userId, solvedAt])
 }
 
 model DayReview {

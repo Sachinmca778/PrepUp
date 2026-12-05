@@ -102,13 +102,30 @@ function getInitialTab(): string {
 
 function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<string>(getInitialTab)
-  const [topics, setTopics] = useState<Topic[]>([])
+  const [topics, setTopics] = useState<Topic[]>(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      const raw = sessionStorage.getItem(`prepup_cached_topics_${user.id}`)
+      const parsed = raw ? JSON.parse(raw) : null
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  })
   const [questions, setQuestions] = useState<Question[]>([])
-  const [stats, setStats] = useState<Stats | null>(null)
+  const [stats, setStats] = useState<Stats | null>(() => {
+    if (typeof window === 'undefined') return null
+    try {
+      const raw = sessionStorage.getItem(`prepup_cached_stats_${user.id}`)
+      return raw ? (JSON.parse(raw) as Stats) : null
+    } catch {
+      return null
+    }
+  })
   const [notes, setNotes] = useState<Note[]>([])
   const [highlights, setHighlights] = useState<HighlightNote[]>([])
   const [loadingQuestions, setLoadingQuestions] = useState(true)
-  const [loadingTopics, setLoadingTopics] = useState(true)
+  const [loadingTopics, setLoadingTopics] = useState(() => topics.length === 0)
   const [loadingNotes, setLoadingNotes] = useState(true)
   const [topicFilter, setTopicFilter] = useState(() => {
     if (typeof window === 'undefined') return 'all'
@@ -359,13 +376,21 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     try {
       const res = await fetch('/api/topics')
       if (!res.ok) throw new Error()
-      setTopics(await res.json())
+      const data = await res.json()
+      setTopics(data)
+      if (typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem(`prepup_cached_topics_${user.id}`, JSON.stringify(data))
+        } catch {
+          /* ignore */
+        }
+      }
     } catch {
       /* silent */
     } finally {
       setLoadingTopics(false)
     }
-  }, [])
+  }, [user.id])
 
   const loadQuestions = useCallback(async () => {
     // The question bank is 1000+ cards (~3.8 MB JSON).
@@ -449,12 +474,20 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     try {
       const res = await fetch('/api/stats')
       if (!res.ok) throw new Error()
-      setStats(await res.json())
+      const data = await res.json()
+      setStats(data)
       setFlushedStudyDelta(0)
+      if (typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem(`prepup_cached_stats_${user.id}`, JSON.stringify(data))
+        } catch {
+          /* ignore */
+        }
+      }
     } catch {
       /* silent */
     }
-  }, [])
+  }, [user.id])
 
   const loadNotes = useCallback(async () => {
     try {
@@ -667,29 +700,29 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-hidden">
       {/* Silent study-time tracker (heartbeats while the tab is visible) */}
       <StudyTracker source={activeTab} />
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
-              <BrainCircuit className="h-5 w-5" />
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 min-h-14 sm:h-16 py-1.5 sm:py-0 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
+              <BrainCircuit className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-base sm:text-lg leading-tight">PrepUp</h1>
-              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+              <h1 className="font-bold text-sm sm:text-lg leading-tight truncate">PrepUp</h1>
+              <p className="hidden sm:block text-[11px] sm:text-xs text-muted-foreground truncate">
                 Your topics · Your questions · Smart revision
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
             <button
               onClick={toggleTheme}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label="Toggle dark mode"
-              className="inline-flex items-center justify-center rounded-full border border-border bg-muted text-foreground hover:bg-muted/80 h-7 w-7 transition-colors"
+              className="inline-flex items-center justify-center rounded-full border border-border bg-muted text-foreground hover:bg-muted/80 h-7 w-7 transition-colors shrink-0"
             >
               {theme === 'dark' ? (
                 <Sun className="h-3.5 w-3.5 text-amber-400" />
@@ -700,23 +733,24 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             <button
               onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
               title={lang === 'en' ? 'Switch to Hinglish' : 'Switch to English'}
-              className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border ${
+              className={`inline-flex items-center gap-1 rounded-full font-semibold px-2 sm:px-2.5 py-1 transition-colors border shrink-0 ${
                 lang === 'hi'
                   ? 'bg-violet-600 text-white border-violet-600'
                   : 'bg-muted text-foreground border-border hover:border-violet-400'
               }`}
             >
               <Languages className="h-3.5 w-3.5" />
-              {lang === 'hi' ? 'हिं Hinglish' : 'EN'}
+              <span className="hidden sm:inline">{lang === 'hi' ? 'हिं Hinglish' : 'EN'}</span>
+              <span className="sm:hidden">{lang === 'hi' ? 'हिं' : 'EN'}</span>
             </button>
             {stats && stats.streak > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold px-2.5 py-1">
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold px-2.5 py-1">
                 <Flame className="h-3.5 w-3.5" />
                 {stats.streak}
               </span>
             )}
             {stats && stats.level && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold px-2.5 py-1">
+              <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold px-2.5 py-1">
                 <Sparkles className="h-3.5 w-3.5" />
                 Lv {stats.level.level} · {stats.xp} XP
               </span>
@@ -725,16 +759,16 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               <button
                 onClick={() => setActiveTab('profile')}
                 title={`Today: ${fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} · All Time: ${fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)} (Click for full breakdown)`}
-                className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-3 py-1 transition-colors"
+                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-2 sm:px-3 py-1 transition-colors shrink-0"
               >
                 <span className="relative flex h-2 w-2 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                 </span>
-                <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <Clock className="hidden sm:inline h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                 <span className="inline-flex items-center gap-1">
-                  <span className="text-[10px] uppercase tracking-wide opacity-75 font-semibold">Today</span>
-                  <span className="font-mono font-bold tabular-nums text-xs">
+                  <span className="hidden sm:inline text-[10px] uppercase tracking-wide opacity-75 font-semibold">Today</span>
+                  <span className="font-mono font-bold tabular-nums text-[11px] sm:text-xs">
                     {fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
                   </span>
                 </span>
@@ -752,7 +786,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             <button
               onClick={() => setTrackDialogOpen(true)}
               title="Apne padhne ke topics & modules choose ya add karein"
-              className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border text-xs ${
+              className={`inline-flex items-center gap-1 rounded-full font-semibold px-2 sm:px-2.5 py-1 transition-colors border text-xs shrink-0 ${
                 myTopicIds
                   ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm hover:bg-emerald-500'
                   : 'bg-muted text-foreground border-border hover:border-emerald-400 hover:text-emerald-600'
@@ -762,7 +796,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               <span className="hidden sm:inline">
                 {myTopicIds ? `My Track (${visibleTopics.length}/${topics.length})` : 'My Track'}
               </span>
-              {myTopicIds && <span className="sm:hidden">{visibleTopics.length}</span>}
+              {myTopicIds && <span className="sm:hidden text-[11px]">{visibleTopics.length}</span>}
             </button>
 
             {/* QUICK PLANNER BUTTON (DESKTOP HEADER) */}
@@ -812,10 +846,29 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             </DropdownMenu>
           </div>
         </div>
+        {stats && (
+          <div className="sm:hidden border-t border-border/50 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] bg-muted/20">
+            <div className="flex items-center gap-1.5">
+              {stats.streak > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold px-2 py-0.5">
+                  <Flame className="h-3 w-3" /> {stats.streak}d
+                </span>
+              )}
+              {stats.level && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold px-2 py-0.5">
+                  <Sparkles className="h-3 w-3" /> Lv {stats.level.level} · {stats.xp} XP
+                </span>
+              )}
+            </div>
+            <span className="font-mono text-muted-foreground tabular-nums">
+              All: {fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
+            </span>
+          </div>
+        )}
       </header>
 
       {/* MAIN */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8 pb-24 sm:pb-8">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="hidden sm:block sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6 overflow-x-auto no-scrollbar">
             <TabsList className="inline-flex w-max h-auto p-1 gap-1">

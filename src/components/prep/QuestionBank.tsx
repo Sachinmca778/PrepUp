@@ -462,9 +462,9 @@ export default function QuestionBank({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ListFilter className="h-4 w-4 text-muted-foreground" />
+          <ListFilter className="hidden sm:block h-4 w-4 text-muted-foreground" />
           <Select value={topic} onValueChange={setTopic}>
-            <SelectTrigger className="w-[170px] sm:w-[200px] h-9 text-sm">
+            <SelectTrigger className="w-full sm:w-[200px] h-9 text-sm">
               <SelectValue placeholder="Topic" />
             </SelectTrigger>
             <SelectContent>
@@ -485,7 +485,7 @@ export default function QuestionBank({
           </Select>
 
           <Select value={difficulty} onValueChange={setDifficulty}>
-            <SelectTrigger className="w-[120px] h-9 text-sm">
+            <SelectTrigger className="flex-1 min-w-[120px] sm:flex-none sm:w-[120px] h-9 text-sm">
               <SelectValue placeholder="Difficulty" />
             </SelectTrigger>
             <SelectContent>
@@ -497,7 +497,7 @@ export default function QuestionBank({
           </Select>
 
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[130px] h-9 text-sm">
+            <SelectTrigger className="flex-1 min-w-[130px] sm:flex-none sm:w-[135px] h-9 text-sm">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
