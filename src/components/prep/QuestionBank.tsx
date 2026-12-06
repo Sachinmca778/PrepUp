@@ -27,6 +27,7 @@ import ImportDialog from './ImportDialog'
 import type { CodeProblemItem, SolveTimeEntry } from './InlineCodeWorkspace'
 import { useToast } from '@/hooks/use-toast'
 import { getLocalDateString, getYesterdayDateString } from './helpers'
+import { useStealth } from './stealth'
 import type { Question, Topic, Note } from './types'
 
 export default function QuestionBank({
@@ -70,6 +71,7 @@ export default function QuestionBank({
   archivedQuestionIds?: number[]
   onToggleArchiveQuestion?: (questionId: number) => void
 }) {
+  const { stealth } = useStealth()
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -852,15 +854,15 @@ export default function QuestionBank({
                   onClick={() => setTagFilter(active ? '' : t)}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     active
-                      ? isMostAsked
+                      ? isMostAsked && !stealth
                         ? 'bg-rose-600 text-white shadow-sm'
                         : 'bg-teal-600 text-white'
-                      : isMostAsked
+                      : isMostAsked && !stealth
                         ? 'bg-rose-100/90 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300/70 dark:border-rose-800/70 hover:bg-rose-200/80 dark:hover:bg-rose-900/60 font-semibold'
                         : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                 >
-                  {isMostAsked ? '🔥 Most Asked' : `#${t}`}
+                  {isMostAsked ? (stealth ? '#core-reference' : '🔥 Most Asked') : `#${t}`}
                 </button>
               )
             })}

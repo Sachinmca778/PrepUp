@@ -40,6 +40,7 @@ import Highlightable from './highlights'
 import QuestionFormDialog from './QuestionFormDialog'
 import InlineCodeWorkspace, { formatDuration, type CodeProblemItem, type SolveTimeEntry } from './InlineCodeWorkspace'
 import { useLang } from './lang'
+import { useStealth } from './stealth'
 import { colorStyle, difficultyStyle, formatRelativeReviewed } from './helpers'
 import type { Question, Topic, Note } from './types'
 
@@ -116,6 +117,7 @@ export default function QuestionCard({
   const [planningTomorrow, setPlanningTomorrow] = useState(false)
   const [plannedTomorrow, setPlannedTomorrow] = useState(false)
   const { pick, lang } = useLang()
+  const { stealth } = useStealth()
   const { toast } = useToast()
   const status = question.progress?.status
 
@@ -376,7 +378,7 @@ export default function QuestionCard({
               <span>Reviewed: {formatRelativeReviewed(question.progress.lastReviewedAt)}</span>
             </Badge>
           )}
-          {question.starRating != null && question.starRating > 0 && (
+          {!stealth && question.starRating != null && question.starRating > 0 && (
             <Badge className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-0 gap-0.5">
               {Array.from({ length: question.starRating }).map((_, i) => (
                 <Star key={i} className="h-3 w-3 fill-amber-500 text-amber-500" />
@@ -390,7 +392,7 @@ export default function QuestionCard({
               .filter(Boolean)
               .slice(0, 3)
               .map((t) =>
-                t.toLowerCase() === 'most-asked' ? (
+                t.toLowerCase() === 'most-asked' && !stealth ? (
                   <Badge
                     key={t}
                     variant="outline"
@@ -404,7 +406,7 @@ export default function QuestionCard({
                     variant="outline"
                     className="text-[11px] border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300"
                   >
-                    #{t}
+                    #{t.toLowerCase() === 'most-asked' && stealth ? 'core-reference' : t}
                   </Badge>
                 )
               )}

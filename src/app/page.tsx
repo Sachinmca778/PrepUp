@@ -27,6 +27,9 @@ import {
   Sun,
   Moon,
   Plus,
+  EyeOff,
+  Eye,
+  Terminal,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -59,6 +62,7 @@ import StudyStopwatch from '@/components/prep/StudyStopwatch'
 import ExternalStudyControls from '@/components/prep/ExternalStudyControls'
 import MyTopicsDialog from '@/components/prep/MyTopicsDialog'
 import { LangProvider, useLang } from '@/components/prep/lang'
+import { StealthProvider, useStealth } from '@/components/prep/stealth'
 import BottomNav from '@/components/prep/BottomNav'
 import { Languages } from 'lucide-react'
 import type { Question, Topic, Stats, Note, HighlightNote, AuthUser } from '@/components/prep/types'
@@ -104,6 +108,7 @@ function getInitialTab(): string {
 }
 
 function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
+  const { stealth, toggleStealth, toggleBossMode } = useStealth()
   const [activeTab, setActiveTab] = useState<string>(getInitialTab)
   const [topics, setTopics] = useState<Topic[]>(() => {
     if (typeof window === 'undefined') return []
@@ -711,17 +716,55 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 min-h-14 sm:h-16 py-1.5 sm:py-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
-              <BrainCircuit className="h-4 w-4 sm:h-5 sm:w-5" />
+            <div
+              className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
+                stealth
+                  ? 'bg-slate-700 dark:bg-slate-800'
+                  : 'bg-gradient-to-br from-emerald-500 to-teal-700'
+              }`}
+            >
+              {stealth ? (
+                <Terminal className="h-4 w-4 sm:h-5 sm:w-5" />
+              ) : (
+                <BrainCircuit className="h-4 w-4 sm:h-5 sm:w-5" />
+              )}
             </div>
             <div>
-              <h1 className="font-bold text-sm sm:text-lg leading-tight whitespace-nowrap">PrepUp</h1>
+              <h1 className="font-bold text-sm sm:text-lg leading-tight whitespace-nowrap">
+                {stealth ? 'EngWiki' : 'PrepUp'}
+              </h1>
               <p className="hidden lg:block text-[11px] text-muted-foreground whitespace-nowrap">
-                Your topics · Your questions · Smart revision
+                {stealth
+                  ? 'Internal Service & Architecture Reference'
+                  : 'Your topics · Your questions · Smart revision'}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0">
+            <button
+              onClick={toggleBossMode}
+              title="Panic / Boss Screen (Ctrl+Shift+X or Esc×2)"
+              aria-label="Open production logs view"
+              className="inline-flex items-center justify-center rounded-full border border-border bg-muted text-foreground hover:bg-muted/80 h-7 w-7 transition-colors shrink-0"
+            >
+              <Terminal className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+            </button>
+            <button
+              onClick={toggleStealth}
+              title={
+                stealth
+                  ? 'Work Stealth Skin ON (Alt+W to switch back)'
+                  : 'Switch to Office Work Skin (Alt+W)'
+              }
+              aria-label="Toggle work stealth skin"
+              className={`inline-flex items-center justify-center rounded-full border h-7 w-7 transition-colors shrink-0 ${
+                stealth
+                  ? 'border-slate-500 bg-slate-800 text-slate-100'
+                  : 'border-border bg-muted text-foreground hover:bg-muted/80'
+              }`}
+            >
+              {stealth ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            </button>
             <button
               onClick={toggleTheme}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
@@ -747,13 +790,13 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               <span className="hidden sm:inline">{lang === 'hi' ? 'हिं Hinglish' : 'EN'}</span>
               <span className="sm:hidden">{lang === 'hi' ? 'हिं' : 'EN'}</span>
             </button>
-            {stats && stats.streak > 0 && (
+            {!stealth && stats && stats.streak > 0 && (
               <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold px-2.5 py-1">
                 <Flame className="h-3.5 w-3.5" />
                 {stats.streak}
               </span>
             )}
-            {stats && stats.level && (
+            {!stealth && stats && stats.level && (
               <span className="hidden xl:inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold px-2.5 py-1 whitespace-nowrap">
                 <Sparkles className="h-3.5 w-3.5" />
                 Lv {stats.level.level} · {stats.xp} XP
@@ -1133,10 +1176,23 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       <footer className="border-t bg-background mt-auto pb-20 sm:pb-0">
         <div className="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm text-muted-foreground">
           <p className="flex items-center gap-1.5">
-            <BrainCircuit className="h-3.5 w-3.5 text-emerald-600" />
-            PrepUp — built for interview preparation
+            {stealth ? (
+              <>
+                <Terminal className="h-3.5 w-3.5 text-slate-500" />
+                EngWiki — Internal Engineering Reference
+              </>
+            ) : (
+              <>
+                <BrainCircuit className="h-3.5 w-3.5 text-emerald-600" />
+                PrepUp — built for interview preparation
+              </>
+            )}
           </p>
-          <p>Consistency beats intensity — a few cards every day 💪</p>
+          <p>
+            {stealth
+              ? 'Service Architecture · SQL · Distributed Systems'
+              : 'Consistency beats intensity — a few cards every day 💪'}
+          </p>
         </div>
       </footer>
 
@@ -1177,18 +1233,20 @@ export default function Home() {
 
   return (
     <LangProvider>
-      {user === undefined ? (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
-            <BrainCircuit className="h-6 w-6" />
+      <StealthProvider>
+        {user === undefined ? (
+          <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
+              <BrainCircuit className="h-6 w-6" />
+            </div>
+            <p className="text-sm text-muted-foreground animate-pulse">Loading PrepUp…</p>
           </div>
-          <p className="text-sm text-muted-foreground animate-pulse">Loading PrepUp…</p>
-        </div>
-      ) : user === null ? (
-        <AuthScreen onAuth={setUser} />
-      ) : (
-        <HomeInner user={user} onLogout={logout} />
-      )}
+        ) : user === null ? (
+          <AuthScreen onAuth={setUser} />
+        ) : (
+          <HomeInner user={user} onLogout={logout} />
+        )}
+      </StealthProvider>
     </LangProvider>
   )
 }
