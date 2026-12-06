@@ -5,6 +5,7 @@ import type { StudyContextDetail } from '@/components/prep/study-context'
 
 const EVENT = 'preppup-study-context'
 const LOCK_KEY = 'prepup_tracker_lock'
+const STOPWATCH_ACTIVE_KEY = 'prepup_stopwatch_active'
 const LOCK_TTL_MS = 5000
 const TICK_MS = 1000
 const IDLE_TIMEOUT_MS = 90_000 // pause counting if no user interaction for 90s
@@ -192,7 +193,8 @@ export default function StudyTracker({ source }: { source: string }) {
         if (hiddenAtRef.current !== null) {
           const awaySec = Math.floor((now - hiddenAtRef.current) / 1000)
           hiddenAtRef.current = null
-          if (awaySec >= 30 && awaySec <= 7200) {
+          const stopwatchActive = localStorage.getItem(STOPWATCH_ACTIVE_KEY) === '1'
+          if (!stopwatchActive && awaySec >= 30 && awaySec <= 7200) {
             window.dispatchEvent(
               new CustomEvent('preppup-away-return', {
                 detail: {
@@ -228,6 +230,11 @@ export default function StudyTracker({ source }: { source: string }) {
 
       if (document.visibilityState !== 'visible') return
 
+      // Pause auto-tracking while the manual StudyStopwatch is running to avoid double-counting
+      if (localStorage.getItem(STOPWATCH_ACTIVE_KEY) === '1') {
+        return
+      }
+
       // Pause automatically if user has been AFK / idle for > 90s
       const idleMs = now - lastActivityRef.current
       if (idleMs > IDLE_TIMEOUT_MS) {
@@ -249,8 +256,16 @@ export default function StudyTracker({ source }: { source: string }) {
     }, TICK_MS)
 
     const onInteraction = () => markActivity(true)
+    const onStopwatchChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ isRunning?: boolean }>).detail
+      if (detail?.isRunning) {
+        flush()
+      }
+      lastTickRef.current = Date.now()
+    }
 
     window.addEventListener(EVENT, onContext)
+    window.addEventListener('preppup-stopwatch-change', onStopwatchChange)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', onPageHide)
     window.addEventListener('focus', onFocus)
@@ -264,6 +279,7 @@ export default function StudyTracker({ source }: { source: string }) {
     return () => {
       window.clearInterval(timer)
       window.removeEventListener(EVENT, onContext)
+      window.removeEventListener('preppup-stopwatch-change', onStopwatchChange)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('focus', onFocus)

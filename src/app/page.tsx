@@ -55,6 +55,7 @@ import ProfileTab from '@/components/prep/ProfileTab'
 import CodeLab from '@/components/prep/CodeLab'
 import FriendsTab from '@/components/prep/FriendsTab'
 import StudyTracker from '@/components/prep/StudyTracker'
+import StudyStopwatch from '@/components/prep/StudyStopwatch'
 import ExternalStudyControls from '@/components/prep/ExternalStudyControls'
 import MyTopicsDialog from '@/components/prep/MyTopicsDialog'
 import { LangProvider, useLang } from '@/components/prep/lang'
@@ -793,6 +794,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                 </button>
               </div>
             )}
+            <StudyStopwatch topics={visibleTopics} onLogged={loadStats} />
             <span className="hidden md:inline text-muted-foreground">{visibleQuestions.length} Q</span>
 
             {/* MY STUDY TRACK / TOPIC FILTER BUTTON */}
