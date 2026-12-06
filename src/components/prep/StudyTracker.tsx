@@ -192,7 +192,7 @@ export default function StudyTracker({ source }: { source: string }) {
         if (hiddenAtRef.current !== null) {
           const awaySec = Math.floor((now - hiddenAtRef.current) / 1000)
           hiddenAtRef.current = null
-          if (awaySec >= 120 && awaySec <= 7200) {
+          if (awaySec >= 30 && awaySec <= 7200) {
             window.dispatchEvent(
               new CustomEvent('preppup-away-return', {
                 detail: {

@@ -32,6 +32,14 @@ const EXTERNAL_SOURCES = [
 
 const QUICK_MINS = [10, 15, 25, 45, 60]
 
+function fmtAway(sec: number): string {
+  const s = Math.max(0, Math.floor(sec))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  const rem = s % 60
+  return rem > 0 ? `${m}m ${rem}s` : `${m}m`
+}
+
 export default function ExternalStudyControls({
   topics,
   open,
@@ -60,7 +68,7 @@ export default function ExternalStudyControls({
   useEffect(() => {
     const onAwayReturn = (e: Event) => {
       const detail = (e as CustomEvent<{ awaySec?: number; topicId?: number | null; source?: string }>).detail
-      if (!detail?.awaySec || detail.awaySec < 120) return
+      if (!detail?.awaySec || detail.awaySec < 30) return
       setAwayPrompt({
         awaySec: detail.awaySec,
         topicId: detail.topicId ?? null,
@@ -97,14 +105,15 @@ export default function ExternalStudyControls({
     if (!awayPrompt || loggingAway) return
     setLoggingAway(true)
     try {
-      const mins = Math.max(1, Math.round(awayPrompt.awaySec / 60))
+      const exactSec = Math.max(30, Math.min(7200, Math.floor(awayPrompt.awaySec)))
+      const label = fmtAway(exactSec)
       await logExternal({
-        addSec: mins * 60,
+        addSec: exactSec,
         source: awaySource,
         topicId: awayPrompt.topicId,
       })
       toast({
-        title: `+${mins}m External Study Logged`,
+        title: `+${label} External Study Logged`,
         description: `${awaySource.toUpperCase()} time has been added to today's study total.`,
       })
       setAwayPrompt(null)
@@ -141,7 +150,7 @@ export default function ExternalStudyControls({
     }
   }
 
-  const awayMins = awayPrompt ? Math.max(2, Math.round(awayPrompt.awaySec / 60)) : 0
+  const awayLabel = awayPrompt ? fmtAway(awayPrompt.awaySec) : ''
 
   return (
     <>
@@ -155,7 +164,7 @@ export default function ExternalStudyControls({
               </div>
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  Welcome back! You were away for {awayMins} min
+                  Welcome back! You were away for {awayLabel}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
                   Were you studying externally (ChatGPT / LeetCode / Docs)?
@@ -207,7 +216,7 @@ export default function ExternalStudyControls({
               className="h-7 text-xs bg-sky-600 hover:bg-sky-500 text-white"
             >
               <Check className="h-3.5 w-3.5 mr-1" />
-              Log +{awayMins}m
+              Log +{awayLabel}
             </Button>
           </div>
         </div>
