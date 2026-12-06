@@ -704,7 +704,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-clip">
       {/* Silent study-time tracker (heartbeats while the tab is visible) */}
       <StudyTracker source={activeTab} />
       {/* HEADER */}
