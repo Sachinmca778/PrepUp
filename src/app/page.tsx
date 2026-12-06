@@ -709,19 +709,19 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       <StudyTracker source={activeTab} />
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 min-h-14 sm:h-16 py-1.5 sm:py-0 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 min-h-14 sm:h-16 py-1.5 sm:py-0 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
               <BrainCircuit className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div className="min-w-0">
-              <h1 className="font-bold text-sm sm:text-lg leading-tight truncate">PrepUp</h1>
-              <p className="hidden sm:block text-[11px] sm:text-xs text-muted-foreground truncate">
+            <div>
+              <h1 className="font-bold text-sm sm:text-lg leading-tight whitespace-nowrap">PrepUp</h1>
+              <p className="hidden lg:block text-[11px] text-muted-foreground whitespace-nowrap">
                 Your topics · Your questions · Smart revision
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0">
             <button
               onClick={toggleTheme}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
@@ -754,7 +754,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               </span>
             )}
             {stats && stats.level && (
-              <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold px-2.5 py-1">
+              <span className="hidden xl:inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold px-2.5 py-1 whitespace-nowrap">
                 <Sparkles className="h-3.5 w-3.5" />
                 Lv {stats.level.level} · {stats.xp} XP
               </span>
@@ -777,7 +777,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                       {fmtHeaderTime((stats.todayStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
                     </span>
                   </span>
-                  <span className="hidden lg:inline-flex items-center gap-1 pl-2 border-l border-sky-300 dark:border-sky-700">
+                  <span className="hidden xl:inline-flex items-center gap-1 pl-2 border-l border-sky-300 dark:border-sky-700">
                     <span className="text-[10px] uppercase tracking-wide opacity-75 font-semibold">All Time</span>
                     <span className="font-mono font-semibold tabular-nums text-xs">
                       {fmtHeaderTime((stats.totalStudySec ?? 0) + flushedStudyDelta + pendingStudySec)}
@@ -795,13 +795,13 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               </div>
             )}
             <StudyStopwatch topics={visibleTopics} onLogged={loadStats} />
-            <span className="hidden md:inline text-muted-foreground">{visibleQuestions.length} Q</span>
+            <span className="hidden xl:inline text-muted-foreground whitespace-nowrap">{visibleQuestions.length} Q</span>
 
             {/* MY STUDY TRACK / TOPIC FILTER BUTTON */}
             <button
               onClick={() => setTrackDialogOpen(true)}
               title="Choose or add topics and modules to study"
-              className={`inline-flex items-center gap-1 rounded-full font-semibold px-2 sm:px-2.5 py-1 transition-colors border text-xs shrink-0 ${
+              className={`inline-flex items-center gap-1 rounded-full font-semibold px-2 sm:px-2.5 py-1 transition-colors border text-xs shrink-0 whitespace-nowrap ${
                 myTopicIds
                   ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm hover:bg-emerald-500'
                   : 'bg-muted text-foreground border-border hover:border-emerald-400 hover:text-emerald-600'
@@ -813,22 +813,6 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               </span>
               {myTopicIds && <span className="sm:hidden text-[11px]">{visibleTopics.length}</span>}
             </button>
-
-            {/* QUICK PLANNER BUTTON (DESKTOP HEADER) */}
-            {canAccessModule('planner') && (
-              <button
-                onClick={() => setActiveTab('planner')}
-                title="Daily Study Planner"
-                className={`hidden sm:inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 transition-colors border text-xs ${
-                  activeTab === 'planner'
-                    ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
-                    : 'bg-muted text-foreground border-border hover:border-violet-400 hover:text-violet-600'
-                }`}
-              >
-                <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
-                <span>Planner</span>
-              </button>
-            )}
 
             {/* USER MENU */}
             <DropdownMenu>
@@ -883,10 +867,10 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       </header>
 
       {/* MAIN */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="hidden sm:block sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6 overflow-x-auto no-scrollbar">
-            <TabsList className="inline-flex w-max h-auto p-1 gap-1">
+          <div className="hidden sm:block sticky top-16 z-40 bg-background/95 backdrop-blur py-2 -mx-4 px-4 border-b sm:border-0 mb-4 sm:mb-6">
+            <TabsList className="flex flex-wrap w-full h-auto p-1 gap-1 justify-start">
               {canAccessModule('dashboard') && (
                 <TabsTrigger value="dashboard" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                   <LayoutDashboard className="h-4 w-4" />
