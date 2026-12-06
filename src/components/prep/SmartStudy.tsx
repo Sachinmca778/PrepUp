@@ -27,6 +27,7 @@ import { useLang } from './lang'
 import FocusTimer from './FocusTimer'
 import { colorStyle, difficultyStyle, speakText, stopSpeaking } from './helpers'
 import { extractKeywords, keywordCoverage, XP_REVIEW, XP_EXPLAIN_BONUS } from '@/lib/gamification'
+import { readSessionCache, writeSessionCache } from '@/lib/client-cache'
 import type { StudyCard } from './types'
 
 type Phase = 'loading' | 'setup' | 'session' | 'done'
@@ -78,7 +79,16 @@ export default function SmartStudy({
   const xpTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const load = useCallback(async () => {
-    setPhase('loading')
+    const cacheKey = `prepup_cache_smartstudy_${drillWeak ? 'weak' : 'normal'}`
+    const cached = readSessionCache<{ due?: StudyCard[]; fresh?: StudyCard[]; upcoming?: number }>(cacheKey)
+    if (cached) {
+      setDue(cached.due ?? [])
+      setFresh(cached.fresh ?? [])
+      setUpcoming(cached.upcoming ?? 0)
+      setPhase('setup')
+    } else {
+      setPhase('loading')
+    }
     try {
       const res = await fetch(drillWeak ? '/api/review?mode=weak' : '/api/review')
       if (!res.ok) throw new Error()
@@ -86,6 +96,11 @@ export default function SmartStudy({
       setDue(data.due ?? [])
       setFresh(data.fresh ?? [])
       setUpcoming(data.upcoming ?? 0)
+      writeSessionCache(cacheKey, {
+        due: data.due ?? [],
+        fresh: data.fresh ?? [],
+        upcoming: data.upcoming ?? 0,
+      })
       setPhase('setup')
     } catch {
       setPhase('setup')

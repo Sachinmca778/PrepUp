@@ -1041,11 +1041,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="study" className="mt-0">
             <SmartStudy
-              key={
-                activeTab === 'study'
-                  ? `study-${studyDrill ? 'weak' : 'normal'}-${myTopicIds ? myTopicIds.join(',') : 'all'}`
-                  : 'study-idle'
-              }
+              key={`study-${studyDrill ? 'weak' : 'normal'}-${myTopicIds ? myTopicIds.join(',') : 'all'}`}
               drillWeak={studyDrill}
               onSessionEnd={refreshAll}
               onGoToQuestions={() => goToQuestions('all')}
@@ -1063,11 +1059,7 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="mcq" className="mt-0">
             <McqTest
-              key={
-                activeTab === 'mcq'
-                  ? `mcq-${mcqTopic}-${myTopicIds ? myTopicIds.join(',') : 'all'}`
-                  : 'mcq-idle'
-              }
+              key={`mcq-${mcqTopic}-${myTopicIds ? myTopicIds.join(',') : 'all'}`}
               topics={visibleTopics}
               initialTopicId={mcqTopic}
               onAttemptSaved={refreshAll}
@@ -1087,12 +1079,12 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </TabsContent>
 
           <TabsContent value="friends" className="mt-0">
-            <FriendsTab key={activeTab === 'friends' ? 'friends-active' : 'friends-idle'} />
+            <FriendsTab />
           </TabsContent>
 
           <TabsContent value="games" className="mt-0">
             <GamesHub
-              key={activeTab === 'games' ? `games-${myTopicIds ? myTopicIds.join(',') : 'all'}` : 'games-idle'}
+              key={`games-${myTopicIds ? myTopicIds.join(',') : 'all'}`}
               topics={visibleTopics}
               onRefresh={refreshAll}
             />

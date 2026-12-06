@@ -8,6 +8,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
+import { readSessionCache, writeSessionCache } from '@/lib/client-cache'
 
 type Row = {
   id: number
@@ -54,8 +55,8 @@ function timeAgo(iso: string | null) {
 const MEDAL = ['🥇', '🥈', '🥉']
 
 export default function FriendsTab() {
-  const [rows, setRows] = useState<Row[]>([])
-  const [loading, setLoading] = useState(true)
+  const [rows, setRows] = useState<Row[]>(() => readSessionCache<Row[]>('prepup_cache_friends') ?? [])
+  const [loading, setLoading] = useState(() => !readSessionCache<Row[]>('prepup_cache_friends'))
   const [sortBy, setSortBy] = useState<'week' | 'total' | 'xp'>('week')
   const { toast } = useToast()
 
@@ -64,9 +65,11 @@ export default function FriendsTab() {
       const res = await fetch('/api/leaderboard')
       if (!res.ok) throw new Error()
       const data = await res.json()
-      setRows(data.rows ?? [])
+      const list = data.rows ?? []
+      setRows(list)
+      writeSessionCache('prepup_cache_friends', list)
     } catch {
-      toast({ title: 'Leaderboard load nahi hua', variant: 'destructive' })
+      toast({ title: 'Failed to load leaderboard', variant: 'destructive' })
     } finally {
       setLoading(false)
     }

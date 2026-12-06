@@ -8,6 +8,7 @@ import {
   Code2, Users,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { readSessionCache, writeSessionCache } from '@/lib/client-cache'
 import type { AuthUser } from '@/components/prep/types'
 
 type ProfileData = {
@@ -78,8 +79,12 @@ function timeAgo(iso: string) {
 }
 
 export default function ProfileTab({ user }: { user: AuthUser }) {
-  const [data, setData] = useState<ProfileData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<ProfileData | null>(() =>
+    readSessionCache<ProfileData>(`prepup_cache_profile_${user.id}`)
+  )
+  const [loading, setLoading] = useState(
+    () => !readSessionCache<ProfileData>(`prepup_cache_profile_${user.id}`)
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -88,7 +93,10 @@ export default function ProfileTab({ user }: { user: AuthUser }) {
         const res = await fetch('/api/profile')
         if (!res.ok) throw new Error()
         const d = await res.json()
-        if (!cancelled) setData(d)
+        if (!cancelled) {
+          setData(d)
+          writeSessionCache(`prepup_cache_profile_${user.id}`, d)
+        }
       } catch {
         /* silent */
       } finally {

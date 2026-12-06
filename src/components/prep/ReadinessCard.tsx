@@ -56,7 +56,7 @@ export default function ReadinessCard({
     { label: 'Mastery (learned)', icon: BookCheck, pct: Math.round(r.mastery * 100), weight: '40%', bar: 'bg-emerald-500' },
     { label: 'Best mock score', icon: Trophy, pct: Math.round(r.mock * 100), weight: '25%', bar: 'bg-violet-500' },
     { label: 'Coverage (studied once)', icon: Compass, pct: Math.round(r.coverage * 100), weight: '20%', bar: 'bg-sky-500' },
-    { label: `Consistency (${stats.streak}d streak)`, icon: Flame, pct: Math.round(r.consistency * 100), weight: '15%', bar: 'bg-rose-500' },
+    { label: `Consistency (${stats.streak}d study streak · 14d = 100%)`, icon: Flame, pct: Math.round(r.consistency * 100), weight: '15%', bar: 'bg-rose-500' },
   ]
 
   // next best action

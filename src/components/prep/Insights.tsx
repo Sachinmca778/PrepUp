@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { evaluateBadges, BADGES } from '@/lib/gamification'
+import { readSessionCache, writeSessionCache } from '@/lib/client-cache'
 import { colorStyle } from './helpers'
 import type { InsightsData } from './types'
 
@@ -46,15 +47,16 @@ export default function Insights({
   drillWeak?: boolean
   onDrillChange?: (v: boolean) => void
 }) {
-  const [data, setData] = useState<InsightsData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<InsightsData | null>(() => readSessionCache<InsightsData>('prepup_cache_insights'))
+  const [loading, setLoading] = useState(() => !readSessionCache<InsightsData>('prepup_cache_insights'))
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/insights')
       if (!res.ok) throw new Error()
-      setData(await res.json())
+      const json = (await res.json()) as InsightsData
+      setData(json)
+      writeSessionCache('prepup_cache_insights', json)
     } catch {
       /* silent */
     } finally {

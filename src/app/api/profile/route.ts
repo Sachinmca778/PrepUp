@@ -14,16 +14,18 @@ export async function GET(req: NextRequest) {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const dbUser = await db.user.findUnique({
-      where: { id: user.id },
-      select: { id: true, name: true, email: true, createdAt: true },
-    })
-
-    const sessions = await db.studySession.findMany({
-      where: { userId: user.id },
-      include: { topic: { select: { id: true, name: true, color: true, icon: true, category: true } } },
-      orderBy: { startedAt: 'desc' },
-    })
+    const [dbUser, sessions, plans] = await Promise.all([
+      db.user.findUnique({
+        where: { id: user.id },
+        select: { id: true, name: true, email: true, createdAt: true },
+      }),
+      db.studySession.findMany({
+        where: { userId: user.id },
+        include: { topic: { select: { id: true, name: true, color: true, icon: true, category: true } } },
+        orderBy: { startedAt: 'desc' },
+      }),
+      db.planItem.findMany({ where: { userId: user.id } }),
+    ])
 
     const now = new Date()
     const today = istDateString(now)
@@ -75,7 +77,6 @@ export async function GET(req: NextRequest) {
 
     // planner stats (last 30 days): completion rate
     const monthDates = new Set(last30.map((x) => x.date))
-    const plans = await db.planItem.findMany({ where: { userId: user.id } })
     let planTotal = 0
     let planDone = 0
     const plansByDate = new Map<string, { total: number; done: number }>()

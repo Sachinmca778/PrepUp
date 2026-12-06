@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     const selectedTopicIds = await getUserSelectedTopicIds(user.id)
     const questionFilter = selectedTopicIds ? { topicId: { in: selectedTopicIds } } : undefined
 
-    const [totalQuestions, notesCount, attempts, logs, settingGoal, xp, totalStudyAgg, todayStudyAgg] = await Promise.all([
+    const [totalQuestions, notesCount, attempts, logs, settingGoal, xp, totalStudyAgg, todayStudyAgg, sessionDates] = await Promise.all([
       db.question.count({ where: questionFilter }),
       db.note.count({ where: { userId: user.id } }),
       db.quizAttempt.findMany({
@@ -33,18 +33,25 @@ export async function GET(req: NextRequest) {
       getXp(user.id),
       db.studySession.aggregate({ where: { userId: user.id }, _sum: { durationSec: true } }),
       db.studySession.aggregate({ where: { userId: user.id, date: today }, _sum: { durationSec: true } }),
+      db.studySession.findMany({
+        where: { userId: user.id, durationSec: { gt: 0 } },
+        select: { date: true },
+        distinct: ['date'],
+      }),
     ])
 
-    const allQuestions = await db.question.findMany({
-      where: questionFilter,
-      select: { id: true, topicId: true, topic: { select: { id: true, name: true, color: true, icon: true } } },
-    })
-    const myProgress = await db.progress.findMany({
-      where: {
-        userId: user.id,
-        ...(selectedTopicIds ? { question: { topicId: { in: selectedTopicIds } } } : {}),
-      },
-    })
+    const [allQuestions, myProgress] = await Promise.all([
+      db.question.findMany({
+        where: questionFilter,
+        select: { id: true, topicId: true, topic: { select: { id: true, name: true, color: true, icon: true } } },
+      }),
+      db.progress.findMany({
+        where: {
+          userId: user.id,
+          ...(selectedTopicIds ? { question: { topicId: { in: selectedTopicIds } } } : {}),
+        },
+      }),
+    ])
     const progressByQ = new Map(myProgress.map((p) => [p.questionId, p]))
 
     let learned = 0
@@ -96,14 +103,15 @@ export async function GET(req: NextRequest) {
       .slice(0, 3)
       .map((t) => ({ name: t.name, color: t.color, wrong: t.wrong, revise: t.revise, total: t.total }))
 
-    // streak + last 7 days (IST day buckets)
+    // streak + last 7 days (IST day buckets) — streak counts consecutive days with active study time
     const logMap = new Map(logs.map((l) => [l.date, l.reviewed]))
     const reviewedToday = logMap.get(today) ?? 0
+    const activeDates = new Set(sessionDates.map((s) => s.date))
 
     let streak = 0
     let cursor = today
-    if (reviewedToday === 0) cursor = istDateStringOffset(-1, now)
-    while ((logMap.get(cursor) ?? 0) > 0) {
+    if (!activeDates.has(today)) cursor = istDateStringOffset(-1, now)
+    while (activeDates.has(cursor)) {
       streak++
       cursor = istDateStringOffset(-(streak + 1), now)
     }

@@ -33,6 +33,8 @@ export async function GET(req: NextRequest) {
       questionsCount,
       notesCount,
       reviewLogs,
+      explainCount,
+      sessionDates,
     ] = await Promise.all([
       getXp(user.id),
       db.studyLog.findMany({ where: { userId: user.id } }),
@@ -51,6 +53,12 @@ export async function GET(req: NextRequest) {
       db.reviewLog.findMany({
         where: { userId: user.id, confidence: { not: null } },
         select: { confidence: true, recalled: true },
+      }),
+      db.reviewLog.count({ where: { userId: user.id, explained: true } }),
+      db.studySession.findMany({
+        where: { userId: user.id, durationSec: { gt: 0 } },
+        select: { date: true },
+        distinct: ['date'],
       }),
     ])
 
@@ -120,13 +128,14 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // ---- streak (IST day buckets) ----
+    // ---- streak (IST day buckets, based on active study sessions) ----
     const today = istDateString(now)
     const reviewedToday = logMap.get(today) ?? 0
+    const activeDates = new Set(sessionDates.map((s) => s.date))
     let streak = 0
     let cursor = today
-    if (reviewedToday === 0) cursor = istDateStringOffset(-1, now)
-    while ((logMap.get(cursor) ?? 0) > 0) {
+    if (!activeDates.has(today)) cursor = istDateStringOffset(-1, now)
+    while (activeDates.has(cursor)) {
       streak++
       cursor = istDateStringOffset(-(streak + 1), now)
     }
@@ -134,7 +143,6 @@ export async function GET(req: NextRequest) {
     const bestDay = logs.reduce((m, l) => Math.max(m, l.reviewed), 0)
     const totalReviews = logs.reduce((s, l) => s + l.reviewed, 0)
     const masteredCount = progresses.filter((p) => p.box >= 5).length
-    const explainCount = await db.reviewLog.count({ where: { userId: user.id, explained: true } })
     const bestMockPct = attempts
       .filter((a) => a.totalQuestions >= 5)
       .reduce((m, a) => Math.max(m, Math.round((a.correct / a.totalQuestions) * 100)), 0)

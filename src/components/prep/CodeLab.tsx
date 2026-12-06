@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/use-toast'
+import { readSessionCache, writeSessionCache } from '@/lib/client-cache'
 
 type Problem = {
   id: number
@@ -101,6 +102,14 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
   }, [initialTag])
 
   const load = useCallback(async () => {
+    const cached = readSessionCache<{ problems?: Problem[]; solved?: SolveRow[] }>('prepup_cache_codelab')
+    if (cached?.problems) {
+      setProblems(cached.problems)
+      const cm = new Map<number, SolveRow>()
+      for (const s of cached.solved ?? []) cm.set(s.problemId, s)
+      setSolved(cm)
+      setLoading(false)
+    }
     try {
       const res = await fetch('/api/code')
       if (!res.ok) throw new Error()
@@ -109,6 +118,7 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
       const m = new Map<number, SolveRow>()
       for (const s of data.solved ?? []) m.set(s.problemId, s)
       setSolved(m)
+      writeSessionCache('prepup_cache_codelab', { problems: data.problems ?? [], solved: data.solved ?? [] })
       // deep-link: auto-select the problem asked for (from a DSA question card)
       if (initialSlug) {
         const target = (data.problems ?? []).find((p: Problem) => p.slug === initialSlug)
@@ -126,7 +136,7 @@ export default function CodeLab({ initialTag, initialSlug }: { initialTag?: stri
         }
       }
     } catch {
-      toast({ title: 'Problems load nahi hue', variant: 'destructive' })
+      toast({ title: 'Failed to load code problems', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
