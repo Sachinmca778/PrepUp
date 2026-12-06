@@ -23,69 +23,92 @@ const StealthContext = createContext<StealthContextValue>({
 
 const STEALTH_KEY = 'prepup-stealth-v1'
 
-type LogLevel = 'INFO' | 'DEBUG' | 'WARN'
-type TerminalTab = 'APP_LOG' | 'SYSTEMD' | 'EC2_TOP'
+type LogLevel = 'INFO' | 'DEBUG' | 'WARNING'
+type TerminalTab = 'LARAVEL_LOG' | 'NGINX_FPM' | 'SUPERVISOR'
 
-const INITIAL_EC2_LOGS: { offsetSec: number; level: LogLevel; thread: string; logger: string; msg: string }[] = [
-  { offsetSec: 18, level: 'INFO', thread: 'http-nio-8080-exec-4', logger: 'c.a.g.w.RequestLoggingFilter', msg: 'traceId=8f3a91c2b4e1 GET /api/v2/orders?status=CONFIRMED&page=0&size=20 -> 200 OK (18 ms)' },
-  { offsetSec: 15, level: 'DEBUG', thread: 'http-nio-8080-exec-4', logger: 'org.hibernate.SQL', msg: 'select o1_0.id,o1_0.total_amount,o1_0.status from orders o1_0 where o1_0.tenant_id=? and o1_0.status=? order by o1_0.created_at desc fetch first ? rows only' },
-  { offsetSec: 12, level: 'INFO', thread: 'kafka-consumer-orders-1', logger: 'c.a.o.e.OrderEventListener', msg: 'Committed offset=482910 partition=3 topic=orders.fulfillment.events lag=0' },
-  { offsetSec: 9, level: 'INFO', thread: 'http-nio-8080-exec-9', logger: 'c.a.g.w.RequestLoggingFilter', msg: 'traceId=4c19d0a77e22 POST /api/v2/payments/reconcile -> 202 Accepted (31 ms)' },
-  { offsetSec: 7, level: 'DEBUG', thread: 'HikariPool-1 housekeeper', logger: 'com.zaxxer.hikari.pool.HikariPool', msg: 'HikariPool-1 - Pool stats (total=20, active=3, idle=17, waiting=0)' },
-  { offsetSec: 5, level: 'WARN', thread: 'kafka-producer-network-thread', logger: 'o.a.k.c.p.internals.Sender', msg: 'Got error produce response on topic-partition inventory.reservations-1, retrying (1 attempts left): NOT_LEADER_OR_FOLLOWER' },
-  { offsetSec: 4, level: 'INFO', thread: 'kafka-producer-network-thread', logger: 'c.a.i.s.ReservationPublisher', msg: 'Metadata refreshed for topic inventory.reservations; batch acked in 14 ms' },
-  { offsetSec: 3, level: 'INFO', thread: 'http-nio-8080-exec-2', logger: 'c.a.a.s.TokenIntrospectionFilter', msg: 'traceId=91b2e44c01aa JWKS cache hit kid=prod-rsa-2026-11; principal=svc-checkout' },
-  { offsetSec: 2, level: 'DEBUG', thread: 'http-nio-8080-exec-7', logger: 'org.hibernate.SQL', msg: 'update inventory_stock set reserved_qty=reserved_qty+?, version=version+1 where sku_id=? and version=? and available_qty>=?' },
-  { offsetSec: 1, level: 'INFO', thread: 'http-nio-8080-exec-1', logger: 'o.s.b.a.h.HealthEndpointWebExtension', msg: 'ALB TargetGroup health probe GET /actuator/health -> 200 UP [db,redis,kafka,diskSpace]' },
+const INITIAL_LARAVEL_LOGS: { offsetSec: number; level: LogLevel; msg: string; ctx: string }[] = [
+  { offsetSec: 54, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"GET","uri":"/api/v1/auth/me","status":200,"duration_ms":14,"ip":"10.0.12.44"}' },
+  { offsetSec: 52, level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":2.14,"sql":"select * from `users` where `id` = ? and `deleted_at` is null limit 1"}' },
+  { offsetSec: 49, level: 'INFO', msg: 'queue.job processing', ctx: '{"connection":"redis","queue":"default","job":"App\\\\Jobs\\\\SyncOrderStatusJob","attempt":1}' },
+  { offsetSec: 48, level: 'INFO', msg: 'queue.job processed', ctx: '{"connection":"redis","queue":"default","job":"App\\\\Jobs\\\\SyncOrderStatusJob","duration_ms":38}' },
+  { offsetSec: 45, level: 'DEBUG', msg: 'cache.hit', ctx: '{"store":"redis","key":"laravel_cache:tenant:104:permissions","ttl_remaining":1840}' },
+  { offsetSec: 42, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"POST","uri":"/api/v1/orders/checkout","status":201,"duration_ms":64,"user_id":4912}' },
+  { offsetSec: 40, level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":4.82,"sql":"insert into `orders` (`user_id`, `reference_no`, `total_amount`, `status`, `created_at`) values (?, ?, ?, ?, ?)"}' },
+  { offsetSec: 38, level: 'INFO', msg: 'App\\Services\\InvoiceService: PDF generated', ctx: '{"order_id":98412,"disk":"s3","path":"invoices/2026/12/INV-98412.pdf","size_kb":42}' },
+  { offsetSec: 35, level: 'INFO', msg: 'queue.job processing', ctx: '{"connection":"redis","queue":"notifications","job":"App\\\\Jobs\\\\SendOrderMailJob","attempt":1}' },
+  { offsetSec: 33, level: 'INFO', msg: 'queue.job processed', ctx: '{"connection":"redis","queue":"notifications","job":"App\\\\Jobs\\\\SendOrderMailJob","duration_ms":112}' },
+  { offsetSec: 30, level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":1.95,"sql":"select `id`, `name`, `email` from `customers` where `company_id` = ? order by `id` desc limit 25"}' },
+  { offsetSec: 28, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"GET","uri":"/api/v1/reports/daily-summary?date=2026-12-06","status":200,"duration_ms":29}' },
+  { offsetSec: 25, level: 'WARNING', msg: 'App\\Services\\WebhookClient: Slow upstream response', ctx: '{"endpoint":"https://hooks.partner-gw.internal/v2/events","status":200,"duration_ms":1420,"retry":0}' },
+  { offsetSec: 23, level: 'DEBUG', msg: 'cache.hit', ctx: '{"store":"redis","key":"laravel_cache:settings:global","ttl_remaining":3510}' },
+  { offsetSec: 21, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"PATCH","uri":"/api/v1/tickets/3104/assign","status":200,"duration_ms":21,"agent_id":88}' },
+  { offsetSec: 19, level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":3.11,"sql":"update `tickets` set `assigned_to` = ?, `updated_at` = ? where `id` = ?"}' },
+  { offsetSec: 17, level: 'INFO', msg: 'scheduler.heartbeat', ctx: '{"command":"app:cleanup-expired-tokens","status":"ok","deleted_rows":19}' },
+  { offsetSec: 15, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"GET","uri":"/healthz","status":200,"duration_ms":2,"ua":"ELB-HealthChecker/2.0"}' },
+  { offsetSec: 13, level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":1.42,"sql":"select count(*) as aggregate from `invoices` where `status` = ? and `due_date` < ?"}' },
+  { offsetSec: 11, level: 'INFO', msg: 'queue.job processing', ctx: '{"connection":"redis","queue":"default","job":"App\\\\Jobs\\\\RecalculateLedgerJob","attempt":1}' },
+  { offsetSec: 10, level: 'INFO', msg: 'queue.job processed', ctx: '{"connection":"redis","queue":"default","job":"App\\\\Jobs\\\\RecalculateLedgerJob","duration_ms":45}' },
+  { offsetSec: 8, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"GET","uri":"/api/v1/users?page=2&per_page=50","status":200,"duration_ms":19}' },
+  { offsetSec: 6, level: 'DEBUG', msg: 'cache.store', ctx: '{"store":"redis","key":"laravel_cache:dashboard:kpi:2026-12-06","ttl_sec":300}' },
+  { offsetSec: 4, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"POST","uri":"/api/v1/webhooks/razorpay","status":200,"duration_ms":34,"verified":true}' },
+  { offsetSec: 2, level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":2.67,"sql":"select * from `payment_transactions` where `gateway_ref` = ? limit 1"}' },
+  { offsetSec: 1, level: 'INFO', msg: 'http.request completed', ctx: '{"method":"GET","uri":"/healthz","status":200,"duration_ms":2,"ua":"ELB-HealthChecker/2.0"}' },
 ]
 
-const STREAM_POOL: { level: LogLevel; thread: string; logger: string; msg: string }[] = [
-  { level: 'INFO', thread: 'http-nio-8080-exec-6', logger: 'c.a.g.w.RequestLoggingFilter', msg: 'traceId=71e09bc12a40 GET /api/v2/inventory/availability?sku=SKU-9021 -> 200 OK (9 ms)' },
-  { level: 'DEBUG', thread: 'lettuce-epollEventLoop-4-1', logger: 'i.l.c.RedisCommandHandler', msg: 'Redis pipeline GET session:v2:882104 -> HIT (1.1 ms)' },
-  { level: 'INFO', thread: 'kafka-consumer-orders-2', logger: 'c.a.n.c.NotificationConsumer', msg: 'Dispatched webhook batch size=24 consumerLag=2ms idempotencyKey=wh_99281a' },
-  { level: 'INFO', thread: 'http-nio-8080-exec-3', logger: 'o.s.b.a.h.HealthEndpointWebExtension', msg: 'ELB-HealthChecker/2.0 GET /actuator/health -> 200 UP (2 ms)' },
-  { level: 'DEBUG', thread: 'HikariPool-1 housekeeper', logger: 'com.zaxxer.hikari.pool.HikariPool', msg: 'HikariPool-1 - Pool stats (total=20, active=2, idle=18, waiting=0)' },
-  { level: 'INFO', thread: 'http-nio-8080-exec-8', logger: 'c.a.o.s.OrderDispatchService', msg: 'traceId=2d90aa8f1120 Published OrderConfirmedEvent orderId=ORD-7748219 partition=2' },
+const STREAM_POOL: { level: LogLevel; msg: string; ctx: string }[] = [
+  { level: 'INFO', msg: 'http.request completed', ctx: '{"method":"GET","uri":"/api/v1/orders?status=pending&page=1","status":200,"duration_ms":17}' },
+  { level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":1.88,"sql":"select * from `orders` where `status` = ? order by `created_at` desc limit 20 offset 0"}' },
+  { level: 'INFO', msg: 'queue.job processed', ctx: '{"connection":"redis","queue":"default","job":"App\\\\Jobs\\\\DispatchAuditLogJob","duration_ms":12}' },
+  { level: 'DEBUG', msg: 'cache.hit', ctx: '{"store":"redis","key":"laravel_cache:rates:gst:2026","ttl_remaining":2910}' },
+  { level: 'INFO', msg: 'http.request completed', ctx: '{"method":"POST","uri":"/api/v1/cart/validate","status":200,"duration_ms":23,"items":4}' },
+  { level: 'INFO', msg: 'http.request completed', ctx: '{"method":"GET","uri":"/healthz","status":200,"duration_ms":2,"ua":"ELB-HealthChecker/2.0"}' },
+  { level: 'WARNING', msg: 'App\\Http\\Middleware\\RateLimitLogger: High burst detected', ctx: '{"ip":"10.0.18.92","route":"api.v1.search","remaining":4}' },
+  { level: 'DEBUG', msg: 'sql.query executed', ctx: '{"connection":"mysql","time_ms":2.31,"sql":"select `id`, `sku`, `stock_qty` from `products` where `id` in (?, ?, ?)"}' },
 ]
 
-function fmtIsoTs(epochMs: number): string {
+function fmtLaravelTs(epochMs: number): string {
   const d = new Date(epochMs)
-  const pad = (n: number, w = 2) => String(n).padStart(w, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 function BossOverlay({ onDismiss }: { onDismiss: () => void }) {
-  const [tab, setTab] = useState<TerminalTab>('APP_LOG')
+  const [tab, setTab] = useState<TerminalTab>('LARAVEL_LOG')
   const [lines, setLines] = useState(() => {
     const base = Date.now()
-    return INITIAL_EC2_LOGS.map((l) => ({
-      ts: fmtIsoTs(base - l.offsetSec * 1000),
+    return INITIAL_LARAVEL_LOGS.map((l) => ({
+      ts: fmtLaravelTs(base - l.offsetSec * 1000),
       level: l.level,
-      thread: l.thread,
-      logger: l.logger,
       msg: l.msg,
+      ctx: l.ctx,
     }))
   })
   const streamIdxRef = useRef(0)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
-  // Append a realistic live log line every 1.8s when viewing tail -f
+  // Append a realistic Laravel log line every 1.6s to mimic live tail -f
   useEffect(() => {
     const id = window.setInterval(() => {
       const next = STREAM_POOL[streamIdxRef.current % STREAM_POOL.length]
       streamIdxRef.current += 1
       setLines((prev) => [
-        ...prev.slice(-34),
+        ...prev.slice(-45),
         {
-          ts: fmtIsoTs(Date.now()),
+          ts: fmtLaravelTs(Date.now()),
           level: next.level,
-          thread: next.thread,
-          logger: next.logger,
           msg: next.msg,
+          ctx: next.ctx,
         },
       ])
-    }, 1800)
+    }, 1600)
     return () => window.clearInterval(id)
   }, [])
+
+  useEffect(() => {
+    if (tab === 'LARAVEL_LOG' && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    }
+  }, [lines, tab])
 
   return (
     <div
@@ -94,7 +117,7 @@ function BossOverlay({ onDismiss }: { onDismiss: () => void }) {
       aria-label="AWS EC2 SSH Terminal"
     >
       {/* SSH Terminal Title Bar */}
-      <div className="border-b border-[#1f2937] bg-[#11161f] px-3 sm:px-4 py-2 flex items-center justify-between gap-3 text-xs">
+      <div className="border-b border-[#1f2937] bg-[#11161f] px-3 sm:px-4 py-2 flex items-center justify-between gap-3 text-xs shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="hidden sm:flex items-center gap-1.5 shrink-0">
             <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
@@ -102,15 +125,15 @@ function BossOverlay({ onDismiss }: { onDismiss: () => void }) {
             <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
           </div>
           <span className="text-emerald-400 font-semibold truncate">
-            ec2-user@ip-10-0-14-82:~ (ap-south-1a · i-0a94f2c81b3e7d211)
+            ubuntu@ip-172-31-24-68:/var/www/api-portal (ap-south-1a · i-0c82e1a44f79b0312)
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {(
             [
-              { id: 'APP_LOG', label: 'tail -f app.log' },
-              { id: 'SYSTEMD', label: 'journalctl -u' },
-              { id: 'EC2_TOP', label: 'docker / top' },
+              { id: 'LARAVEL_LOG', label: 'tail -f laravel.log' },
+              { id: 'NGINX_FPM', label: 'nginx / php-fpm' },
+              { id: 'SUPERVISOR', label: 'supervisor / top' },
             ] as const
           ).map((t) => (
             <button
@@ -130,45 +153,42 @@ function BossOverlay({ onDismiss }: { onDismiss: () => void }) {
       </div>
 
       {/* Terminal Body */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-4 text-[12px] leading-relaxed space-y-1">
-        {/* Authentic Amazon Linux 2023 EC2 SSH Banner */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 sm:p-4 text-[12px] leading-relaxed space-y-1">
+        {/* Authentic Ubuntu EC2 SSH Banner */}
         <div className="text-slate-400 space-y-0.5 pb-2 border-b border-slate-800/70 mb-2">
-          <div>Last login: Sun Dec  6 15:41:09 2026 from 10.0.2.14</div>
-          <div className="text-emerald-400/90">
-            {'   ,     #_   Amazon Linux 2023 (Kernel 6.1.112-122.189.amzn2023.x86_64)'}
-          </div>
+          <div>Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 6.5.0-1024-aws x86_64)</div>
           <div>
-            Instance: <span className="text-slate-200">c6i.xlarge</span> · Private IP:{' '}
-            <span className="text-slate-200">10.0.14.82</span> · AZ:{' '}
-            <span className="text-slate-200">ap-south-1a</span> · IAM Role:{' '}
-            <span className="text-slate-200">ecs-order-prod-role</span>
+            System load: <span className="text-slate-200">0.42</span> · Usage of /:{' '}
+            <span className="text-slate-200">38.4% of 48.29GB</span> · Memory usage:{' '}
+            <span className="text-slate-200">34%</span> · IPv4:{' '}
+            <span className="text-slate-200">172.31.24.68</span> · PHP{' '}
+            <span className="text-emerald-400">8.2.24</span> (Laravel 11.x)
           </div>
+          <div>Last login: Sun Dec  6 15:48:12 2026 from 172.31.4.19</div>
         </div>
 
-        {tab === 'APP_LOG' && (
+        {tab === 'LARAVEL_LOG' && (
           <>
             <div className="text-slate-300 pb-1">
-              <span className="text-emerald-400">[ec2-user@ip-10-0-14-82 ~]$</span>{' '}
-              tail -n 20 -f /var/log/order-service/application.log
+              <span className="text-emerald-400">ubuntu@ip-172-31-24-68</span>:
+              <span className="text-sky-400">/var/www/api-portal</span>$ tail -n 30 -f storage/logs/laravel.log
             </div>
             {lines.map((l, i) => (
               <div key={i} className="hover:bg-slate-800/35 px-1 rounded break-all">
-                <span className="text-slate-500">{l.ts}</span>{' '}
+                <span className="text-slate-500">[{l.ts}]</span>{' '}
                 <span
                   className={`font-semibold ${
-                    l.level === 'WARN'
+                    l.level === 'WARNING'
                       ? 'text-amber-400'
                       : l.level === 'DEBUG'
                         ? 'text-sky-400'
                         : 'text-emerald-400'
                   }`}
                 >
-                  {l.level.padEnd(5, ' ')}
+                  production.{l.level}:
                 </span>{' '}
-                <span className="text-slate-400">21847 --- [{l.thread}]</span>{' '}
-                <span className="text-cyan-300">{l.logger}</span>{' '}
-                <span className="text-slate-400">:</span>{' '}
-                <span className="text-slate-200">{l.msg}</span>
+                <span className="text-slate-200">{l.msg}</span>{' '}
+                <span className="text-slate-400">{l.ctx}</span>
               </div>
             ))}
             <div className="pt-1 text-emerald-400 flex items-center gap-1">
@@ -177,67 +197,57 @@ function BossOverlay({ onDismiss }: { onDismiss: () => void }) {
           </>
         )}
 
-        {tab === 'SYSTEMD' && (
-          <div className="space-y-1 text-slate-300">
+        {tab === 'NGINX_FPM' && (
+          <div className="space-y-2 text-slate-300">
             <div>
-              <span className="text-emerald-400">[ec2-user@ip-10-0-14-82 ~]$</span>{' '}
-              sudo systemctl status order-service.service --no-pager
+              <span className="text-emerald-400">ubuntu@ip-172-31-24-68</span>:
+              <span className="text-sky-400">/var/www/api-portal</span>$ sudo tail -n 15 /var/log/nginx/access.log
             </div>
-            <div className="text-emerald-400">
-              ● order-service.service - Order Fulfillment Microservice (Spring Boot 3.4)
-            </div>
-            <div className="pl-3 text-slate-300 space-y-0.5">
-              <div>
-                Loaded: loaded (/etc/systemd/system/order-service.service; enabled; preset: disabled)
-              </div>
-              <div>
-                Active: <span className="text-emerald-400 font-semibold">active (running)</span> since
-                Sun 2026-12-06 04:12:33 UTC; 11h ago
-              </div>
-              <div>Main PID: 21847 (java)</div>
-              <div>Tasks: 68 (limit: 9482)</div>
-              <div>Memory: 1.4G (max: 4.0G)</div>
-              <div>CPU: 42min 18.412s</div>
-              <div>CGroup: /system.slice/order-service.service</div>
-              <div className="text-slate-400">
-                └─21847 /usr/lib/jvm/java-21-amazon-corretto/bin/java -XX:+UseG1GC -Xms2g -Xmx4g -jar
-                /opt/app/order-service.jar --spring.profiles.active=prod
-              </div>
-            </div>
+            <pre className="text-slate-300 overflow-x-auto leading-relaxed">{`10.0.12.44 - - [06/Dec/2026:16:11:02 +0530] "GET /api/v1/auth/me HTTP/1.1" 200 418 "-" "Mozilla/5.0" rt=0.014 uct="0.001" urt="0.013"
+10.0.14.11 - - [06/Dec/2026:16:11:04 +0530] "GET /api/v1/orders?page=1 HTTP/1.1" 200 2841 "-" "Mozilla/5.0" rt=0.022 uct="0.001" urt="0.021"
+10.0.10.2  - - [06/Dec/2026:16:11:06 +0530] "GET /healthz HTTP/1.1" 200 19 "-" "ELB-HealthChecker/2.0" rt=0.002 uct="0.000" urt="0.002"
+10.0.12.44 - - [06/Dec/2026:16:11:09 +0530] "POST /api/v1/orders/checkout HTTP/1.1" 201 792 "-" "Mozilla/5.0" rt=0.064 uct="0.001" urt="0.063"
+10.0.18.92 - - [06/Dec/2026:16:11:12 +0530] "GET /api/v1/reports/daily-summary HTTP/1.1" 200 5104 "-" "Mozilla/5.0" rt=0.029 uct="0.001" urt="0.028"
+10.0.15.77 - - [06/Dec/2026:16:11:15 +0530] "PATCH /api/v1/tickets/3104/assign HTTP/1.1" 200 312 "-" "Mozilla/5.0" rt=0.021 uct="0.001" urt="0.020"
+10.0.10.2  - - [06/Dec/2026:16:11:18 +0530] "GET /healthz HTTP/1.1" 200 19 "-" "ELB-HealthChecker/2.0" rt=0.002 uct="0.000" urt="0.002"
+10.0.19.31 - - [06/Dec/2026:16:11:21 +0530] "POST /api/v1/webhooks/razorpay HTTP/1.1" 200 64 "-" "Razorpay-Webhook/1.0" rt=0.034 uct="0.001" urt="0.033"`}</pre>
             <div className="pt-2">
-              <span className="text-emerald-400">[ec2-user@ip-10-0-14-82 ~]$</span>{' '}
-              sudo journalctl -u order-service -n 8 --no-pager
+              <span className="text-emerald-400">ubuntu@ip-172-31-24-68</span>:
+              <span className="text-sky-400">/var/www/api-portal</span>$ sudo systemctl status php8.2-fpm nginx --no-pager
             </div>
-            {lines.slice(-8).map((l, i) => (
-              <div key={i} className="text-slate-300 break-all">
-                <span className="text-slate-500">Dec 06 {l.ts.slice(11, 19)} ip-10-0-14-82 java[21847]:</span>{' '}
-                {l.level} {l.logger} - {l.msg}
-              </div>
-            ))}
+            <pre className="text-emerald-300/90 overflow-x-auto">{`● php8.2-fpm.service - The PHP 8.2 FastCGI Process Manager
+   Loaded: loaded (/lib/systemd/system/php8.2-fpm.service; enabled)
+   Active: active (running) since Sun 2026-11-22 03:14:09 UTC; 2 weeks 0 days ago
+   Status: "Processes active: 3, idle: 17, Requests: 482910, slow: 0"
+
+● nginx.service - A high performance web server and a reverse proxy server
+   Loaded: loaded (/lib/systemd/system/nginx.service; enabled)
+   Active: active (running) since Sun 2026-11-22 03:14:08 UTC; 2 weeks 0 days ago`}</pre>
           </div>
         )}
 
-        {tab === 'EC2_TOP' && (
+        {tab === 'SUPERVISOR' && (
           <div className="space-y-2 text-slate-300">
             <div>
-              <span className="text-emerald-400">[ec2-user@ip-10-0-14-82 ~]$</span>{' '}
-              docker ps --format &quot;table &#123;&#123;.Names&#125;&#125;\t&#123;&#123;.Status&#125;&#125;\t&#123;&#123;.Ports&#125;&#125;&quot;
+              <span className="text-emerald-400">ubuntu@ip-172-31-24-68</span>:
+              <span className="text-sky-400">/var/www/api-portal</span>$ sudo supervisorctl status
             </div>
-            <pre className="text-slate-300 overflow-x-auto">{`NAMES                  STATUS                  PORTS
-order-service-prod     Up 11 hours (healthy)   0.0.0.0:8080->8080/tcp
-redis-cache-local      Up 11 hours (healthy)   127.0.0.1:6379->6379/tcp
-otel-collector-agent   Up 11 hours             4317/tcp, 4318/tcp
-nginx-reverse-proxy    Up 11 hours (healthy)   0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp`}</pre>
+            <pre className="text-slate-300 overflow-x-auto">{`laravel-worker:laravel-worker_00   RUNNING   pid 18422, uptime 14 days, 12:41:09
+laravel-worker:laravel-worker_01   RUNNING   pid 18423, uptime 14 days, 12:41:09
+laravel-worker:laravel-worker_02   RUNNING   pid 18424, uptime 14 days, 12:41:09
+laravel-worker:laravel-worker_03   RUNNING   pid 18425, uptime 14 days, 12:41:09
+laravel-notifications:notif_00     RUNNING   pid 18430, uptime 14 days, 12:41:09
+laravel-scheduler                  RUNNING   pid 18435, uptime 14 days, 12:41:09`}</pre>
             <div className="pt-1">
-              <span className="text-emerald-400">[ec2-user@ip-10-0-14-82 ~]$</span>{' '}
-              uptime && free -h && df -h /
+              <span className="text-emerald-400">ubuntu@ip-172-31-24-68</span>:
+              <span className="text-sky-400">/var/www/api-portal</span>$ uptime && free -h && df -h /
             </div>
-            <pre className="text-slate-300 overflow-x-auto">{` 16:08:42 up 47 days, 11:56,  1 user,  load average: 0.48, 0.52, 0.49
+            <pre className="text-slate-300 overflow-x-auto">{` 16:12:04 up 38 days,  9:18,  1 user,  load average: 0.42, 0.39, 0.37
                total        used        free      shared  buff/cache   available
-Mem:           7.6Gi       2.9Gi       1.8Gi        14Mi       2.9Gi       4.4Gi
+Mem:           7.7Gi       2.6Gi       1.9Gi        24Mi       3.2Gi       4.8Gi
 Swap:             0B          0B          0B
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/nvme0n1p1   50G   18G   32G  36% /`}</pre>
+/dev/nvme0n1p1   49G   19G   30G  39% /`}</pre>
           </div>
         )}
       </div>
@@ -322,7 +332,7 @@ export function StealthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof document === 'undefined') return
     if (bossMode) {
-      document.title = 'ec2-user@ip-10-0-14-82: ~'
+      document.title = 'ubuntu@ip-172-31-24-68: /var/www/api-portal'
     } else if (stealth) {
       document.title = 'EngWiki · Service Architecture Docs'
     } else {
