@@ -389,15 +389,25 @@ export default function QuestionCard({
               .map((t) => t.trim())
               .filter(Boolean)
               .slice(0, 3)
-              .map((t) => (
-                <Badge
-                  key={t}
-                  variant="outline"
-                  className="text-[11px] border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300"
-                >
-                  #{t}
-                </Badge>
-              ))}
+              .map((t) =>
+                t.toLowerCase() === 'most-asked' ? (
+                  <Badge
+                    key={t}
+                    variant="outline"
+                    className="text-[11px] bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold"
+                  >
+                    🔥 Most Asked
+                  </Badge>
+                ) : (
+                  <Badge
+                    key={t}
+                    variant="outline"
+                    className="text-[11px] border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300"
+                  >
+                    #{t}
+                  </Badge>
+                )
+              )}
           {question.progress && question.progress.box > 0 && (
             <span className="text-xs text-muted-foreground">Box {question.progress.box}/5</span>
           )}

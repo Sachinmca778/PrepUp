@@ -200,7 +200,7 @@ export default function QuestionBank({
     if (initialSearch) setSearch(initialSearch)
   }, [initialSearch])
 
-  // all distinct tags across the bank (most used first)
+  // all distinct tags across the bank (most-asked pinned first, then most used)
   const allTags = useMemo(() => {
     const freq = new Map<string, number>()
     for (const q of questions) {
@@ -209,7 +209,12 @@ export default function QuestionBank({
         if (tag) freq.set(tag, (freq.get(tag) ?? 0) + 1)
       }
     }
-    return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0])
+    const sorted = [...freq.entries()].sort((a, b) => {
+      if (a[0] === 'most-asked') return -1
+      if (b[0] === 'most-asked') return 1
+      return b[1] - a[1]
+    })
+    return sorted.slice(0, 10).map((e) => e[0])
   }, [questions])
 
   // topics grouped by category for the dropdown
@@ -838,19 +843,27 @@ export default function QuestionBank({
         {allTags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <Tags className="h-3.5 w-3.5 text-muted-foreground mr-0.5" />
-            {allTags.map((t) => (
-              <button
-                key={t}
-                onClick={() => setTagFilter(tagFilter === t ? '' : t)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  tagFilter === t
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                #{t}
-              </button>
-            ))}
+            {allTags.map((t) => {
+              const isMostAsked = t === 'most-asked'
+              const active = tagFilter === t
+              return (
+                <button
+                  key={t}
+                  onClick={() => setTagFilter(active ? '' : t)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? isMostAsked
+                        ? 'bg-rose-600 text-white shadow-sm'
+                        : 'bg-teal-600 text-white'
+                      : isMostAsked
+                        ? 'bg-rose-100/90 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300/70 dark:border-rose-800/70 hover:bg-rose-200/80 dark:hover:bg-rose-900/60 font-semibold'
+                        : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  }`}
+                >
+                  {isMostAsked ? '🔥 Most Asked' : `#${t}`}
+                </button>
+              )
+            })}
           </div>
         )}
       </div>
