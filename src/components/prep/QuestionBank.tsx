@@ -212,8 +212,10 @@ export default function QuestionBank({
       }
     }
     const sorted = [...freq.entries()].sort((a, b) => {
-      if (a[0] === 'most-asked') return -1
-      if (b[0] === 'most-asked') return 1
+      const rank = (tag: string) => (tag === 'most-asked' ? 0 : tag === '3-yoe' ? 1 : 2)
+      const ra = rank(a[0])
+      const rb = rank(b[0])
+      if (ra !== rb) return ra - rb
       return b[1] - a[1]
     })
     return sorted.slice(0, 10).map((e) => e[0])
@@ -847,6 +849,7 @@ export default function QuestionBank({
             <Tags className="h-3.5 w-3.5 text-muted-foreground mr-0.5" />
             {allTags.map((t) => {
               const isMostAsked = t === 'most-asked'
+              const is3Yoe = t === '3-yoe'
               const active = tagFilter === t
               return (
                 <button
@@ -856,13 +859,25 @@ export default function QuestionBank({
                     active
                       ? isMostAsked && !stealth
                         ? 'bg-rose-600 text-white shadow-sm'
-                        : 'bg-teal-600 text-white'
+                        : is3Yoe && !stealth
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-teal-600 text-white'
                       : isMostAsked && !stealth
                         ? 'bg-rose-100/90 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300/70 dark:border-rose-800/70 hover:bg-rose-200/80 dark:hover:bg-rose-900/60 font-semibold'
-                        : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+                        : is3Yoe && !stealth
+                          ? 'bg-indigo-100/90 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-300/70 dark:border-indigo-800/70 hover:bg-indigo-200/80 dark:hover:bg-indigo-900/60 font-semibold'
+                          : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                 >
-                  {isMostAsked ? (stealth ? '#core-reference' : '🔥 Most Asked') : `#${t}`}
+                  {isMostAsked
+                    ? stealth
+                      ? '#core-reference'
+                      : '🔥 Most Asked'
+                    : is3Yoe
+                      ? stealth
+                        ? '#senior-ref'
+                        : '💼 3+ YOE'
+                      : `#${t}`}
                 </button>
               )
             })}

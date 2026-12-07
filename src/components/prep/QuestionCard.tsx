@@ -391,25 +391,40 @@ export default function QuestionCard({
               .map((t) => t.trim())
               .filter(Boolean)
               .slice(0, 3)
-              .map((t) =>
-                t.toLowerCase() === 'most-asked' && !stealth ? (
-                  <Badge
-                    key={t}
-                    variant="outline"
-                    className="text-[11px] bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold"
-                  >
-                    🔥 Most Asked
-                  </Badge>
-                ) : (
+              .map((t) => {
+                const low = t.toLowerCase()
+                if (low === 'most-asked' && !stealth) {
+                  return (
+                    <Badge
+                      key={t}
+                      variant="outline"
+                      className="text-[11px] bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold"
+                    >
+                      🔥 Most Asked
+                    </Badge>
+                  )
+                }
+                if (low === '3-yoe' && !stealth) {
+                  return (
+                    <Badge
+                      key={t}
+                      variant="outline"
+                      className="text-[11px] bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-semibold"
+                    >
+                      💼 3+ YOE
+                    </Badge>
+                  )
+                }
+                return (
                   <Badge
                     key={t}
                     variant="outline"
                     className="text-[11px] border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300"
                   >
-                    #{t.toLowerCase() === 'most-asked' && stealth ? 'core-reference' : t}
+                    #{low === 'most-asked' && stealth ? 'core-reference' : low === '3-yoe' && stealth ? 'senior-ref' : t}
                   </Badge>
                 )
-              )}
+              })}
           {question.progress && question.progress.box > 0 && (
             <span className="text-xs text-muted-foreground">Box {question.progress.box}/5</span>
           )}
