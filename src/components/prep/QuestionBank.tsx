@@ -72,6 +72,7 @@ export default function QuestionBank({
   onToggleArchiveQuestion?: (questionId: number) => void
 }) {
   const { stealth } = useStealth()
+  const [moduleFilter, setModuleFilter] = useState('all')
   const [topic, setTopic] = useState(initialTopicId)
   const [difficulty, setDifficulty] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -249,10 +250,31 @@ export default function QuestionBank({
     [questions]
   )
 
+  const topicCategoryMap = useMemo(
+    () => new Map(topics.map((t) => [t.id, t.category || 'General'])),
+    [topics]
+  )
+
+  const moduleStats = useMemo(() => {
+    const map = new Map<string, { total: number; learned: number }>()
+    for (const q of questions) {
+      const cat = topicCategoryMap.get(q.topic.id) ?? 'General'
+      const cur = map.get(cat) ?? { total: 0, learned: 0 }
+      cur.total++
+      if (q.progress?.status === 'LEARNED') cur.learned++
+      map.set(cat, cur)
+    }
+    return map
+  }, [questions, topicCategoryMap])
+
   const filteredTopicsByCategory = useMemo(() => {
+    const base =
+      moduleFilter === 'all'
+        ? topicsByCategory
+        : topicsByCategory.filter(([cat]) => cat === moduleFilter)
     const q = topicSearch.trim().toLowerCase()
-    if (!q) return topicsByCategory
-    return topicsByCategory
+    if (!q) return base
+    return base
       .map(([cat, list]) => {
         const catMatches = cat.toLowerCase().includes(q)
         const matching = catMatches
@@ -261,7 +283,7 @@ export default function QuestionBank({
         return [cat, matching] as [string, Topic[]]
       })
       .filter(([, list]) => list.length > 0)
-  }, [topicsByCategory, topicSearch])
+  }, [topicsByCategory, moduleFilter, topicSearch])
 
   const selectedTopicObj = useMemo(
     () => (topic === 'all' ? null : topics.find((t) => String(t.id) === topic) ?? null),
@@ -272,6 +294,9 @@ export default function QuestionBank({
 
   const filtered = useMemo(() => {
     let list = statusFilter === 'ARCHIVED' ? archivedQuestions : questions
+    if (moduleFilter !== 'all') {
+      list = list.filter((q) => (topicCategoryMap.get(q.topic.id) ?? 'General') === moduleFilter)
+    }
     if (topic !== 'all') list = list.filter((q) => String(q.topic.id) === topic)
     if (difficulty !== 'all') list = list.filter((q) => q.difficulty === difficulty)
 
@@ -340,12 +365,12 @@ export default function QuestionBank({
       })
     }
     return sorted
-  }, [questions, archivedQuestions, topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
+  }, [questions, archivedQuestions, moduleFilter, topicCategoryMap, topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
 
   // Reset to page 1 whenever any filter or search changes
   useEffect(() => {
     setPage(1)
-  }, [topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
+  }, [moduleFilter, topic, difficulty, statusFilter, excludeLearned, dateFilter, customDate, tagFilter, starFilter, sortBy, search])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
 
@@ -485,6 +510,35 @@ export default function QuestionBank({
               </button>
             )}
           </div>
+
+          {/* Module (Category) Filter */}
+          <Select
+            value={moduleFilter}
+            onValueChange={(val) => {
+              setModuleFilter(val)
+              if (val !== 'all' && topic !== 'all') {
+                const cat = topicCategoryMap.get(Number(topic))
+                if (cat !== val) setTopic('all')
+              }
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-[210px] bg-background">
+              <SelectValue placeholder="All Modules" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">
+                All Modules ({topicsByCategory.length})
+              </SelectItem>
+              {topicsByCategory.map(([cat]) => {
+                const ms = moduleStats.get(cat)
+                return (
+                  <SelectItem key={cat} value={cat}>
+                    {cat} {ms ? `(${ms.learned}/${ms.total})` : ''}
+                  </SelectItem>
+                )
+              })}
+            </SelectContent>
+          </Select>
 
           {/* Searchable Topic Picker with Progress Signal */}
           <Popover
@@ -937,11 +991,12 @@ export default function QuestionBank({
               </span>
             )}
           </p>
-          {(search || tagFilter || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || starFilter !== 'all' || sortBy !== 'default' || excludeLearned || dateFilter !== 'all' || customDate) && (
+          {(search || tagFilter || moduleFilter !== 'all' || topic !== 'all' || difficulty !== 'all' || statusFilter !== 'all' || starFilter !== 'all' || sortBy !== 'default' || excludeLearned || dateFilter !== 'all' || customDate) && (
             <button
               onClick={() => {
                 setSearch('')
                 setTagFilter('')
+                setModuleFilter('all')
                 setTopic('all')
                 setDifficulty('all')
                 setStatusFilter('all')
