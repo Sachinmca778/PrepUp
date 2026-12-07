@@ -479,6 +479,44 @@ function runPipeline(docs: MongoDoc[], stages: Record<string, unknown>[], dbStat
         out[k] = runPipeline(cur, sub, dbState)
       }
       cur = [out]
+    } else if (op === '$bucket') {
+      const { groupBy, boundaries, default: defLabel = 'Other', output } = arg as {
+        groupBy: string
+        boundaries: number[]
+        default?: string
+        output?: Record<string, Record<string, unknown>>
+      }
+      const buckets = new Map<unknown, MongoDoc[]>()
+      for (let i = 0; i < boundaries.length - 1; i++) buckets.set(boundaries[i], [])
+      buckets.set(defLabel, [])
+      for (const d of cur) {
+        const val = Number(evalExpr(d, groupBy))
+        let placed = false
+        for (let i = 0; i < boundaries.length - 1; i++) {
+          if (val >= boundaries[i] && val < boundaries[i + 1]) {
+            buckets.get(boundaries[i])!.push(d)
+            placed = true
+            break
+          }
+        }
+        if (!placed) buckets.get(defLabel)!.push(d)
+      }
+      const next: MongoDoc[] = []
+      for (const [bKey, items] of buckets.entries()) {
+        if (items.length === 0) continue
+        const row: MongoDoc = { _id: bKey }
+        if (output) {
+          for (const [f, accObj] of Object.entries(output)) {
+            const [[accOp, accExpr]] = Object.entries(accObj)
+            if (accOp === '$sum') row[f] = items.reduce((s, it) => s + Number(evalExpr(it, accExpr) ?? 0), 0)
+            else if (accOp === '$push') row[f] = items.map((it) => evalExpr(it, accExpr))
+          }
+        } else {
+          row.count = items.length
+        }
+        next.push(row)
+      }
+      cur = next
     } else {
       throw new Error(`Unsupported aggregation stage: ${op}`)
     }
@@ -861,6 +899,337 @@ export const MONGO_PROBLEMS: MongoProblem[] = [
       return res.ok && out?.queryPlanner?.winningPlan?.inputStage?.stage === 'IXSCAN'
         ? { ok: true, message: 'IXSCAN confirmed on userId_1_status_1 index!' }
         : { ok: false, message: 'Expected IXSCAN in execution plan.' }
+    },
+  },
+  {
+    id: 11,
+    title: '$in & $nin Multi-Value Filtering',
+    difficulty: 'EASY',
+    category: 'CRUD & Operators',
+    prompt: 'Find users whose `city` is in `["Bengaluru", "Delhi"]` AND whose `tier` is NOT `"FREE"` (`$nin`).',
+    hint: 'db.users.find({ city: { $in: ["Bengaluru", "Delhi"] }, tier: { $nin: ["FREE"] } })',
+    starter: 'db.users.find({ city: { $in: ["Bengaluru", "Delhi"] } })',
+    solution: 'db.users.find({ city: { $in: ["Bengaluru", "Delhi"] }, tier: { $nin: ["FREE"] } })',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Return an array of users.' }
+      const ids = res.output.map((d) => d._id).sort((a, b) => a - b)
+      return JSON.stringify(ids) === '[1,3,5]'
+        ? { ok: true, message: 'Matched Alice, Cara, and Esha!' }
+        : { ok: false, message: 'Expected user IDs [1, 3, 5].' }
+    },
+  },
+  {
+    id: 12,
+    title: '$or Logical Query on Orders',
+    difficulty: 'EASY',
+    category: 'CRUD & Operators',
+    prompt: 'Find orders where `status` is `"FAILED"` OR `amount` is `>= 2500`.',
+    hint: 'Use { $or: [{ status: "FAILED" }, { amount: { $gte: 2500 } }] }',
+    starter: 'db.orders.find({ $or: [] })',
+    solution: 'db.orders.find({ $or: [{ status: "FAILED" }, { amount: { $gte: 2500 } }] })',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Return an array of orders.' }
+      const ids = res.output.map((d) => d._id).sort((a, b) => a - b)
+      return JSON.stringify(ids) === '[102,104,105]'
+        ? { ok: true, message: 'Matched orders 102, 104, and 105!' }
+        : { ok: false, message: 'Expected order IDs [102, 104, 105].' }
+    },
+  },
+  {
+    id: 13,
+    title: 'Attribute Pattern Query ($elemMatch on specs)',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Schema',
+    prompt: 'Find the product in `products` that has a spec `{ k: "switch", v: "Brown" }` inside its `specs` array.',
+    hint: 'db.products.find({ specs: { $elemMatch: { k: "switch", v: "Brown" } } })',
+    starter: 'db.products.find({ "specs.k": "switch" })',
+    solution: 'db.products.find({ specs: { $elemMatch: { k: "switch", v: "Brown" } } })',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Return an array of products.' }
+      return res.output.length === 1 && res.output[0]._id === 'TECH-01'
+        ? { ok: true, message: 'Matched TECH-01 (Mechanical Keyboard) via Attribute Pattern!' }
+        : { ok: false, message: 'Expected only TECH-01.' }
+    },
+  },
+  {
+    id: 14,
+    title: 'Prefix Regex Search (/^a/i)',
+    difficulty: 'EASY',
+    category: 'Querying',
+    prompt: 'Find users whose `email` starts with `"a"` or `"e"` (case-insensitive) using `$regex`.',
+    hint: 'db.users.find({ email: { $regex: "^[ae]", $options: "i" } })',
+    starter: 'db.users.find({ email: { $regex: "^a", $options: "i" } })',
+    solution: 'db.users.find({ email: { $regex: "^[ae]", $options: "i" } })',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Return an array of users.' }
+      const ids = res.output.map((d) => d._id).sort((a, b) => a - b)
+      return JSON.stringify(ids) === '[1,5]'
+        ? { ok: true, message: 'Matched alice@corp.in and esha@corp.in!' }
+        : { ok: false, message: 'Expected users 1 and 5.' }
+    },
+  },
+  {
+    id: 15,
+    title: '$exists Check for Missing Fields',
+    difficulty: 'EASY',
+    category: 'Querying',
+    prompt: 'Find all `users` where the optional field `deletedAt` does NOT exist (`$exists: false`).',
+    hint: 'db.users.find({ deletedAt: { $exists: false } })',
+    starter: 'db.users.find({})',
+    solution: 'db.users.find({ deletedAt: { $exists: false } })',
+    verify: (res, state) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Return an array.' }
+      return res.output.length === state.users.docs.length
+        ? { ok: true, message: 'Verified all active user docs have no deletedAt field!' }
+        : { ok: false, message: 'Expected all user docs without deletedAt.' }
+    },
+  },
+  {
+    id: 16,
+    title: 'Unique Array Tagging ($addToSet)',
+    difficulty: 'MEDIUM',
+    category: 'Updates',
+    prompt: 'Add `"3-yoe"` to `tags` of user `_id: 1` using `$addToSet` (so running twice never creates duplicates).',
+    hint: 'db.users.updateOne({ _id: 1 }, { $addToSet: { tags: "3-yoe" } })',
+    starter: 'db.users.updateOne({ _id: 1 }, { $push: { tags: "3-yoe" } })',
+    solution: 'db.users.updateOne({ _id: 1 }, { $addToSet: { tags: "3-yoe" } })',
+    verify: (res, state) => {
+      const u = state.users.docs.find((d) => d._id === 1)
+      const tags = (u?.tags as string[]) ?? []
+      return res.ok && tags.filter((t) => t === '3-yoe').length === 1
+        ? { ok: true, message: 'Tag "3-yoe" added uniquely via $addToSet!' }
+        : { ok: false, message: 'Ensure user 1 has "3-yoe" once in tags.' }
+    },
+  },
+  {
+    id: 17,
+    title: 'Remove Element from Array ($pull)',
+    difficulty: 'MEDIUM',
+    category: 'Updates',
+    prompt: 'Remove `"sql"` from `tags` of user `_id: 2` using `$pull`.',
+    hint: 'db.users.updateOne({ _id: 2 }, { $pull: { tags: "sql" } })',
+    starter: 'db.users.updateOne({ _id: 2 }, {})',
+    solution: 'db.users.updateOne({ _id: 2 }, { $pull: { tags: "sql" } })',
+    verify: (res, state) => {
+      const u = state.users.docs.find((d) => d._id === 2)
+      const tags = (u?.tags as string[]) ?? []
+      return res.ok && !tags.includes('sql')
+        ? { ok: true, message: 'Removed "sql" from user 2 tags!' }
+        : { ok: false, message: 'Expected "sql" to be removed from user 2.' }
+    },
+  },
+  {
+    id: 18,
+    title: 'Idempotent Upsert with $setOnInsert',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Updates',
+    prompt: 'Upsert user `_id: 99` with `$set: { name: "Gaurav", tier: "PRO" }` and `$setOnInsert: { createdAt: "2026-12-07" }`.',
+    hint: 'Pass { upsert: true } as 3rd argument to updateOne.',
+    starter: 'db.users.updateOne({ _id: 99 }, { $set: { name: "Gaurav", tier: "PRO" } })',
+    solution: 'db.users.updateOne({ _id: 99 }, { $set: { name: "Gaurav", tier: "PRO" }, $setOnInsert: { createdAt: "2026-12-07" } }, { upsert: true })',
+    verify: (res, state) => {
+      const u = state.users.docs.find((d) => d._id === 99)
+      return res.ok && u?.name === 'Gaurav' && u?.createdAt === '2026-12-07'
+        ? { ok: true, message: 'Upserted user #99 with $setOnInsert!' }
+        : { ok: false, message: 'Expected user 99 with name Gaurav and createdAt 2026-12-07.' }
+    },
+  },
+  {
+    id: 19,
+    title: 'Keyset Cursor Pagination (_id < lastId)',
+    difficulty: 'HARD',
+    category: '3+ YOE Performance',
+    prompt: 'Fetch the next 2 orders after `lastId = 105` (descending `_id` order) WITHOUT using `.skip()`.',
+    hint: 'db.orders.find({ _id: { $lt: 105 } }).sort({ _id: -1 }).limit(2)',
+    starter: 'db.orders.find({}).sort({ _id: -1 }).limit(2)',
+    solution: 'db.orders.find({ _id: { $lt: 105 } }).sort({ _id: -1 }).limit(2)',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Return an array of orders.' }
+      const ids = res.output.map((d) => d._id)
+      return JSON.stringify(ids) === '[104,103]'
+        ? { ok: true, message: 'O(log N) Keyset pagination returned [104, 103]!' }
+        : { ok: false, message: 'Expected order IDs [104, 103].' }
+    },
+  },
+  {
+    id: 20,
+    title: 'Filtered Document Count (countDocuments)',
+    difficulty: 'EASY',
+    category: 'CRUD',
+    prompt: 'Count how many `orders` have `status: "PAID"` and `amount >= 1000`.',
+    hint: 'db.orders.countDocuments({ status: "PAID", amount: { $gte: 1000 } })',
+    starter: 'db.orders.countDocuments({})',
+    solution: 'db.orders.countDocuments({ status: "PAID", amount: { $gte: 1000 } })',
+    verify: (res) => {
+      return res.ok && res.output === 3
+        ? { ok: true, message: 'Exact count: 3 high-value PAID orders!' }
+        : { ok: false, message: 'Expected count 3.' }
+    },
+  },
+  {
+    id: 21,
+    title: '$project Computed Field ($multiply)',
+    difficulty: 'MEDIUM',
+    category: 'Aggregation',
+    prompt: 'On `products` (limit 3), project `name` and computed `stockValue: { $multiply: ["$price", "$stock"] }` (exclude `_id`).',
+    hint: 'Use $project: { _id: 0, name: 1, stockValue: { $multiply: ["$price", "$stock"] } }',
+    starter: 'db.products.aggregate([\n  { $limit: 3 }\n])',
+    solution: 'db.products.aggregate([\n  { $limit: 3 },\n  { $project: { _id: 0, name: 1, stockValue: { $multiply: ["$price", "$stock"] } } }\n])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Run aggregate().' }
+      return res.output.length === 3 && typeof res.output[0].stockValue === 'number' && !('_id' in res.output[0])
+        ? { ok: true, message: 'Computed stockValue projected cleanly!' }
+        : { ok: false, message: 'Expected 3 docs with name and numeric stockValue (no _id).' }
+    },
+  },
+  {
+    id: 22,
+    title: '$addFields Bonus Calculation',
+    difficulty: 'MEDIUM',
+    category: 'Aggregation',
+    prompt: 'Filter `employees` in `dept: "IT"`, and use `$addFields` to add `totalComp: { $add: ["$salary", 10000] }`.',
+    hint: '$match { dept: "IT" } then $addFields { totalComp: { $add: ["$salary", 10000] } }',
+    starter: 'db.employees.aggregate([\n  { $match: { dept: "IT" } }\n])',
+    solution: 'db.employees.aggregate([\n  { $match: { dept: "IT" } },\n  { $addFields: { totalComp: { $add: ["$salary", 10000] } } }\n])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Run aggregate().' }
+      const alice = res.output.find((r) => r.name === 'Alice')
+      return res.output.length === 3 && alice?.totalComp === 105000
+        ? { ok: true, message: 'Alice totalComp = 105000!' }
+        : { ok: false, message: 'Expected 3 IT employees with totalComp = salary + 10000.' }
+    },
+  },
+  {
+    id: 23,
+    title: 'Unique Skills per Dept ($unwind + $addToSet)',
+    difficulty: 'HARD',
+    category: '3+ YOE Aggregation',
+    prompt: 'On `employees`, `$unwind` `skills` and `$group` by `$dept` collecting `uniqueSkills: { $addToSet: "$skills" }`.',
+    hint: '$unwind "$skills" -> $group { _id: "$dept", uniqueSkills: { $addToSet: "$skills" } }',
+    starter: 'db.employees.aggregate([\n  { $unwind: "$skills" }\n])',
+    solution: 'db.employees.aggregate([\n  { $unwind: "$skills" },\n  { $group: { _id: "$dept", uniqueSkills: { $addToSet: "$skills" } } }\n])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Run aggregate().' }
+      const it = res.output.find((r) => r._id === 'IT')
+      const skills = (it?.uniqueSkills as string[]) ?? []
+      return res.output.length === 3 && skills.includes('Java') && skills.includes('Kafka') && skills.filter((s) => s === 'Java').length === 1
+        ? { ok: true, message: 'Deduplicated skills per department!' }
+        : { ok: false, message: 'Expected 3 depts with deduplicated uniqueSkills array.' }
+    },
+  },
+  {
+    id: 24,
+    title: 'SQL HAVING Equivalent ($group then $match)',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Aggregation',
+    prompt: 'For `PAID` orders, group by `$userId` to sum `totalSpent`, then filter ONLY users with `totalSpent >= 3000`.',
+    hint: '$match PAID -> $group { _id: "$userId", totalSpent: { $sum: "$amount" } } -> $match { totalSpent: { $gte: 3000 } }',
+    starter: 'db.orders.aggregate([\n  { $match: { status: "PAID" } }\n])',
+    solution: 'db.orders.aggregate([\n  { $match: { status: "PAID" } },\n  { $group: { _id: "$userId", totalSpent: { $sum: "$amount" } } },\n  { $match: { totalSpent: { $gte: 3000 } } }\n])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Run aggregate().' }
+      const ids = res.output.map((r) => r._id).sort((a, b) => a - b)
+      return JSON.stringify(ids) === '[1,3]'
+        ? { ok: true, message: 'Users 1 (3700) and 3 (4350) matched HAVING >= 3000!' }
+        : { ok: false, message: 'Expected userIds [1, 3].' }
+    },
+  },
+  {
+    id: 25,
+    title: 'Grand Total Across Collection ($group _id: null)',
+    difficulty: 'EASY',
+    category: 'Aggregation',
+    prompt: 'Compute `totalRevenue` (`$sum: "$amount"`) and `orderCount` (`$sum: 1`) across all `PAID` orders using `_id: null`.',
+    hint: '$match { status: "PAID" } -> $group { _id: null, totalRevenue: { $sum: "$amount" }, orderCount: { $sum: 1 } }',
+    starter: 'db.orders.aggregate([\n  { $match: { status: "PAID" } }\n])',
+    solution: 'db.orders.aggregate([\n  { $match: { status: "PAID" } },\n  { $group: { _id: null, totalRevenue: { $sum: "$amount" }, orderCount: { $sum: 1 } } }\n])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output) || res.output.length !== 1) return { ok: false, message: 'Expected 1 summary doc.' }
+      return res.output[0].totalRevenue === 8050 && res.output[0].orderCount === 4
+        ? { ok: true, message: 'Grand total: 8050 across 4 PAID orders!' }
+        : { ok: false, message: 'Expected totalRevenue: 8050, orderCount: 4.' }
+    },
+  },
+  {
+    id: 26,
+    title: '$bucket Price Range Histogram',
+    difficulty: 'MEDIUM',
+    category: 'Aggregation',
+    prompt: 'Bucket `products` by `$price` using boundaries `[0, 500, 1500, 5000]` and `output: { count: { $sum: 1 } }`.',
+    hint: '{ $bucket: { groupBy: "$price", boundaries: [0, 500, 1500, 5000], default: "Other", output: { count: { $sum: 1 } } } }',
+    starter: 'db.products.aggregate([\n  { $bucket: { groupBy: "$price", boundaries: [0, 500, 1500, 5000] } }\n])',
+    solution: 'db.products.aggregate([\n  { $bucket: { groupBy: "$price", boundaries: [0, 500, 1500, 5000], default: "Other", output: { count: { $sum: 1 } } } }\n])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Run $bucket aggregation.' }
+      const b0 = res.output.find((r) => r._id === 0)
+      return res.output.length === 3 && b0?.count === 3
+        ? { ok: true, message: 'Price buckets computed (3 under 500, 2 mid, 1 premium)!' }
+        : { ok: false, message: 'Expected 3 buckets with count 3 in bucket 0.' }
+    },
+  },
+  {
+    id: 27,
+    title: '$sortByCount Quick Breakdown',
+    difficulty: 'EASY',
+    category: 'Aggregation',
+    prompt: 'Use `$sortByCount` on `orders` to count orders per `$status` sorted highest first.',
+    hint: 'db.orders.aggregate([{ $sortByCount: "$status" }])',
+    starter: 'db.orders.aggregate([])',
+    solution: 'db.orders.aggregate([{ $sortByCount: "$status" }])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output)) return { ok: false, message: 'Run $sortByCount.' }
+      return res.output[0]?._id === 'PAID' && res.output[0]?.count === 4
+        ? { ok: true, message: 'PAID: 4, PENDING: 1, FAILED: 1!' }
+        : { ok: false, message: 'Expected PAID first with count 4.' }
+    },
+  },
+  {
+    id: 28,
+    title: '$lookup + $unwind + $project Clean Join',
+    difficulty: 'HARD',
+    category: '3+ YOE Aggregation',
+    prompt: 'For order `_id: 104`, `$lookup` `users` (`userId -> _id` as `cust`), `$unwind` `$cust`, and `$project` `{ amount: 1, customerName: "$cust.name" }`.',
+    hint: '$match -> $lookup -> $unwind "$cust" -> $project { amount: 1, customerName: "$cust.name" }',
+    starter: 'db.orders.aggregate([\n  { $match: { _id: 104 } }\n])',
+    solution: 'db.orders.aggregate([\n  { $match: { _id: 104 } },\n  { $lookup: { from: "users", localField: "userId", foreignField: "_id", as: "cust" } },\n  { $unwind: "$cust" },\n  { $project: { amount: 1, customerName: "$cust.name" } }\n])',
+    verify: (res) => {
+      if (!res.ok || !Array.isArray(res.output) || res.output.length !== 1) return { ok: false, message: 'Expected 1 projected doc.' }
+      return res.output[0].customerName === 'Cara Nair' && res.output[0].amount === 3400
+        ? { ok: true, message: 'Clean 1:1 joined projection for Cara Nair!' }
+        : { ok: false, message: 'Expected customerName: "Cara Nair" and amount: 3400.' }
+    },
+  },
+  {
+    id: 29,
+    title: 'Create ESR Compound Index on Orders',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Indexing',
+    prompt: 'Create an ESR compound index `{ status: 1, createdAt: -1, amount: 1 }` on `orders` using `createIndex()`.',
+    hint: 'db.orders.createIndex({ status: 1, createdAt: -1, amount: 1 })',
+    starter: 'db.orders.createIndex({})',
+    solution: 'db.orders.createIndex({ status: 1, createdAt: -1, amount: 1 })',
+    verify: (res, state) => {
+      const hasIdx = state.orders.indexes.some((i) => JSON.stringify(i.key) === JSON.stringify({ status: 1, createdAt: -1, amount: 1 }))
+      return res.ok && hasIdx
+        ? { ok: true, message: 'ESR compound index created on orders!' }
+        : { ok: false, message: 'Expected index { status: 1, createdAt: -1, amount: 1 }.' }
+    },
+  },
+  {
+    id: 30,
+    title: 'Clean Up Failed Orders (deleteMany)',
+    difficulty: 'EASY',
+    category: 'CRUD',
+    prompt: 'Delete all orders with `status: "FAILED"` using `deleteMany()`.',
+    hint: 'db.orders.deleteMany({ status: "FAILED" })',
+    starter: 'db.orders.deleteMany({})',
+    solution: 'db.orders.deleteMany({ status: "FAILED" })',
+    verify: (res, state) => {
+      const out = res.output as { deletedCount?: number } | null
+      const left = state.orders.docs.filter((d) => d.status === 'FAILED').length
+      return res.ok && out?.deletedCount === 1 && left === 0
+        ? { ok: true, message: 'Deleted 1 FAILED order cleanly!' }
+        : { ok: false, message: 'Expected deletedCount: 1 and 0 FAILED orders remaining.' }
     },
   },
 ]

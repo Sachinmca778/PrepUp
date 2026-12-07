@@ -448,6 +448,144 @@ export function executeRedisScript(script: string, store: RedisStore): RedisExec
         if (!e) return { cmd: line, ok: true, output: '(integer) 0' }
         return { cmd: line, ok: true, output: `(integer) ${e.type === 'set' ? e.val.length : 0}` }
       }
+      case 'RENAME': {
+        const newKey = args[2]
+        const e = purgeIfExpired(store, key, now)
+        if (!e || !newKey) return { cmd: line, ok: false, output: 'ERR no such key' }
+        store[newKey] = e
+        if (newKey !== key) delete store[key]
+        return { cmd: line, ok: true, output: 'OK' }
+      }
+      case 'HMGET': {
+        const e = purgeIfExpired(store, key, now)
+        const vals = args.slice(2).map((f, i) => `${i + 1}) ${e && e.type === 'hash' && f in e.val ? `"${e.val[f]}"` : '(nil)'}`)
+        return { cmd: line, ok: true, output: vals.join('\n') }
+      }
+      case 'HDEL': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'hash') return { cmd: line, ok: true, output: '(integer) 0' }
+        let removed = 0
+        for (const f of args.slice(2)) {
+          if (f in e.val) {
+            delete e.val[f]
+            removed++
+          }
+        }
+        return { cmd: line, ok: true, output: `(integer) ${removed}` }
+      }
+      case 'HKEYS': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'hash') return { cmd: line, ok: true, output: '(empty array)' }
+        const ks = Object.keys(e.val)
+        return { cmd: line, ok: true, output: ks.map((k, i) => `${i + 1}) "${k}"`).join('\n') || '(empty array)' }
+      }
+      case 'HEXISTS': {
+        const e = purgeIfExpired(store, key, now)
+        return { cmd: line, ok: true, output: `(integer) ${e && e.type === 'hash' && args[2] in e.val ? 1 : 0}` }
+      }
+      case 'LTRIM': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'list') return { cmd: line, ok: true, output: 'OK' }
+        const len = e.val.length
+        let start = Number(args[2] ?? 0)
+        let stop = Number(args[3] ?? -1)
+        if (start < 0) start = Math.max(0, len + start)
+        if (stop < 0) stop = len + stop
+        e.val = start > stop ? [] : e.val.slice(start, stop + 1)
+        return { cmd: line, ok: true, output: 'OK' }
+      }
+      case 'LLEN': {
+        const e = purgeIfExpired(store, key, now)
+        return { cmd: line, ok: true, output: `(integer) ${e && e.type === 'list' ? e.val.length : 0}` }
+      }
+      case 'LINDEX': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'list') return { cmd: line, ok: true, output: '(nil)' }
+        let idx = Number(args[2] ?? 0)
+        if (idx < 0) idx = e.val.length + idx
+        return { cmd: line, ok: true, output: idx >= 0 && idx < e.val.length ? `"${e.val[idx]}"` : '(nil)' }
+      }
+      case 'SISMEMBER': {
+        const e = purgeIfExpired(store, key, now)
+        return { cmd: line, ok: true, output: `(integer) ${e && e.type === 'set' && e.val.includes(args[2]) ? 1 : 0}` }
+      }
+      case 'SCARD': {
+        const e = purgeIfExpired(store, key, now)
+        return { cmd: line, ok: true, output: `(integer) ${e && e.type === 'set' ? e.val.length : 0}` }
+      }
+      case 'SUNION': {
+        const union = new Set<string>()
+        for (const k of args.slice(1)) {
+          const e = purgeIfExpired(store, k, now)
+          if (e && e.type === 'set') e.val.forEach((v) => union.add(v))
+        }
+        const arr = [...union]
+        return { cmd: line, ok: true, output: arr.length ? arr.map((v, i) => `${i + 1}) "${v}"`).join('\n') : '(empty array)' }
+      }
+      case 'SDIFF': {
+        const first = purgeIfExpired(store, args[1], now)
+        if (!first || first.type !== 'set') return { cmd: line, ok: true, output: '(empty array)' }
+        const others = new Set<string>()
+        for (const k of args.slice(2)) {
+          const e = purgeIfExpired(store, k, now)
+          if (e && e.type === 'set') e.val.forEach((v) => others.add(v))
+        }
+        const diff = first.val.filter((v) => !others.has(v))
+        return { cmd: line, ok: true, output: diff.length ? diff.map((v, i) => `${i + 1}) "${v}"`).join('\n') : '(empty array)' }
+      }
+      case 'ZSCORE': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'zset') return { cmd: line, ok: true, output: '(nil)' }
+        const item = e.val.find((x) => x.member === args[2])
+        return { cmd: line, ok: true, output: item ? `"${item.score}"` : '(nil)' }
+      }
+      case 'ZREVRANK': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'zset') return { cmd: line, ok: true, output: '(nil)' }
+        const rev = [...e.val].reverse()
+        const idx = rev.findIndex((x) => x.member === args[2])
+        return { cmd: line, ok: true, output: idx === -1 ? '(nil)' : `(integer) ${idx}` }
+      }
+      case 'ZCOUNT': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'zset') return { cmd: line, ok: true, output: '(integer) 0' }
+        const min = Number(args[2])
+        const max = Number(args[3])
+        const cnt = e.val.filter((x) => x.score >= min && x.score <= max).length
+        return { cmd: line, ok: true, output: `(integer) ${cnt}` }
+      }
+      case 'ZRANGEBYSCORE': {
+        const e = purgeIfExpired(store, key, now)
+        if (!e || e.type !== 'zset') return { cmd: line, ok: true, output: '(empty array)' }
+        const min = Number(args[2])
+        const max = Number(args[3])
+        const hits = e.val.filter((x) => x.score >= min && x.score <= max)
+        return { cmd: line, ok: true, output: hits.length ? hits.map((x, i) => `${i + 1}) "${x.member}"`).join('\n') : '(empty array)' }
+      }
+      case 'SETBIT': {
+        let e = purgeIfExpired(store, key, now)
+        if (!e) {
+          e = { type: 'set', val: [], expiresAt: null }
+          store[key] = e
+        }
+        const offset = args[2]
+        const bit = args[3]
+        if (e.type === 'set') {
+          const prev = e.val.includes(offset) ? 1 : 0
+          if (bit === '1' && !prev) e.val.push(offset)
+          else if (bit === '0' && prev) e.val = e.val.filter((x) => x !== offset)
+          return { cmd: line, ok: true, output: `(integer) ${prev}` }
+        }
+        return { cmd: line, ok: false, output: 'WRONGTYPE' }
+      }
+      case 'GETBIT': {
+        const e = purgeIfExpired(store, key, now)
+        return { cmd: line, ok: true, output: `(integer) ${e && e.type === 'set' && e.val.includes(args[2]) ? 1 : 0}` }
+      }
+      case 'BITCOUNT': {
+        const e = purgeIfExpired(store, key, now)
+        return { cmd: line, ok: true, output: `(integer) ${e && e.type === 'set' ? e.val.length : 0}` }
+      }
       default:
         return { cmd: line, ok: false, output: `ERR unknown command '${args[0]}'` }
     }
@@ -622,6 +760,331 @@ export const REDIS_PROBLEMS: RedisProblem[] = [
       return hasExec && store['tx:status']?.val === 'DONE' && store['tx:count']?.val === '1'
         ? { ok: true, message: 'MULTI/EXEC atomic batch executed!' }
         : { ok: false, message: 'Wrap both SET tx:status and INCR tx:count inside MULTI ... EXEC.' }
+    },
+  },
+  {
+    id: 11,
+    title: 'Batch Read/Write with MSET & MGET',
+    difficulty: 'EASY',
+    category: 'Strings & Pipelining',
+    prompt: 'Set `cfg:env` to `"prod"` and `cfg:region` to `"ap-south-1"` in ONE `MSET` command, then read both with `MGET`.',
+    hint: 'MSET cfg:env prod cfg:region ap-south-1\nMGET cfg:env cfg:region',
+    starter: 'MSET cfg:env prod',
+    solution: 'MSET cfg:env prod cfg:region ap-south-1\nMGET cfg:env cfg:region',
+    verify: (lines, store) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return store['cfg:env']?.val === 'prod' && store['cfg:region']?.val === 'ap-south-1' && last.includes('ap-south-1')
+        ? { ok: true, message: 'Batch MSET/MGET saved extra network round-trips!' }
+        : { ok: false, message: 'Set both keys via MSET and read both via MGET.' }
+    },
+  },
+  {
+    id: 12,
+    title: 'Update Only If Exists (SET XX)',
+    difficulty: 'MEDIUM',
+    category: 'Strings',
+    prompt: 'Update `user:101:name` to `"Alice S."` ONLY if it already exists (`XX` flag), and try `SET missing:key "x" XX` to verify it returns `(nil)`.',
+    hint: 'SET user:101:name "Alice S." XX\nSET missing:key "x" XX',
+    starter: 'SET user:101:name "Alice S."',
+    solution: 'SET user:101:name "Alice S." XX\nSET missing:key "x" XX',
+    verify: (lines, store) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return store['user:101:name']?.val === 'Alice S.' && last === '(nil)' && !store['missing:key']
+        ? { ok: true, message: 'SET XX updated existing key and skipped missing key!' }
+        : { ok: false, message: 'Use XX on both SET commands.' }
+    },
+  },
+  {
+    id: 13,
+    title: 'SETNX Idempotency Guard',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Concurrency',
+    prompt: 'Run `SETNX idem:pay:42 "done"` twice — first returns `1`, second returns `0` (duplicate prevented!).',
+    hint: 'SETNX idem:pay:42 "done"\nSETNX idem:pay:42 "done"',
+    starter: 'SETNX idem:pay:42 "done"',
+    solution: 'SETNX idem:pay:42 "done"\nSETNX idem:pay:42 "done"',
+    verify: (lines, store) => {
+      const has1 = lines.some((l) => l.output === '(integer) 1')
+      const has0 = lines.some((l) => l.output === '(integer) 0')
+      return store['idem:pay:42']?.val === 'done' && has1 && has0
+        ? { ok: true, message: 'Duplicate request blocked on 2nd SETNX!' }
+        : { ok: false, message: 'Run SETNX idem:pay:42 "done" twice.' }
+    },
+  },
+  {
+    id: 14,
+    title: 'DECR & INCRBY Quota Math',
+    difficulty: 'EASY',
+    category: 'Counters',
+    prompt: 'Set `quota:api` to `100`, run `DECR quota:api`, then `INCRBY quota:api -10` so final value is `89`.',
+    hint: 'SET quota:api 100\nDECR quota:api\nINCRBY quota:api -10',
+    starter: 'SET quota:api 100',
+    solution: 'SET quota:api 100\nDECR quota:api\nINCRBY quota:api -10',
+    verify: (_, store) => {
+      return store['quota:api']?.val === '89'
+        ? { ok: true, message: 'Atomic counter math reached 89!' }
+        : { ok: false, message: 'Expected quota:api == "89".' }
+    },
+  },
+  {
+    id: 15,
+    title: 'Remove Expiration with PERSIST',
+    difficulty: 'EASY',
+    category: 'TTL & Keys',
+    prompt: 'Set `temp:k "v" EX 120`, then remove its expiration using `PERSIST temp:k`, and check `TTL temp:k` returns `-1`.',
+    hint: 'SET temp:k "v" EX 120\nPERSIST temp:k\nTTL temp:k',
+    starter: 'SET temp:k "v" EX 120',
+    solution: 'SET temp:k "v" EX 120\nPERSIST temp:k\nTTL temp:k',
+    verify: (lines, store) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return store['temp:k']?.expiresAt === null && last === '(integer) -1'
+        ? { ok: true, message: 'TTL removed! Key now persists indefinitely (-1).' }
+        : { ok: false, message: 'Use PERSIST temp:k and verify TTL temp:k is -1.' }
+    },
+  },
+  {
+    id: 16,
+    title: 'Inspect Key Types & Existence (TYPE + EXISTS)',
+    difficulty: 'EASY',
+    category: 'Keys',
+    prompt: 'Check `TYPE product:42` and `EXISTS product:42 queue:emails`.',
+    hint: 'TYPE product:42\nEXISTS product:42 queue:emails',
+    starter: 'TYPE product:42',
+    solution: 'TYPE product:42\nEXISTS product:42 queue:emails',
+    verify: (lines) => {
+      const hasHash = lines.some((l) => l.output === 'hash')
+      const has2 = lines.some((l) => l.output === '(integer) 2')
+      return hasHash && has2
+        ? { ok: true, message: 'TYPE = hash, EXISTS = 2!' }
+        : { ok: false, message: 'Run both TYPE product:42 and EXISTS product:42 queue:emails.' }
+    },
+  },
+  {
+    id: 17,
+    title: 'Async Non-Blocking Delete (UNLINK)',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Performance',
+    prompt: 'Create `big:temp "payload"` and delete it asynchronously without blocking the Redis main thread using `UNLINK`.',
+    hint: 'SET big:temp "payload"\nUNLINK big:temp',
+    starter: 'SET big:temp "payload"',
+    solution: 'SET big:temp "payload"\nUNLINK big:temp',
+    verify: (lines, store) => {
+      const usedUnlink = lines.some((l) => l.cmd.toUpperCase().startsWith('UNLINK') && l.output === '(integer) 1')
+      return usedUnlink && !store['big:temp']
+        ? { ok: true, message: 'UNLINK freed key asynchronously!' }
+        : { ok: false, message: 'Use UNLINK big:temp after SET.' }
+    },
+  },
+  {
+    id: 18,
+    title: 'Atomic Key Swap (RENAME)',
+    difficulty: 'EASY',
+    category: 'Keys',
+    prompt: 'Set `draft:v1 "hello"` and atomically rename it to `live:v1` using `RENAME`.',
+    hint: 'SET draft:v1 "hello"\nRENAME draft:v1 live:v1',
+    starter: 'SET draft:v1 "hello"',
+    solution: 'SET draft:v1 "hello"\nRENAME draft:v1 live:v1',
+    verify: (_, store) => {
+      return !store['draft:v1'] && store['live:v1']?.val === 'hello'
+        ? { ok: true, message: 'Renamed draft:v1 -> live:v1!' }
+        : { ok: false, message: 'Expected live:v1="hello" and draft:v1 removed.' }
+    },
+  },
+  {
+    id: 19,
+    title: 'Hash Multi-Get & Field Delete (HMGET + HDEL)',
+    difficulty: 'MEDIUM',
+    category: 'Hashes',
+    prompt: 'On `product:42`, read `name` and `price` via `HMGET`, then delete `stock` via `HDEL product:42 stock`.',
+    hint: 'HMGET product:42 name price\nHDEL product:42 stock',
+    starter: 'HMGET product:42 name price',
+    solution: 'HMGET product:42 name price\nHDEL product:42 stock',
+    verify: (_, store) => {
+      const e = store['product:42']
+      return e && e.type === 'hash' && !('stock' in e.val) && 'name' in e.val
+        ? { ok: true, message: 'Read fields with HMGET and deleted stock with HDEL!' }
+        : { ok: false, message: 'Delete stock field from product:42 using HDEL.' }
+    },
+  },
+  {
+    id: 20,
+    title: 'Hash Field Check & Key Listing (HEXISTS + HKEYS)',
+    difficulty: 'EASY',
+    category: 'Hashes',
+    prompt: 'Check if `price` exists in `product:42` (`HEXISTS`) and list all fields (`HKEYS product:42`).',
+    hint: 'HEXISTS product:42 price\nHKEYS product:42',
+    starter: 'HKEYS product:42',
+    solution: 'HEXISTS product:42 price\nHKEYS product:42',
+    verify: (lines) => {
+      const has1 = lines.some((l) => l.output === '(integer) 1')
+      const hasKeys = lines.some((l) => l.cmd.toUpperCase().startsWith('HKEYS') && l.output.includes('price'))
+      return has1 && hasKeys
+        ? { ok: true, message: 'Verified HEXISTS and HKEYS!' }
+        : { ok: false, message: 'Run both HEXISTS product:42 price and HKEYS product:42.' }
+    },
+  },
+  {
+    id: 21,
+    title: 'Bounded Activity Feed (LPUSH + LTRIM)',
+    difficulty: 'HARD',
+    category: '3+ YOE Lists',
+    prompt: 'Push `"evt1"`, `"evt2"`, `"evt3"`, `"evt4"` onto `feed:u1` (`LPUSH`), then keep ONLY the latest 2 items using `LTRIM feed:u1 0 1`.',
+    hint: 'LPUSH feed:u1 evt1 evt2 evt3 evt4\nLTRIM feed:u1 0 1\nLRANGE feed:u1 0 -1',
+    starter: 'LPUSH feed:u1 evt1 evt2 evt3 evt4',
+    solution: 'LPUSH feed:u1 evt1 evt2 evt3 evt4\nLTRIM feed:u1 0 1\nLRANGE feed:u1 0 -1',
+    verify: (_, store) => {
+      const e = store['feed:u1']
+      return e && e.type === 'list' && e.val.length === 2 && e.val[0] === 'evt4' && e.val[1] === 'evt3'
+        ? { ok: true, message: 'Capped activity feed kept latest 2 items [evt4, evt3]!' }
+        : { ok: false, message: 'Expected feed:u1 to have exactly ["evt4", "evt3"].' }
+    },
+  },
+  {
+    id: 22,
+    title: 'List Length & Index Lookup (LLEN + LINDEX)',
+    difficulty: 'EASY',
+    category: 'Lists',
+    prompt: 'Check the length of `queue:emails` (`LLEN`) and inspect the last element (`LINDEX queue:emails -1`).',
+    hint: 'LLEN queue:emails\nLINDEX queue:emails -1',
+    starter: 'LLEN queue:emails',
+    solution: 'LLEN queue:emails\nLINDEX queue:emails -1',
+    verify: (lines) => {
+      const hasLen = lines.some((l) => l.cmd.toUpperCase().startsWith('LLEN'))
+      const hasIdx = lines.some((l) => l.cmd.toUpperCase().startsWith('LINDEX') && l.output.includes('invoice@corp.in'))
+      return hasLen && hasIdx
+        ? { ok: true, message: 'Checked LLEN and tail item via LINDEX -1!' }
+        : { ok: false, message: 'Run LLEN queue:emails and LINDEX queue:emails -1.' }
+    },
+  },
+  {
+    id: 23,
+    title: 'Set Membership & Size (SISMEMBER + SCARD)',
+    difficulty: 'EASY',
+    category: 'Sets',
+    prompt: 'Check if `"streams"` is in `tags:java` (`SISMEMBER`) and count total tags (`SCARD tags:java`).',
+    hint: 'SISMEMBER tags:java streams\nSCARD tags:java',
+    starter: 'SCARD tags:java',
+    solution: 'SISMEMBER tags:java streams\nSCARD tags:java',
+    verify: (lines) => {
+      const has1 = lines.some((l) => l.cmd.toUpperCase().startsWith('SISMEMBER') && l.output === '(integer) 1')
+      const has3 = lines.some((l) => l.cmd.toUpperCase().startsWith('SCARD') && l.output === '(integer) 3')
+      return has1 && has3
+        ? { ok: true, message: 'O(1) Set membership & cardinality verified!' }
+        : { ok: false, message: 'Run SISMEMBER tags:java streams and SCARD tags:java.' }
+    },
+  },
+  {
+    id: 24,
+    title: 'Set Union & Difference (SUNION + SDIFF)',
+    difficulty: 'MEDIUM',
+    category: 'Sets',
+    prompt: 'Add `"docker"` and `"spring"` to `tags:ops`, then find tags in `tags:java` that are NOT in `tags:ops` using `SDIFF`.',
+    hint: 'SADD tags:ops docker spring\nSDIFF tags:java tags:ops',
+    starter: 'SADD tags:ops docker spring',
+    solution: 'SADD tags:ops docker spring\nSDIFF tags:java tags:ops',
+    verify: (lines) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return last.includes('streams') && last.includes('collections') && !last.includes('spring')
+        ? { ok: true, message: 'SDIFF returned ["streams", "collections"]!' }
+        : { ok: false, message: 'Run SDIFF tags:java tags:ops after SADD.' }
+    },
+  },
+  {
+    id: 25,
+    title: 'ZSet Score Range Count (ZCOUNT)',
+    difficulty: 'MEDIUM',
+    category: 'Sorted Sets',
+    prompt: 'Count how many players in `leaderboard:dsa` have a score between `150` and `300` using `ZCOUNT`.',
+    hint: 'ZCOUNT leaderboard:dsa 150 300',
+    starter: 'ZCOUNT leaderboard:dsa 0 100',
+    solution: 'ZCOUNT leaderboard:dsa 150 300',
+    verify: (lines) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return last === '(integer) 2'
+        ? { ok: true, message: '2 players (Cara=190, Alice=250) in [150, 300]!' }
+        : { ok: false, message: 'Expected (integer) 2.' }
+    },
+  },
+  {
+    id: 26,
+    title: 'Player Rank & Score (ZREVRANK + ZSCORE)',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Sorted Sets',
+    prompt: 'Find `"Cara"`’s 0-based descending rank (`ZREVRANK`) and score (`ZSCORE`) in `leaderboard:dsa`.',
+    hint: 'ZREVRANK leaderboard:dsa Cara\nZSCORE leaderboard:dsa Cara',
+    starter: 'ZSCORE leaderboard:dsa Cara',
+    solution: 'ZREVRANK leaderboard:dsa Cara\nZSCORE leaderboard:dsa Cara',
+    verify: (lines) => {
+      const hasRank = lines.some((l) => l.cmd.toUpperCase().startsWith('ZREVRANK') && l.output === '(integer) 0' || l.output === '(integer) 1')
+      const hasScore = lines.some((l) => l.cmd.toUpperCase().startsWith('ZSCORE'))
+      return hasRank && hasScore
+        ? { ok: true, message: 'Retrieved rank and score in O(log N)!' }
+        : { ok: false, message: 'Run both ZREVRANK and ZSCORE for Cara.' }
+    },
+  },
+  {
+    id: 27,
+    title: 'Delayed Job Queue with ZSet Timestamps (ZADD + ZRANGEBYSCORE)',
+    difficulty: 'HARD',
+    category: '3+ YOE System Design',
+    prompt: 'Schedule `"job:email"` at timestamp `1000` and `"job:cleanup"` at `5000` in `jobs:delayed`, then poll due jobs up to `2000` using `ZRANGEBYSCORE jobs:delayed 0 2000`.',
+    hint: 'ZADD jobs:delayed 1000 job:email 5000 job:cleanup\nZRANGEBYSCORE jobs:delayed 0 2000',
+    starter: 'ZADD jobs:delayed 1000 job:email 5000 job:cleanup',
+    solution: 'ZADD jobs:delayed 1000 job:email 5000 job:cleanup\nZRANGEBYSCORE jobs:delayed 0 2000',
+    verify: (lines) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return last.includes('job:email') && !last.includes('job:cleanup')
+        ? { ok: true, message: 'Polled due delayed job:email without touching future job:cleanup!' }
+        : { ok: false, message: 'Run ZRANGEBYSCORE jobs:delayed 0 2000.' }
+    },
+  },
+  {
+    id: 28,
+    title: 'Track Daily Active Users with Bitmaps (SETBIT + BITCOUNT)',
+    difficulty: 'HARD',
+    category: '3+ YOE Analytics',
+    prompt: 'Mark user IDs `10`, `42`, and `99` active in `dau:today` using `SETBIT dau:today <id> 1`, then count total active users with `BITCOUNT dau:today`.',
+    hint: 'SETBIT dau:today 10 1\nSETBIT dau:today 42 1\nSETBIT dau:today 99 1\nBITCOUNT dau:today',
+    starter: 'SETBIT dau:today 10 1',
+    solution: 'SETBIT dau:today 10 1\nSETBIT dau:today 42 1\nSETBIT dau:today 99 1\nBITCOUNT dau:today',
+    verify: (lines) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return last === '(integer) 3'
+        ? { ok: true, message: 'Bitmap tracked 3 DAU in tiny bit-level memory!' }
+        : { ok: false, message: 'Set bits 10, 42, 99 to 1 and run BITCOUNT dau:today.' }
+    },
+  },
+  {
+    id: 29,
+    title: 'Cache-Aside Pattern Simulation (GET -> SET EX)',
+    difficulty: 'MEDIUM',
+    category: '3+ YOE Caching',
+    prompt: 'Simulate Cache-Aside for `profile:500`: check `GET profile:500` (miss), hydrate with `SET profile:500 "{\\"name\\":\\"Esha\\"}" EX 600`, then `GET profile:500` (hit).',
+    hint: 'GET profile:500\nSET profile:500 "{\\"name\\":\\"Esha\\"}" EX 600\nGET profile:500',
+    starter: 'GET profile:500',
+    solution: 'GET profile:500\nSET profile:500 "{\\"name\\":\\"Esha\\"}" EX 600\nGET profile:500',
+    verify: (lines, store) => {
+      const hasMiss = lines[0]?.output === '(nil)'
+      const hasHit = lines[lines.length - 1]?.output.includes('Esha')
+      return hasMiss && hasHit && store['profile:500']?.expiresAt !== null
+        ? { ok: true, message: 'Cache-Aside miss -> hydrate with TTL -> hit!' }
+        : { ok: false, message: 'Start with GET (miss), SET with EX, then GET (hit).' }
+    },
+  },
+  {
+    id: 30,
+    title: 'Abort Transaction with MULTI + DISCARD',
+    difficulty: 'MEDIUM',
+    category: 'Transactions',
+    prompt: 'Start `MULTI`, queue `SET abort:test "bad"`, then cancel the transaction with `DISCARD` and verify `EXISTS abort:test` is `0`.',
+    hint: 'MULTI\nSET abort:test "bad"\nDISCARD\nEXISTS abort:test',
+    starter: 'MULTI\nSET abort:test "bad"',
+    solution: 'MULTI\nSET abort:test "bad"\nDISCARD\nEXISTS abort:test',
+    verify: (lines, store) => {
+      const last = lines[lines.length - 1]?.output ?? ''
+      return !store['abort:test'] && last === '(integer) 0'
+        ? { ok: true, message: 'Transaction discarded cleanly — abort:test was never written!' }
+        : { ok: false, message: 'Queue SET inside MULTI, run DISCARD, then check EXISTS abort:test.' }
     },
   },
 ]
