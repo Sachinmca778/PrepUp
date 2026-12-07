@@ -9,6 +9,7 @@ import {
   Lightbulb,
   Play,
   RotateCcw,
+  Star,
   Terminal,
   Trophy,
   XCircle,
@@ -25,8 +26,10 @@ import {
 } from '@/lib/redisLab'
 
 type View = 'problems' | 'keys' | 'cli'
+type StatusFilter = 'all' | 'unsolved' | 'solved' | 'starred'
 
 const SOLVED_KEY = 'prepup_redis_lab_solved_v1'
+const STARRED_KEY = 'prepup_redis_lab_starred_v1'
 
 function diffBadge(diff: string) {
   if (diff === 'EASY') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -48,6 +51,8 @@ export default function RedisPlayground() {
   )
   const [cliLines, setCliLines] = useState<RedisExecLine[]>([])
   const [solvedIds, setSolvedIds] = useState<number[]>([])
+  const [starredIds, setStarredIds] = useState<number[]>([])
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -57,11 +62,28 @@ export default function RedisPlayground() {
           const parsed = JSON.parse(raw)
           if (Array.isArray(parsed)) setSolvedIds(parsed.map(Number))
         }
+        const rawStar = localStorage.getItem(STARRED_KEY)
+        if (rawStar) {
+          const parsedStar = JSON.parse(rawStar)
+          if (Array.isArray(parsedStar)) setStarredIds(parsedStar.map(Number))
+        }
       } catch {
         /* ignore */
       }
     }, 0)
     return () => window.clearTimeout(id)
+  }, [])
+
+  const toggleStar = useCallback((pid: number) => {
+    setStarredIds((prev) => {
+      const next = prev.includes(pid) ? prev.filter((id) => id !== pid) : [...prev, pid]
+      try {
+        localStorage.setItem(STARRED_KEY, JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
   }, [])
 
   const markSolved = useCallback((pid: number) => {
@@ -79,7 +101,7 @@ export default function RedisPlayground() {
 
   const openProblem = (p: RedisProblem) => {
     setActiveProblem(p)
-    setScript(p.starter)
+    setScript('')
     setLines([])
     setVerdict(null)
     setShowHint(false)
@@ -112,7 +134,17 @@ export default function RedisPlayground() {
   }
 
   const solvedSet = useMemo(() => new Set(solvedIds), [solvedIds])
+  const starredSet = useMemo(() => new Set(starredIds), [starredIds])
   const storeEntries = useMemo(() => Object.entries(store), [store])
+
+  const filteredProblems = useMemo(() => {
+    return REDIS_PROBLEMS.filter((p) => {
+      if (statusFilter === 'solved') return solvedSet.has(p.id)
+      if (statusFilter === 'unsolved') return !solvedSet.has(p.id)
+      if (statusFilter === 'starred') return starredSet.has(p.id)
+      return true
+    })
+  }, [statusFilter, solvedSet, starredSet])
 
   return (
     <div className="space-y-4">
@@ -168,33 +200,97 @@ export default function RedisPlayground() {
 
       {/* PROBLEMS */}
       {view === 'problems' && !activeProblem && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {REDIS_PROBLEMS.map((p) => {
-            const done = solvedSet.has(p.id)
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => openProblem(p)}
-                className="rounded-xl border bg-card p-4 text-left hover:border-rose-500/60 transition-colors space-y-2"
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: `All (${REDIS_PROBLEMS.length})` },
+                { id: 'unsolved', label: `Unsolved (${REDIS_PROBLEMS.length - solvedIds.length})` },
+                { id: 'solved', label: `Solved (${solvedIds.length})` },
+                { id: 'starred', label: `Starred (${starredIds.length})` },
+              ] as const
+            ).map((f) => (
+              <Button
+                key={f.id}
+                size="sm"
+                variant={statusFilter === f.id ? 'default' : 'outline'}
+                onClick={() => setStatusFilter(f.id)}
+                className={`h-7 text-xs gap-1 ${
+                  statusFilter === f.id && f.id === 'starred' ? 'bg-amber-500 hover:bg-amber-600 text-white' : ''
+                }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono text-muted-foreground">#{p.id}</span>
-                    <Badge className={`text-[10px] border-0 ${diffBadge(p.difficulty)}`}>
-                      {p.difficulty}
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      {p.category}
-                    </Badge>
+                {f.id === 'starred' && (
+                  <Star
+                    className={`h-3 w-3 ${
+                      statusFilter === 'starred' ? 'fill-white text-white' : 'fill-amber-400 text-amber-500'
+                    }`}
+                  />
+                )}
+                {f.label}
+              </Button>
+            ))}
+          </div>
+
+          {filteredProblems.length === 0 ? (
+            <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
+              No challenges in this filter yet.
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {filteredProblems.map((p) => {
+                const done = solvedSet.has(p.id)
+                const isStarred = starredSet.has(p.id)
+                return (
+                  <div
+                    key={p.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openProblem(p)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        openProblem(p)
+                      }
+                    }}
+                    className="rounded-xl border bg-card p-4 text-left hover:border-rose-500/60 transition-colors space-y-2 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono text-muted-foreground">#{p.id}</span>
+                        <Badge className={`text-[10px] border-0 ${diffBadge(p.difficulty)}`}>
+                          {p.difficulty}
+                        </Badge>
+                        <Badge variant="outline" className="text-[10px]">
+                          {p.category}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            toggleStar(p.id)
+                          }}
+                          title={isStarred ? 'Remove star' : 'Star challenge'}
+                          className="p-1 rounded hover:bg-muted transition-colors"
+                          aria-label="Toggle star"
+                        >
+                          <Star
+                            className={`h-4 w-4 ${
+                              isStarred ? 'fill-amber-400 text-amber-500' : 'text-muted-foreground'
+                            }`}
+                          />
+                        </button>
+                        {done && <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />}
+                      </div>
+                    </div>
+                    <p className="font-semibold text-sm">{p.title}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2">{p.prompt}</p>
                   </div>
-                  {done && <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />}
-                </div>
-                <p className="font-semibold text-sm">{p.title}</p>
-                <p className="text-xs text-muted-foreground line-clamp-2">{p.prompt}</p>
-              </button>
-            )
-          })}
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -207,6 +303,19 @@ export default function RedisPlayground() {
               All Challenges
             </Button>
             <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => toggleStar(activeProblem.id)}
+                className="h-7 gap-1 text-xs"
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    starredSet.has(activeProblem.id) ? 'fill-amber-400 text-amber-500' : 'text-muted-foreground'
+                  }`}
+                />
+                {starredSet.has(activeProblem.id) ? 'Starred' : 'Star'}
+              </Button>
               <Badge className={`text-xs border-0 ${diffBadge(activeProblem.difficulty)}`}>
                 {activeProblem.difficulty}
               </Badge>
@@ -259,8 +368,8 @@ export default function RedisPlayground() {
               <Play className="h-3.5 w-3.5" />
               Run & Verify
             </Button>
-            <Button onClick={() => setScript(activeProblem.starter)} size="sm" variant="outline">
-              Reset
+            <Button onClick={() => setScript('')} size="sm" variant="outline">
+              Clear
             </Button>
           </div>
 
