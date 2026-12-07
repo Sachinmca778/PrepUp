@@ -30,6 +30,7 @@ import {
   EyeOff,
   Eye,
   Terminal,
+  Cpu,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -50,6 +51,8 @@ import Flashcards from '@/components/prep/Flashcards'
 import GamesHub from '@/components/prep/GamesHub'
 import McqTest from '@/components/prep/McqTest'
 import SqlPlayground from '@/components/prep/SqlPlayground'
+import MongoPlayground from '@/components/prep/MongoPlayground'
+import RedisPlayground from '@/components/prep/RedisPlayground'
 import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
@@ -76,6 +79,8 @@ const VALID_TABS = [
   'cards',
   'mcq',
   'sql',
+  'mongo',
+  'redis',
   'code',
   'games',
   'friends',
@@ -962,6 +967,18 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                   <span className="ml-1.5">SQL Lab</span>
                 </TabsTrigger>
               )}
+              {canAccessModule('sql') && (
+                <TabsTrigger value="mongo" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Database className="h-4 w-4 text-emerald-500" />
+                  <span className="ml-1.5">Mongo Lab</span>
+                </TabsTrigger>
+              )}
+              {canAccessModule('sql') && (
+                <TabsTrigger value="redis" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <Cpu className="h-4 w-4 text-rose-500" />
+                  <span className="ml-1.5">Redis Lab</span>
+                </TabsTrigger>
+              )}
               {canAccessModule('code') && (
                 <TabsTrigger value="code" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                   <Code2 className="h-4 w-4 text-blue-500" />
@@ -1097,6 +1114,14 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
           <TabsContent value="sql" className="mt-0">
             <SqlPlayground onSolved={loadStats} />
+          </TabsContent>
+
+          <TabsContent value="mongo" className="mt-0">
+            <MongoPlayground />
+          </TabsContent>
+
+          <TabsContent value="redis" className="mt-0">
+            <RedisPlayground />
           </TabsContent>
 
           <TabsContent value="code" className="mt-0">
