@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PrepUp — Interview Prep Hub",
+  title: "PrepUp",
   description:
     "Create your own topics, add questions, and prepare with smart spaced repetition, flashcards, mock tests and notes. All in one place.",
   keywords: [
