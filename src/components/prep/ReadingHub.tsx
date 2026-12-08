@@ -75,6 +75,7 @@ export default function ReadingHub() {
   const [highlights, setHighlights] = useState<ReadingHighlight[]>([])
   const [showHighlights, setShowHighlights] = useState(false)
   const [selectedText, setSelectedText] = useState<string>('')
+  const [selectedBlockKey, setSelectedBlockKey] = useState<string | undefined>(undefined)
   const [scrollPct, setScrollPct] = useState(0)
   const articleRef = useRef<HTMLDivElement>(null)
 
@@ -285,6 +286,7 @@ export default function ReadingHub() {
         docId: activeDoc.doc.id,
         text,
         color,
+        blockKey: selectedBlockKey,
         createdAt: Date.now(),
       }
       setHighlights((prev) => {
@@ -297,9 +299,10 @@ export default function ReadingHub() {
         return next
       })
       setSelectedText('')
+      setSelectedBlockKey(undefined)
       window.getSelection()?.removeAllRanges()
     },
-    [activeDoc, selectedText]
+    [activeDoc, selectedText, selectedBlockKey]
   )
 
   const removeHighlight = useCallback((id: string) => {
@@ -315,8 +318,18 @@ export default function ReadingHub() {
   }, [])
 
   const handleSelectionCheck = () => {
-    const sel = window.getSelection()?.toString().trim() ?? ''
-    setSelectedText(sel.length >= 2 && sel.length <= 2000 ? sel : '')
+    const selection = window.getSelection()
+    const sel = selection?.toString().trim() ?? ''
+    if (sel.length >= 2 && sel.length <= 2000) {
+      const anchor = selection?.anchorNode
+      const el = anchor instanceof Element ? anchor : anchor?.parentElement
+      const bk = el?.closest('[data-hl-block]')?.getAttribute('data-hl-block') ?? undefined
+      setSelectedText(sel)
+      setSelectedBlockKey(bk)
+    } else {
+      setSelectedText('')
+      setSelectedBlockKey(undefined)
+    }
   }
 
   const currentIndex = useMemo(

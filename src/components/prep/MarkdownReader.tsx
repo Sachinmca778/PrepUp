@@ -10,6 +10,7 @@ export type ReadingHighlight = {
   docId: string
   text: string
   color: HighlightColor
+  blockKey?: string
   createdAt: number
 }
 
@@ -33,7 +34,7 @@ type Block =
 const CODE_LANGS = new Set([
   'java', 'sql', 'xml', 'yaml', 'yml', 'json', 'properties', 'bash', 'shell',
   'sh', 'kotlin', 'groovy', 'javascript', 'js', 'ts', 'typescript', 'gradle',
-  'python', 'http', 'dockerfile', 'docker', 'ini', 'toml',
+  'python', 'http', 'dockerfile', 'docker', 'ini', 'toml', 'mongosh', 'mongo',
 ])
 
 function slugify(text: string): string {
@@ -371,15 +372,18 @@ export default function MarkdownReader({
           )
         }
         if (b.kind === 'code') {
+          const bk = `code-${idx}`
+          const blockHls = highlights.filter((h) => !h.blockKey || h.blockKey === bk)
           if (CODE_LANGS.has(b.lang)) {
-            return <CodeBlock key={idx} code={b.text} language={b.lang} highlights={highlights} />
+            return <CodeBlock key={idx} code={b.text} language={b.lang} highlights={blockHls} blockKey={bk} />
           }
           return (
             <pre
               key={idx}
+              data-hl-block={bk}
               className="rounded-lg border bg-muted/50 p-3.5 font-mono text-xs sm:text-[13px] overflow-x-auto leading-relaxed whitespace-pre"
             >
-              {applyHighlights(b.text, highlights, `pre-${idx}`)}
+              {applyHighlights(b.text, blockHls, `pre-${idx}`)}
             </pre>
           )
         }

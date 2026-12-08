@@ -9,46 +9,50 @@ type CodeHighlight = {
   id: string
   text: string
   color: 'yellow' | 'green' | 'blue' | 'pink'
+  blockKey?: string
 }
 
 const LINE_HL_STYLES: Record<CodeHighlight['color'], { bg: string; border: string; ring: string }> = {
-  yellow: { bg: 'rgba(250, 204, 21, 0.32)', border: '#facc15', ring: 'rgba(250, 204, 21, 0.45)' },
-  green: { bg: 'rgba(52, 211, 153, 0.30)', border: '#34d399', ring: 'rgba(52, 211, 153, 0.45)' },
-  blue: { bg: 'rgba(56, 189, 248, 0.30)', border: '#38bdf8', ring: 'rgba(56, 189, 248, 0.45)' },
-  pink: { bg: 'rgba(251, 113, 133, 0.30)', border: '#fb7185', ring: 'rgba(251, 113, 133, 0.45)' },
+  yellow: { bg: 'rgba(250, 204, 21, 0.38)', border: '#facc15', ring: 'rgba(250, 204, 21, 0.55)' },
+  green: { bg: 'rgba(52, 211, 153, 0.35)', border: '#34d399', ring: 'rgba(52, 211, 153, 0.55)' },
+  blue: { bg: 'rgba(56, 189, 248, 0.35)', border: '#38bdf8', ring: 'rgba(56, 189, 248, 0.55)' },
+  pink: { bg: 'rgba(251, 113, 133, 0.35)', border: '#fb7185', ring: 'rgba(251, 113, 133, 0.55)' },
 }
 
 export default function CodeBlock({
   code,
   language = 'java',
   highlights = [],
+  blockKey,
 }: {
   code: string
   language?: string
   highlights?: CodeHighlight[]
+  blockKey?: string
 }) {
   const [copied, setCopied] = useState(false)
 
   const highlightedLineColors = useMemo(() => {
     const map = new Map<number, CodeHighlight['color']>()
-    if (!highlights.length) return map
+    const scoped = highlights.filter((hl) => !hl.blockKey || !blockKey || hl.blockKey === blockKey)
+    if (!scoped.length) return map
     const lines = code.split('\n')
     for (let i = 0; i < lines.length; i++) {
       const lineTrim = lines[i].trim()
       if (lineTrim.length < 2) continue
-      for (const hl of highlights) {
+      for (const hl of scoped) {
         const hlLines = hl.text
           .split('\n')
           .map((s) => s.trim())
-          .filter((s) => s.length >= 2)
-        if (hlLines.some((part) => lineTrim.includes(part) || part.includes(lineTrim))) {
+          .filter((s) => s.length >= 3)
+        if (hlLines.some((part) => lineTrim.includes(part))) {
           map.set(i + 1, hl.color)
           break
         }
       }
     }
     return map
-  }, [code, highlights])
+  }, [code, highlights, blockKey])
 
   const handleCopy = async () => {
     try {
@@ -61,7 +65,7 @@ export default function CodeBlock({
   }
 
   return (
-    <div className="relative group rounded-lg overflow-hidden border border-zinc-700/50">
+    <div data-hl-block={blockKey} className="relative group rounded-lg overflow-hidden border border-zinc-700/50">
       <div className="flex items-center justify-between bg-zinc-900 px-4 py-2 border-b border-zinc-700/50">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-emerald-400 uppercase tracking-wider">{language}</span>
@@ -89,8 +93,9 @@ export default function CodeBlock({
         </button>
       </div>
       <SyntaxHighlighter
-        language={language}
+        language={language === 'mongosh' || language === 'mongo' ? 'javascript' : language}
         style={oneDark}
+        codeTagProps={{ style: { background: 'transparent' } }}
         customStyle={{
           margin: 0,
           fontSize: '0.8rem',
