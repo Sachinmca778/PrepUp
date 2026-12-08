@@ -368,12 +368,12 @@
         ]
       },
       {
-        "name": "Overview",
+        "name": "Guides",
         "docs": [
           {
             "id": "phase-1-java-fundamentals/Phase1_Learning_Important.md",
             "fileName": "Phase1_Learning_Important.md",
-            "title": "Phase1_Learning_Important",
+            "title": "Phase1 Learning Important",
             "sizeBytes": 3569
           },
           {
@@ -1262,6 +1262,685 @@
             "fileName": "Spring-Cloud-Interview-QA.md",
             "title": "Spring Cloud Interview QA",
             "sizeBytes": 15762
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "system-designs",
+    "label": "System Designs",
+    "topics": [
+      {
+        "name": "Data Storage & Database Design",
+        "docs": [
+          {
+            "id": "system-designs/Data Storage & Database Design/01-SQL-vs-NoSQL-Choice.md",
+            "fileName": "01-SQL-vs-NoSQL-Choice.md",
+            "title": "SQL vs NoSQL Choice",
+            "sizeBytes": 11959
+          },
+          {
+            "id": "system-designs/Data Storage & Database Design/02-Database-Sharding.md",
+            "fileName": "02-Database-Sharding.md",
+            "title": "Database Sharding",
+            "sizeBytes": 12058
+          },
+          {
+            "id": "system-designs/Data Storage & Database Design/03-Replication-Strategies.md",
+            "fileName": "03-Replication-Strategies.md",
+            "title": "Replication Strategies",
+            "sizeBytes": 11780
+          },
+          {
+            "id": "system-designs/Data Storage & Database Design/04-Caching-Strategies.md",
+            "fileName": "04-Caching-Strategies.md",
+            "title": "Caching Strategies",
+            "sizeBytes": 12851
+          },
+          {
+            "id": "system-designs/Data Storage & Database Design/Data-Storage-Database-Design-Interview-QA.md",
+            "fileName": "Data-Storage-Database-Design-Interview-QA.md",
+            "title": "Data Storage Database Design Interview QA",
+            "sizeBytes": 6295
+          },
+          {
+            "id": "system-designs/Data Storage & Database Design/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 3722
+          }
+        ]
+      },
+      {
+        "name": "Famous System Design Problems",
+        "docs": [
+          {
+            "id": "system-designs/Famous System Design Problems/01-Design-URL-Shortener.md",
+            "fileName": "01-Design-URL-Shortener.md",
+            "title": "Design URL Shortener",
+            "sizeBytes": 8620
+          },
+          {
+            "id": "system-designs/Famous System Design Problems/02-Design-Rate-Limiter.md",
+            "fileName": "02-Design-Rate-Limiter.md",
+            "title": "Design Rate Limiter",
+            "sizeBytes": 5963
+          },
+          {
+            "id": "system-designs/Famous System Design Problems/03-Design-Notification-System.md",
+            "fileName": "03-Design-Notification-System.md",
+            "title": "Design Notification System",
+            "sizeBytes": 7010
+          },
+          {
+            "id": "system-designs/Famous System Design Problems/04-Design-Twitter-Feed.md",
+            "fileName": "04-Design-Twitter-Feed.md",
+            "title": "Design Twitter Feed",
+            "sizeBytes": 6974
+          },
+          {
+            "id": "system-designs/Famous System Design Problems/05-Design-WhatsApp-Chat.md",
+            "fileName": "05-Design-WhatsApp-Chat.md",
+            "title": "Design WhatsApp Chat",
+            "sizeBytes": 7312
+          },
+          {
+            "id": "system-designs/Famous System Design Problems/06-Design-YouTube-Netflix.md",
+            "fileName": "06-Design-YouTube-Netflix.md",
+            "title": "Design YouTube Netflix",
+            "sizeBytes": 7143
+          },
+          {
+            "id": "system-designs/Famous System Design Problems/Famous-System-Design-Problems-Interview-QA.md",
+            "fileName": "Famous-System-Design-Problems-Interview-QA.md",
+            "title": "Famous System Design Problems Interview QA",
+            "sizeBytes": 6283
+          },
+          {
+            "id": "system-designs/Famous System Design Problems/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 3838
+          }
+        ]
+      },
+      {
+        "name": "Reliability & Fault Tolerance",
+        "docs": [
+          {
+            "id": "system-designs/Reliability & Fault Tolerance/01-High-Availability-Design.md",
+            "fileName": "01-High-Availability-Design.md",
+            "title": "High Availability Design",
+            "sizeBytes": 14750
+          },
+          {
+            "id": "system-designs/Reliability & Fault Tolerance/02-Circuit-Breaker-Pattern.md",
+            "fileName": "02-Circuit-Breaker-Pattern.md",
+            "title": "Circuit Breaker Pattern",
+            "sizeBytes": 12552
+          },
+          {
+            "id": "system-designs/Reliability & Fault Tolerance/03-Rate-Limiting.md",
+            "fileName": "03-Rate-Limiting.md",
+            "title": "Rate Limiting",
+            "sizeBytes": 13167
+          },
+          {
+            "id": "system-designs/Reliability & Fault Tolerance/04-Distributed-Consensus.md",
+            "fileName": "04-Distributed-Consensus.md",
+            "title": "Distributed Consensus",
+            "sizeBytes": 11982
+          },
+          {
+            "id": "system-designs/Reliability & Fault Tolerance/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 3894
+          },
+          {
+            "id": "system-designs/Reliability & Fault Tolerance/Reliability-Fault-Tolerance-Interview-QA.md",
+            "fileName": "Reliability-Fault-Tolerance-Interview-QA.md",
+            "title": "Reliability Fault Tolerance Interview QA",
+            "sizeBytes": 6098
+          }
+        ]
+      },
+      {
+        "name": "Scalability & Infrastructure",
+        "docs": [
+          {
+            "id": "system-designs/Scalability & Infrastructure/01-Load-Balancing.md",
+            "fileName": "01-Load-Balancing.md",
+            "title": "Load Balancing",
+            "sizeBytes": 13532
+          },
+          {
+            "id": "system-designs/Scalability & Infrastructure/02-CDN-and-Edge-Caching.md",
+            "fileName": "02-CDN-and-Edge-Caching.md",
+            "title": "CDN and Edge Caching",
+            "sizeBytes": 12761
+          },
+          {
+            "id": "system-designs/Scalability & Infrastructure/03-Message-Queues-and-Async.md",
+            "fileName": "03-Message-Queues-and-Async.md",
+            "title": "Message Queues and Async",
+            "sizeBytes": 12571
+          },
+          {
+            "id": "system-designs/Scalability & Infrastructure/04-API-Gateway-Pattern.md",
+            "fileName": "04-API-Gateway-Pattern.md",
+            "title": "API Gateway Pattern",
+            "sizeBytes": 14917
+          },
+          {
+            "id": "system-designs/Scalability & Infrastructure/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 3599
+          },
+          {
+            "id": "system-designs/Scalability & Infrastructure/Scalability-Infrastructure-Interview-QA.md",
+            "fileName": "Scalability-Infrastructure-Interview-QA.md",
+            "title": "Scalability Infrastructure Interview QA",
+            "sizeBytes": 5723
+          }
+        ]
+      },
+      {
+        "name": "System Design Fundamentals",
+        "docs": [
+          {
+            "id": "system-designs/System Design Fundamentals/01-SD-Interview-Approach.md",
+            "fileName": "01-SD-Interview-Approach.md",
+            "title": "SD Interview Approach",
+            "sizeBytes": 12730
+          },
+          {
+            "id": "system-designs/System Design Fundamentals/02-Capacity-Estimation.md",
+            "fileName": "02-Capacity-Estimation.md",
+            "title": "Capacity Estimation",
+            "sizeBytes": 11203
+          },
+          {
+            "id": "system-designs/System Design Fundamentals/03-CAP-Theorem.md",
+            "fileName": "03-CAP-Theorem.md",
+            "title": "CAP Theorem",
+            "sizeBytes": 10695
+          },
+          {
+            "id": "system-designs/System Design Fundamentals/04-PACELC-Theorem.md",
+            "fileName": "04-PACELC-Theorem.md",
+            "title": "PACELC Theorem",
+            "sizeBytes": 11014
+          },
+          {
+            "id": "system-designs/System Design Fundamentals/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 3539
+          },
+          {
+            "id": "system-designs/System Design Fundamentals/System-Design-Fundamentals-Interview-QA.md",
+            "fileName": "System-Design-Fundamentals-Interview-QA.md",
+            "title": "System Design Fundamentals Interview QA",
+            "sizeBytes": 7811
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "Linux-Learning-Hinglish",
+    "label": "Linux (Hinglish)",
+    "topics": [
+      {
+        "name": "Guides",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/00-Linux-All-Commands-Cheat-Sheet.md",
+            "fileName": "00-Linux-All-Commands-Cheat-Sheet.md",
+            "title": "Linux All Commands Cheat Sheet",
+            "sizeBytes": 12678
+          },
+          {
+            "id": "Linux-Learning-Hinglish/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 11534
+          }
+        ]
+      },
+      {
+        "name": "01-Linux-Basics-and-Architecture",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/01-Linux-Basics-and-Architecture/01-Introduction-and-Architecture.md",
+            "fileName": "01-Introduction-and-Architecture.md",
+            "title": "Introduction and Architecture",
+            "sizeBytes": 9063
+          },
+          {
+            "id": "Linux-Learning-Hinglish/01-Linux-Basics-and-Architecture/02-Linux-File-System-Hierarchy-FHS.md",
+            "fileName": "02-Linux-File-System-Hierarchy-FHS.md",
+            "title": "Linux File System Hierarchy FHS",
+            "sizeBytes": 9557
+          }
+        ]
+      },
+      {
+        "name": "02-Essential-Commands-and-File-Management",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/02-Essential-Commands-and-File-Management/01-Navigation-and-File-Operations.md",
+            "fileName": "01-Navigation-and-File-Operations.md",
+            "title": "Navigation and File Operations",
+            "sizeBytes": 9270
+          },
+          {
+            "id": "Linux-Learning-Hinglish/02-Essential-Commands-and-File-Management/02-Text-Processing-and-Piping.md",
+            "fileName": "02-Text-Processing-and-Piping.md",
+            "title": "Text Processing and Piping",
+            "sizeBytes": 7796
+          }
+        ]
+      },
+      {
+        "name": "03-User-Management-and-Permissions",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/03-User-Management-and-Permissions/01-Users-Groups-and-Sudo.md",
+            "fileName": "01-Users-Groups-and-Sudo.md",
+            "title": "Users Groups and Sudo",
+            "sizeBytes": 6197
+          },
+          {
+            "id": "Linux-Learning-Hinglish/03-User-Management-and-Permissions/02-File-Permissions-and-Ownership.md",
+            "fileName": "02-File-Permissions-and-Ownership.md",
+            "title": "File Permissions and Ownership",
+            "sizeBytes": 6872
+          }
+        ]
+      },
+      {
+        "name": "04-Process-and-Resource-Monitoring",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/04-Process-and-Resource-Monitoring/01-Process-Management.md",
+            "fileName": "01-Process-Management.md",
+            "title": "Process Management",
+            "sizeBytes": 6379
+          },
+          {
+            "id": "Linux-Learning-Hinglish/04-Process-and-Resource-Monitoring/02-System-Resource-Monitoring-and-Performance.md",
+            "fileName": "02-System-Resource-Monitoring-and-Performance.md",
+            "title": "System Resource Monitoring and Performance",
+            "sizeBytes": 6271
+          }
+        ]
+      },
+      {
+        "name": "05-Networking-and-Remote-Access",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/05-Networking-and-Remote-Access/01-Linux-Networking-Commands.md",
+            "fileName": "01-Linux-Networking-Commands.md",
+            "title": "Linux Networking Commands",
+            "sizeBytes": 5820
+          },
+          {
+            "id": "Linux-Learning-Hinglish/05-Networking-and-Remote-Access/02-SSH-and-Secure-Remote-Access.md",
+            "fileName": "02-SSH-and-Secure-Remote-Access.md",
+            "title": "SSH and Secure Remote Access",
+            "sizeBytes": 6239
+          }
+        ]
+      },
+      {
+        "name": "06-Package-Management-and-Systemd-Services",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/06-Package-Management-and-Systemd-Services/01-Package-Managers.md",
+            "fileName": "01-Package-Managers.md",
+            "title": "Package Managers",
+            "sizeBytes": 4435
+          },
+          {
+            "id": "Linux-Learning-Hinglish/06-Package-Management-and-Systemd-Services/02-Systemd-and-Service-Management.md",
+            "fileName": "02-Systemd-and-Service-Management.md",
+            "title": "Systemd and Service Management",
+            "sizeBytes": 4344
+          }
+        ]
+      },
+      {
+        "name": "07-Shell-Scripting-and-Automation",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/07-Shell-Scripting-and-Automation/01-Bash-Scripting-Fundamentals.md",
+            "fileName": "01-Bash-Scripting-Fundamentals.md",
+            "title": "Bash Scripting Fundamentals",
+            "sizeBytes": 5563
+          },
+          {
+            "id": "Linux-Learning-Hinglish/07-Shell-Scripting-and-Automation/02-Automation-Cron-Jobs-and-Real-Scripts.md",
+            "fileName": "02-Automation-Cron-Jobs-and-Real-Scripts.md",
+            "title": "Automation Cron Jobs and Real Scripts",
+            "sizeBytes": 6246
+          }
+        ]
+      },
+      {
+        "name": "08-DevOps-Backend-Production-Guide",
+        "docs": [
+          {
+            "id": "Linux-Learning-Hinglish/08-DevOps-Backend-Production-Guide/01-Linux-for-Backend-and-Docker.md",
+            "fileName": "01-Linux-for-Backend-and-Docker.md",
+            "title": "Linux for Backend and Docker",
+            "sizeBytes": 7162
+          },
+          {
+            "id": "Linux-Learning-Hinglish/08-DevOps-Backend-Production-Guide/02-Top-50-Linux-Interview-Questions-and-Troubleshooting.md",
+            "fileName": "02-Top-50-Linux-Interview-Questions-and-Troubleshooting.md",
+            "title": "Top 50 Linux Interview Questions and Troubleshooting",
+            "sizeBytes": 16830
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mysql_aws_mongodb",
+    "label": "MySQL · AWS · MongoDB",
+    "topics": [
+      {
+        "name": "AWS — Cloud Platform for Backend Engineers",
+        "docs": [
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/01-AWS-Core-Concepts-and-IAM.md",
+            "fileName": "01-AWS-Core-Concepts-and-IAM.md",
+            "title": "AWS Core Concepts and IAM",
+            "sizeBytes": 7941
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/02-EC2-and-Compute.md",
+            "fileName": "02-EC2-and-Compute.md",
+            "title": "EC2 and Compute",
+            "sizeBytes": 8185
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/03-VPC-and-Networking.md",
+            "fileName": "03-VPC-and-Networking.md",
+            "title": "VPC and Networking",
+            "sizeBytes": 8263
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/04-RDS-and-Aurora.md",
+            "fileName": "04-RDS-and-Aurora.md",
+            "title": "RDS and Aurora",
+            "sizeBytes": 8056
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/05-S3-Object-Storage.md",
+            "fileName": "05-S3-Object-Storage.md",
+            "title": "S3 Object Storage",
+            "sizeBytes": 9346
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/06-Lambda-and-Serverless.md",
+            "fileName": "06-Lambda-and-Serverless.md",
+            "title": "Lambda and Serverless",
+            "sizeBytes": 9851
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/07-API-Gateway.md",
+            "fileName": "07-API-Gateway.md",
+            "title": "API Gateway",
+            "sizeBytes": 9282
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/08-SQS-SNS-EventBridge.md",
+            "fileName": "08-SQS-SNS-EventBridge.md",
+            "title": "SQS SNS EventBridge",
+            "sizeBytes": 9715
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/09-ECS-EKS-Container-Orchestration.md",
+            "fileName": "09-ECS-EKS-Container-Orchestration.md",
+            "title": "ECS EKS Container Orchestration",
+            "sizeBytes": 11019
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/10-CloudWatch-and-Observability.md",
+            "fileName": "10-CloudWatch-and-Observability.md",
+            "title": "CloudWatch and Observability",
+            "sizeBytes": 10090
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/11-ElastiCache-Redis-Memcached.md",
+            "fileName": "11-ElastiCache-Redis-Memcached.md",
+            "title": "ElastiCache Redis Memcached",
+            "sizeBytes": 9437
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/12-CloudFront-and-Route53.md",
+            "fileName": "12-CloudFront-and-Route53.md",
+            "title": "CloudFront and Route53",
+            "sizeBytes": 9963
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/13-CI-CD-on-AWS.md",
+            "fileName": "13-CI-CD-on-AWS.md",
+            "title": "CI CD on AWS",
+            "sizeBytes": 10547
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/14-Cost-Optimization.md",
+            "fileName": "14-Cost-Optimization.md",
+            "title": "Cost Optimization",
+            "sizeBytes": 10741
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/AWS-Cloud-Platform-Interview-QA.md",
+            "fileName": "AWS-Cloud-Platform-Interview-QA.md",
+            "title": "AWS Cloud Platform Interview QA",
+            "sizeBytes": 10304
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 8303
+          }
+        ]
+      },
+      {
+        "name": "MongoDB — Document Database Mastery",
+        "docs": [
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/01-MongoDB-Architecture-and-Core-Concepts.md",
+            "fileName": "01-MongoDB-Architecture-and-Core-Concepts.md",
+            "title": "MongoDB Architecture and Core Concepts",
+            "sizeBytes": 7241
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/02-CRUD-and-Query-Operators.md",
+            "fileName": "02-CRUD-and-Query-Operators.md",
+            "title": "CRUD and Query Operators",
+            "sizeBytes": 7927
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/02-CRUD-Operations-and-Query-Operators.md",
+            "fileName": "02-CRUD-Operations-and-Query-Operators.md",
+            "title": "CRUD Operations and Query Operators",
+            "sizeBytes": 15259
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/03-Aggregation-Pipeline.md",
+            "fileName": "03-Aggregation-Pipeline.md",
+            "title": "Aggregation Pipeline",
+            "sizeBytes": 7318
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/04-Indexing-Strategy.md",
+            "fileName": "04-Indexing-Strategy.md",
+            "title": "Indexing Strategy",
+            "sizeBytes": 6488
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/05-Schema-Design-Patterns.md",
+            "fileName": "05-Schema-Design-Patterns.md",
+            "title": "Schema Design Patterns",
+            "sizeBytes": 5684
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/06-Transactions-and-Consistency.md",
+            "fileName": "06-Transactions-and-Consistency.md",
+            "title": "Transactions and Consistency",
+            "sizeBytes": 6241
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/07-Replica-Sets.md",
+            "fileName": "07-Replica-Sets.md",
+            "title": "Replica Sets",
+            "sizeBytes": 4820
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/08-Sharding.md",
+            "fileName": "08-Sharding.md",
+            "title": "Sharding",
+            "sizeBytes": 5030
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/09-Performance-and-Monitoring.md",
+            "fileName": "09-Performance-and-Monitoring.md",
+            "title": "Performance and Monitoring",
+            "sizeBytes": 4511
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/10-Change-Streams-and-Real-time.md",
+            "fileName": "10-Change-Streams-and-Real-time.md",
+            "title": "Change Streams and Real time",
+            "sizeBytes": 4008
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/11-MongoDB-Security.md",
+            "fileName": "11-MongoDB-Security.md",
+            "title": "MongoDB Security",
+            "sizeBytes": 5407
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/MongoDB-Document-Database-Interview-QA.md",
+            "fileName": "MongoDB-Document-Database-Interview-QA.md",
+            "title": "MongoDB Document Database Interview QA",
+            "sizeBytes": 11075
+          },
+          {
+            "id": "mysql_aws_mongodb/MongoDB — Document Database Mastery/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 6966
+          }
+        ]
+      },
+      {
+        "name": "MySQL — Relational Database Mastery",
+        "docs": [
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/00-MySQL-SQL-Queries-Complete-Guide.md",
+            "fileName": "00-MySQL-SQL-Queries-Complete-Guide.md",
+            "title": "MySQL SQL Queries Complete Guide",
+            "sizeBytes": 58865
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/00-MySQL-SQL-Queries-Easy-Explanation.md",
+            "fileName": "00-MySQL-SQL-Queries-Easy-Explanation.md",
+            "title": "MySQL SQL Queries Easy Explanation",
+            "sizeBytes": 93330
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/01-MySQL-Architecture-and-Internals.md",
+            "fileName": "01-MySQL-Architecture-and-Internals.md",
+            "title": "MySQL Architecture and Internals",
+            "sizeBytes": 15578
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/02-Data-Types-and-Schema-Design.md",
+            "fileName": "02-Data-Types-and-Schema-Design.md",
+            "title": "Data Types and Schema Design",
+            "sizeBytes": 13867
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/03-Indexing-Deep-Dive.md",
+            "fileName": "03-Indexing-Deep-Dive.md",
+            "title": "Indexing Deep Dive",
+            "sizeBytes": 13269
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/04-Query-Optimization-and-EXPLAIN.md",
+            "fileName": "04-Query-Optimization-and-EXPLAIN.md",
+            "title": "Query Optimization and EXPLAIN",
+            "sizeBytes": 15664
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/05-Transactions-and-ACID.md",
+            "fileName": "05-Transactions-and-ACID.md",
+            "title": "Transactions and ACID",
+            "sizeBytes": 12732
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/06-Locking-Mechanisms.md",
+            "fileName": "06-Locking-Mechanisms.md",
+            "title": "Locking Mechanisms",
+            "sizeBytes": 12154
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/07-Replication.md",
+            "fileName": "07-Replication.md",
+            "title": "Replication",
+            "sizeBytes": 14786
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/08-Partitioning.md",
+            "fileName": "08-Partitioning.md",
+            "title": "Partitioning",
+            "sizeBytes": 10765
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/09-MySQL-8-New-Features.md",
+            "fileName": "09-MySQL-8-New-Features.md",
+            "title": "MySQL 8 New Features",
+            "sizeBytes": 13093
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/10-Performance-Tuning-and-Configuration.md",
+            "fileName": "10-Performance-Tuning-and-Configuration.md",
+            "title": "Performance Tuning and Configuration",
+            "sizeBytes": 13136
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/11-Backup-and-Recovery.md",
+            "fileName": "11-Backup-and-Recovery.md",
+            "title": "Backup and Recovery",
+            "sizeBytes": 12200
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/12-MySQL-Security.md",
+            "fileName": "12-MySQL-Security.md",
+            "title": "MySQL Security",
+            "sizeBytes": 14882
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/MySQL-Relational-Database-Interview-QA.md",
+            "fileName": "MySQL-Relational-Database-Interview-QA.md",
+            "title": "MySQL Relational Database Interview QA",
+            "sizeBytes": 13135
+          },
+          {
+            "id": "mysql_aws_mongodb/MySQL — Relational Database Mastery/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 13757
           }
         ]
       }

@@ -353,7 +353,7 @@ export default function ReadingHub() {
             </div>
             <div>
               <h2 className="font-bold text-base sm:text-lg leading-tight">
-                Reading Library (Phase 1 – 4)
+                Reading Library
               </h2>
               <p className="text-xs text-muted-foreground">
                 Exact notes from your learning workspace · {readIds.length}/{flatDocs.length} chapters read
@@ -372,7 +372,7 @@ export default function ReadingHub() {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {phases.map((ph, idx) => {
+          {phases.map((ph) => {
             const total = ph.topics.reduce((s, t) => s + t.docs.length, 0)
             const done = ph.topics.reduce(
               (s, t) => s + t.docs.filter((d) => readSet.has(d.id)).length,
@@ -387,10 +387,7 @@ export default function ReadingHub() {
                 onClick={() => setSelectedPhaseId(ph.id)}
                 className="h-8 text-xs gap-1.5"
               >
-                <span>Phase {idx + 1}</span>
-                <span className="hidden sm:inline">
-                  · {ph.label.replace(/^Phase \d+:\s*/, '')}
-                </span>
+                <span>{ph.label}</span>
                 <span className="font-mono opacity-75">
                   ({done}/{total})
                 </span>
