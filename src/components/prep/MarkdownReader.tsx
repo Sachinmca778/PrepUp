@@ -261,8 +261,39 @@ function parseMarkdown(md: string): Block[] {
   return blocks
 }
 
-function applyHighlights(segment: string, highlights: ReadingHighlight[], keyPrefix: string): ReactNode {
-  if (!segment || highlights.length === 0) return segment
+function applySearchHighlight(segment: string, searchQuery: string, keyPrefix: string): ReactNode {
+  const q = searchQuery.trim()
+  if (!segment || q.length < 2) return segment
+  const idx = segment.toLowerCase().indexOf(q.toLowerCase())
+  if (idx === -1) return segment
+  const before = segment.slice(0, idx)
+  const matched = segment.slice(idx, idx + q.length)
+  const after = segment.slice(idx + q.length)
+  return (
+    <>
+      {before}
+      <mark
+        key={`${keyPrefix}-sq`}
+        data-search-match="true"
+        className="bg-yellow-300/90 dark:bg-yellow-400/40 text-foreground rounded px-0.5 ring-1 ring-amber-500/50"
+      >
+        {matched}
+      </mark>
+      {applySearchHighlight(after, q, `${keyPrefix}s`)}
+    </>
+  )
+}
+
+function applyHighlights(
+  segment: string,
+  highlights: ReadingHighlight[],
+  keyPrefix: string,
+  searchQuery = ''
+): ReactNode {
+  if (!segment) return segment
+  if (highlights.length === 0) {
+    return searchQuery.trim().length >= 2 ? applySearchHighlight(segment, searchQuery, keyPrefix) : segment
+  }
   // Find earliest matching highlight in this plain text segment
   let bestIdx = -1
   let bestHl: ReadingHighlight | null = null
@@ -274,22 +305,24 @@ function applyHighlights(segment: string, highlights: ReadingHighlight[], keyPre
       bestHl = hl
     }
   }
-  if (bestIdx === -1 || !bestHl) return segment
+  if (bestIdx === -1 || !bestHl) {
+    return searchQuery.trim().length >= 2 ? applySearchHighlight(segment, searchQuery, keyPrefix) : segment
+  }
   const before = segment.slice(0, bestIdx)
   const matched = segment.slice(bestIdx, bestIdx + bestHl.text.length)
   const after = segment.slice(bestIdx + bestHl.text.length)
   return (
     <>
-      {before}
+      {searchQuery.trim().length >= 2 ? applySearchHighlight(before, searchQuery, `${keyPrefix}b`) : before}
       <mark key={`${keyPrefix}-${bestHl.id}`} className={HL_CLASSES[bestHl.color] ?? HL_CLASSES.yellow}>
-        {matched}
+        {searchQuery.trim().length >= 2 ? applySearchHighlight(matched, searchQuery, `${keyPrefix}m`) : matched}
       </mark>
-      {applyHighlights(after, highlights, `${keyPrefix}r`)}
+      {applyHighlights(after, highlights, `${keyPrefix}r`, searchQuery)}
     </>
   )
 }
 
-function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactNode[] {
+function renderInline(text: string, highlights: ReadingHighlight[] = [], searchQuery = ''): ReactNode[] {
   const parts: ReactNode[] = []
   const rx = /(!\[[^\]]*\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g
   let last = 0
@@ -300,7 +333,7 @@ function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactN
     if (m.index > last) {
       parts.push(
         <Fragment key={`t-${k++}`}>
-          {applyHighlights(text.slice(last, m.index), highlights, `h-${k}`)}
+          {applyHighlights(text.slice(last, m.index), highlights, `h-${k}`, searchQuery)}
         </Fragment>
       )
     }
@@ -329,19 +362,19 @@ function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactN
           key={k++}
           className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.88em] text-emerald-700 dark:text-emerald-300"
         >
-          {applyHighlights(tok.slice(1, -1), highlights, `c-${k}`)}
+          {applyHighlights(tok.slice(1, -1), highlights, `c-${k}`, searchQuery)}
         </code>
       )
     } else if (tok.startsWith('**')) {
       parts.push(
         <strong key={k++} className="font-semibold text-foreground">
-          {applyHighlights(tok.slice(2, -2), highlights, `b-${k}`)}
+          {applyHighlights(tok.slice(2, -2), highlights, `b-${k}`, searchQuery)}
         </strong>
       )
     } else if (tok.startsWith('*')) {
       parts.push(
         <em key={k++} className="italic">
-          {applyHighlights(tok.slice(1, -1), highlights, `e-${k}`)}
+          {applyHighlights(tok.slice(1, -1), highlights, `e-${k}`, searchQuery)}
         </em>
       )
     } else if (tok.startsWith('[')) {
@@ -367,7 +400,7 @@ function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactN
   if (last < text.length) {
     parts.push(
       <Fragment key={`end-${k++}`}>
-        {applyHighlights(text.slice(last), highlights, `hend-${k}`)}
+        {applyHighlights(text.slice(last), highlights, `hend-${k}`, searchQuery)}
       </Fragment>
     )
   }
@@ -438,11 +471,14 @@ export default function MarkdownReader({
   content,
   fontSize = 'md',
   highlights = [],
+  searchQuery = '',
 }: {
   content: string
   fontSize?: 'sm' | 'md' | 'lg'
   highlights?: ReadingHighlight[]
+  searchQuery?: string
 }) {
+  const inline = (t: string) => renderInline(t, highlights, searchQuery)
   const blocks = useMemo(() => parseMarkdown(content), [content])
   const sizeClass =
     fontSize === 'sm'
@@ -487,7 +523,7 @@ export default function MarkdownReader({
                 id={b.id}
                 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground pt-2 pb-1.5 border-b border-border scroll-mt-24"
               >
-                {renderInline(b.text, highlights)}
+                {inline(b.text)}
               </h1>
             )
           }
@@ -499,7 +535,7 @@ export default function MarkdownReader({
                 className="text-lg sm:text-xl font-bold text-foreground pt-4 pb-1 border-b border-border/60 scroll-mt-24 flex items-center gap-2"
               >
                 <span className="inline-block h-4 w-1 rounded-full bg-emerald-500 shrink-0" />
-                <span>{renderInline(b.text, highlights)}</span>
+                <span>{inline(b.text)}</span>
               </h2>
             )
           }
@@ -525,7 +561,7 @@ export default function MarkdownReader({
               data-hl-block={bk}
               className="rounded-lg border bg-muted/50 p-3.5 font-mono text-xs sm:text-[13px] overflow-x-auto leading-relaxed whitespace-pre"
             >
-              {applyHighlights(b.text, blockHls, `pre-${idx}`)}
+              {applyHighlights(b.text, blockHls, `pre-${idx}`, searchQuery)}
             </pre>
           )
         }
@@ -545,7 +581,7 @@ export default function MarkdownReader({
               }`}
             >
               {b.lines.map((l, li) => (
-                <p key={li}>{renderInline(l, highlights)}</p>
+                <p key={li}>{inline(l)}</p>
               ))}
             </blockquote>
           )
@@ -558,7 +594,7 @@ export default function MarkdownReader({
                   <tr>
                     {b.header.map((h, hi) => (
                       <th key={hi} className="border-b px-3 py-2 font-semibold text-foreground">
-                        {renderInline(h, highlights)}
+                        {inline(h)}
                       </th>
                     ))}
                   </tr>
@@ -568,7 +604,7 @@ export default function MarkdownReader({
                     <tr key={ri} className="border-b last:border-b-0 even:bg-muted/20">
                       {r.map((c, ci) => (
                         <td key={ci} className="px-3 py-2 align-top">
-                          {renderInline(c, highlights)}
+                          {inline(c)}
                         </td>
                       ))}
                     </tr>
@@ -583,7 +619,7 @@ export default function MarkdownReader({
             <ul key={idx} className="space-y-1.5 pl-5 list-disc">
               {b.items.map((it, ii) => (
                 <li key={ii} style={{ marginLeft: `${it.indent * 16}px` }}>
-                  {renderInline(it.text, highlights)}
+                  {inline(it.text)}
                 </li>
               ))}
             </ul>
@@ -620,18 +656,18 @@ export default function MarkdownReader({
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="font-semibold text-[15px] text-foreground leading-snug">
-                          {it.num}. {renderInline(card.title, highlights)}
+                          {it.num}. {inline(card.title)}
                         </div>
                         {card.desc && (
                           <div className="text-sm text-muted-foreground leading-relaxed">
-                            {renderInline(card.desc, highlights)}
+                            {inline(card.desc)}
                           </div>
                         )}
                         {it.subItems && it.subItems.length > 0 && (
                           <div className="space-y-0.5 pt-0.5">
                             {it.subItems.map((sub, si) => (
                               <div key={si} className="text-sm text-foreground/90 leading-relaxed">
-                                {renderInline(sub, highlights)}
+                                {inline(sub)}
                               </div>
                             ))}
                           </div>
@@ -648,11 +684,11 @@ export default function MarkdownReader({
             <ol key={idx} className="space-y-1.5 pl-5 list-decimal">
               {b.items.map((it, ii) => (
                 <li key={ii}>
-                  <div>{renderInline(it.text, highlights)}</div>
+                  <div>{inline(it.text)}</div>
                   {it.subItems && it.subItems.length > 0 && (
                     <ul className="mt-1 space-y-1 pl-5 list-disc">
                       {it.subItems.map((sub, si) => (
-                        <li key={si}>{renderInline(sub, highlights)}</li>
+                        <li key={si}>{inline(sub)}</li>
                       ))}
                     </ul>
                   )}
@@ -666,7 +702,7 @@ export default function MarkdownReader({
             {b.text.split('\n').map((line, li) => (
               <Fragment key={li}>
                 {li > 0 && <br />}
-                {renderInline(line, highlights)}
+                {inline(line)}
               </Fragment>
             ))}
           </p>

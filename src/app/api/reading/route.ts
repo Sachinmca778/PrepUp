@@ -8,6 +8,47 @@ const READING_ROOT = path.resolve(process.cwd(), 'content', 'reading')
 
 export async function GET(req: NextRequest) {
   try {
+    const q = req.nextUrl.searchParams.get('q')?.trim()
+    if (q && q.length >= 2) {
+      const manifestPath = path.join(READING_ROOT, 'manifest.json')
+      if (!fs.existsSync(manifestPath)) {
+        return NextResponse.json({ query: q, matches: [] })
+      }
+      const phases = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
+        topics: { docs: { id: string }[] }[]
+      }[]
+      const qLower = q.toLowerCase()
+      const matches: { id: string; count: number; snippet: string }[] = []
+
+      for (const ph of phases) {
+        for (const tp of ph.topics) {
+          for (const d of tp.docs) {
+            const resolved = path.resolve(READING_ROOT, d.id)
+            if (!resolved.startsWith(READING_ROOT + path.sep) || !fs.existsSync(resolved)) continue
+            const text = fs.readFileSync(resolved, 'utf-8')
+            const lower = text.toLowerCase()
+            const firstIdx = lower.indexOf(qLower)
+            if (firstIdx === -1) continue
+
+            let count = 0
+            let pos = firstIdx
+            while (pos !== -1) {
+              count++
+              pos = lower.indexOf(qLower, pos + qLower.length)
+            }
+            const start = Math.max(0, firstIdx - 35)
+            const end = Math.min(text.length, firstIdx + q.length + 55)
+            const snippet =
+              (start > 0 ? '…' : '') +
+              text.slice(start, end).replace(/\s+/g, ' ').trim() +
+              (end < text.length ? '…' : '')
+            matches.push({ id: d.id, count, snippet })
+          }
+        }
+      }
+      return NextResponse.json({ query: q, matches })
+    }
+
     const id = req.nextUrl.searchParams.get('id')
     if (!id) {
       const manifestPath = path.join(READING_ROOT, 'manifest.json')
