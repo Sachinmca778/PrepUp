@@ -1747,6 +1747,18 @@
             "sizeBytes": 20602
           },
           {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/16-AWS-Launch-Template-and-Auto-Scaling-Group.md",
+            "fileName": "16-AWS-Launch-Template-and-Auto-Scaling-Group.md",
+            "title": "AWS Launch Template and Auto Scaling Group",
+            "sizeBytes": 24357
+          },
+          {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/17-AWS-Application-Load-Balancer.md",
+            "fileName": "17-AWS-Application-Load-Balancer.md",
+            "title": "AWS Application Load Balancer",
+            "sizeBytes": 38094
+          },
+          {
             "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/AWS-Cloud-Platform-Interview-QA.md",
             "fileName": "AWS-Cloud-Platform-Interview-QA.md",
             "title": "AWS Cloud Platform Interview QA",
