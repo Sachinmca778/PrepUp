@@ -31,6 +31,7 @@ import {
   Eye,
   Terminal,
   Cpu,
+  BookOpenText,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -53,6 +54,7 @@ import McqTest from '@/components/prep/McqTest'
 import SqlPlayground from '@/components/prep/SqlPlayground'
 import MongoPlayground from '@/components/prep/MongoPlayground'
 import RedisPlayground from '@/components/prep/RedisPlayground'
+import ReadingHub from '@/components/prep/ReadingHub'
 import Insights from '@/components/prep/Insights'
 import NotesPanel from '@/components/prep/NotesPanel'
 import SettingsPanel from '@/components/prep/SettingsPanel'
@@ -75,6 +77,7 @@ const VALID_TABS = [
   'planner',
   'topics',
   'questions',
+  'reading',
   'study',
   'cards',
   'mcq',
@@ -943,6 +946,12 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                   <span className="ml-1.5">Questions</span>
                 </TabsTrigger>
               )}
+              {canAccessModule('questions') && (
+                <TabsTrigger value="reading" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
+                  <BookOpenText className="h-4 w-4 text-emerald-500" />
+                  <span className="ml-1.5">Reading</span>
+                </TabsTrigger>
+              )}
               {canAccessModule('study') && (
                 <TabsTrigger value="study" className="text-xs sm:text-sm px-3 py-1.5 shrink-0 whitespace-nowrap">
                   <Zap className="h-4 w-4 text-emerald-500" />
@@ -1083,6 +1092,10 @@ function HomeInner({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               onGoToTopics={() => setActiveTab('topics')}
               onGoToCodeLab={goToCodeLab}
             />
+          </TabsContent>
+
+          <TabsContent value="reading" className="mt-0">
+            <ReadingHub />
           </TabsContent>
 
           <TabsContent value="study" className="mt-0">

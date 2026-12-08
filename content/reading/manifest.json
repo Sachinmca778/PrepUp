@@ -1,0 +1,1270 @@
+[
+  {
+    "id": "phase-1-java-fundamentals",
+    "label": "Phase 1: Java Fundamentals",
+    "topics": [
+      {
+        "name": "Exception Handling",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Exception Handling/01-Exception-Hierarchy.md",
+            "fileName": "01-Exception-Hierarchy.md",
+            "title": "Exception Hierarchy",
+            "sizeBytes": 7903
+          },
+          {
+            "id": "phase-1-java-fundamentals/Exception Handling/02-try-catch-finally.md",
+            "fileName": "02-try-catch-finally.md",
+            "title": "try catch finally",
+            "sizeBytes": 9842
+          },
+          {
+            "id": "phase-1-java-fundamentals/Exception Handling/03-Custom-Exceptions.md",
+            "fileName": "03-Custom-Exceptions.md",
+            "title": "Custom Exceptions",
+            "sizeBytes": 12849
+          },
+          {
+            "id": "phase-1-java-fundamentals/Exception Handling/04-Best-Practices.md",
+            "fileName": "04-Best-Practices.md",
+            "title": "Best Practices",
+            "sizeBytes": 12696
+          },
+          {
+            "id": "phase-1-java-fundamentals/Exception Handling/Exception-Handling-Interview-QA.md",
+            "fileName": "Exception-Handling-Interview-QA.md",
+            "title": "Exception Handling Interview QA",
+            "sizeBytes": 25033
+          }
+        ]
+      },
+      {
+        "name": "Generics",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Generics/01-Generic-Classes-Methods.md",
+            "fileName": "01-Generic-Classes-Methods.md",
+            "title": "Generic Classes Methods",
+            "sizeBytes": 11348
+          },
+          {
+            "id": "phase-1-java-fundamentals/Generics/02-Bounded-Type-Parameters.md",
+            "fileName": "02-Bounded-Type-Parameters.md",
+            "title": "Bounded Type Parameters",
+            "sizeBytes": 10623
+          },
+          {
+            "id": "phase-1-java-fundamentals/Generics/03-Wildcards.md",
+            "fileName": "03-Wildcards.md",
+            "title": "Wildcards",
+            "sizeBytes": 10406
+          },
+          {
+            "id": "phase-1-java-fundamentals/Generics/04-Generic-Interfaces.md",
+            "fileName": "04-Generic-Interfaces.md",
+            "title": "Generic Interfaces",
+            "sizeBytes": 15092
+          },
+          {
+            "id": "phase-1-java-fundamentals/Generics/Generics-Interview-QA.md",
+            "fileName": "Generics-Interview-QA.md",
+            "title": "Generics Interview QA",
+            "sizeBytes": 21678
+          }
+        ]
+      },
+      {
+        "name": "Java 8+ Features (Modern Java)",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/01-Lambda-Expressions.md",
+            "fileName": "01-Lambda-Expressions.md",
+            "title": "Lambda Expressions",
+            "sizeBytes": 9632
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/02-Stream-API.md",
+            "fileName": "02-Stream-API.md",
+            "title": "Stream API",
+            "sizeBytes": 12392
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/03-Optional.md",
+            "fileName": "03-Optional.md",
+            "title": "Optional",
+            "sizeBytes": 6734
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/04-Date-Time-API.md",
+            "fileName": "04-Date-Time-API.md",
+            "title": "Date Time API",
+            "sizeBytes": 10716
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/05-Default-Static-Interface-Methods.md",
+            "fileName": "05-Default-Static-Interface-Methods.md",
+            "title": "Default Static Interface Methods",
+            "sizeBytes": 8729
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/06-Collectors.md",
+            "fileName": "06-Collectors.md",
+            "title": "Collectors",
+            "sizeBytes": 9728
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/07-Functional-Interfaces.md",
+            "fileName": "07-Functional-Interfaces.md",
+            "title": "Functional Interfaces",
+            "sizeBytes": 7394
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/08-CompletableFuture.md",
+            "fileName": "08-CompletableFuture.md",
+            "title": "CompletableFuture",
+            "sizeBytes": 10147
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java 8+ Features (Modern Java)/Java8-Features-Interview-QA.md",
+            "fileName": "Java8-Features-Interview-QA.md",
+            "title": "Java8 Features Interview QA",
+            "sizeBytes": 30749
+          }
+        ]
+      },
+      {
+        "name": "Java Collections Framework",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/01-List-Interface.md",
+            "fileName": "01-List-Interface.md",
+            "title": "List Interface",
+            "sizeBytes": 11020
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/02-Set-Interface.md",
+            "fileName": "02-Set-Interface.md",
+            "title": "Set Interface",
+            "sizeBytes": 10431
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/03-Map-Interface.md",
+            "fileName": "03-Map-Interface.md",
+            "title": "Map Interface",
+            "sizeBytes": 13821
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/04-Queue-Deque.md",
+            "fileName": "04-Queue-Deque.md",
+            "title": "Queue Deque",
+            "sizeBytes": 12213
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/05-Collections-Utility-Class.md",
+            "fileName": "05-Collections-Utility-Class.md",
+            "title": "Collections Utility Class",
+            "sizeBytes": 14183
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/06-Comparable-Comparator.md",
+            "fileName": "06-Comparable-Comparator.md",
+            "title": "Comparable Comparator",
+            "sizeBytes": 13022
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/07-Iterators.md",
+            "fileName": "07-Iterators.md",
+            "title": "Iterators",
+            "sizeBytes": 12186
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Collections Framework/Collections-Framework-Interview-QA.md",
+            "fileName": "Collections-Framework-Interview-QA.md",
+            "title": "Collections Framework Interview QA",
+            "sizeBytes": 28138
+          }
+        ]
+      },
+      {
+        "name": "Java Language Basics",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Java Language Basics/01-Variables-Data-Types.md",
+            "fileName": "01-Variables-Data-Types.md",
+            "title": "Variables Data Types",
+            "sizeBytes": 12315
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Language Basics/02-Operators-Expressions.md",
+            "fileName": "02-Operators-Expressions.md",
+            "title": "Operators Expressions",
+            "sizeBytes": 14272
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Language Basics/03-Control-Flow.md",
+            "fileName": "03-Control-Flow.md",
+            "title": "Control Flow",
+            "sizeBytes": 13979
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Language Basics/04-String-StringBuilder.md",
+            "fileName": "04-String-StringBuilder.md",
+            "title": "String StringBuilder",
+            "sizeBytes": 14351
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Language Basics/05-Arrays.md",
+            "fileName": "05-Arrays.md",
+            "title": "Arrays",
+            "sizeBytes": 13831
+          },
+          {
+            "id": "phase-1-java-fundamentals/Java Language Basics/Java-Language-Basics-Interview-QA.md",
+            "fileName": "Java-Language-Basics-Interview-QA.md",
+            "title": "Java Language Basics Interview QA",
+            "sizeBytes": 22842
+          }
+        ]
+      },
+      {
+        "name": "JVM Internals & Memory",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/JVM Internals & Memory/01-JVM-Architecture.md",
+            "fileName": "01-JVM-Architecture.md",
+            "title": "JVM Architecture",
+            "sizeBytes": 14437
+          },
+          {
+            "id": "phase-1-java-fundamentals/JVM Internals & Memory/02-Memory-Areas.md",
+            "fileName": "02-Memory-Areas.md",
+            "title": "Memory Areas",
+            "sizeBytes": 11011
+          },
+          {
+            "id": "phase-1-java-fundamentals/JVM Internals & Memory/03-Garbage-Collection.md",
+            "fileName": "03-Garbage-Collection.md",
+            "title": "Garbage Collection",
+            "sizeBytes": 12049
+          },
+          {
+            "id": "phase-1-java-fundamentals/JVM Internals & Memory/04-Java-Memory-Model.md",
+            "fileName": "04-Java-Memory-Model.md",
+            "title": "Java Memory Model",
+            "sizeBytes": 10677
+          },
+          {
+            "id": "phase-1-java-fundamentals/JVM Internals & Memory/JVM-Internals-Memory-Interview-QA.md",
+            "fileName": "JVM-Internals-Memory-Interview-QA.md",
+            "title": "JVM Internals Memory Interview QA",
+            "sizeBytes": 24717
+          }
+        ]
+      },
+      {
+        "name": "Multithreading & Concurrency",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/01-Thread-Basics.md",
+            "fileName": "01-Thread-Basics.md",
+            "title": "Thread Basics",
+            "sizeBytes": 9074
+          },
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/02-Synchronization.md",
+            "fileName": "02-Synchronization.md",
+            "title": "Synchronization",
+            "sizeBytes": 10083
+          },
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/03-java-util-concurrent.md",
+            "fileName": "03-java-util-concurrent.md",
+            "title": "java util concurrent",
+            "sizeBytes": 10563
+          },
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/04-Concurrent-Collections.md",
+            "fileName": "04-Concurrent-Collections.md",
+            "title": "Concurrent Collections",
+            "sizeBytes": 10098
+          },
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/05-Atomic-Classes.md",
+            "fileName": "05-Atomic-Classes.md",
+            "title": "Atomic Classes",
+            "sizeBytes": 9520
+          },
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/06-Locks.md",
+            "fileName": "06-Locks.md",
+            "title": "Locks",
+            "sizeBytes": 10887
+          },
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/07-Thread-Safety-Patterns.md",
+            "fileName": "07-Thread-Safety-Patterns.md",
+            "title": "Thread Safety Patterns",
+            "sizeBytes": 13660
+          },
+          {
+            "id": "phase-1-java-fundamentals/Multithreading & Concurrency/Multithreading-Concurrency-Interview-QA.md",
+            "fileName": "Multithreading-Concurrency-Interview-QA.md",
+            "title": "Multithreading Concurrency Interview QA",
+            "sizeBytes": 24417
+          }
+        ]
+      },
+      {
+        "name": "Object-Oriented Programming",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/01-Classes-Objects.md",
+            "fileName": "01-Classes-Objects.md",
+            "title": "Classes Objects",
+            "sizeBytes": 14310
+          },
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/02-Inheritance.md",
+            "fileName": "02-Inheritance.md",
+            "title": "Inheritance",
+            "sizeBytes": 12075
+          },
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/03-Polymorphism.md",
+            "fileName": "03-Polymorphism.md",
+            "title": "Polymorphism",
+            "sizeBytes": 13572
+          },
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/04-Encapsulation.md",
+            "fileName": "04-Encapsulation.md",
+            "title": "Encapsulation",
+            "sizeBytes": 11838
+          },
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/05-Abstraction.md",
+            "fileName": "05-Abstraction.md",
+            "title": "Abstraction",
+            "sizeBytes": 12443
+          },
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/06-Interfaces.md",
+            "fileName": "06-Interfaces.md",
+            "title": "Interfaces",
+            "sizeBytes": 15056
+          },
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/07-Nested-Inner-Classes.md",
+            "fileName": "07-Nested-Inner-Classes.md",
+            "title": "Nested Inner Classes",
+            "sizeBytes": 14545
+          },
+          {
+            "id": "phase-1-java-fundamentals/Object-Oriented Programming/OOP-Interview-QA.md",
+            "fileName": "OOP-Interview-QA.md",
+            "title": "OOP Interview QA",
+            "sizeBytes": 26203
+          }
+        ]
+      },
+      {
+        "name": "Overview",
+        "docs": [
+          {
+            "id": "phase-1-java-fundamentals/Phase1_Learning_Important.md",
+            "fileName": "Phase1_Learning_Important.md",
+            "title": "Phase1_Learning_Important",
+            "sizeBytes": 3569
+          },
+          {
+            "id": "phase-1-java-fundamentals/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "phase-2-spring-boot-basics",
+    "label": "Phase 2: Spring Boot Basics",
+    "topics": [
+      {
+        "name": "AOP — Aspect Oriented Programming",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/AOP — Aspect Oriented Programming/01-AOP-Concepts.md",
+            "fileName": "01-AOP-Concepts.md",
+            "title": "AOP Concepts",
+            "sizeBytes": 18141
+          },
+          {
+            "id": "phase-2-spring-boot-basics/AOP — Aspect Oriented Programming/02-Spring-AOP-Implementation.md",
+            "fileName": "02-Spring-AOP-Implementation.md",
+            "title": "Spring AOP Implementation",
+            "sizeBytes": 20244
+          },
+          {
+            "id": "phase-2-spring-boot-basics/AOP — Aspect Oriented Programming/03-Pointcut-Expressions.md",
+            "fileName": "03-Pointcut-Expressions.md",
+            "title": "Pointcut Expressions",
+            "sizeBytes": 26479
+          },
+          {
+            "id": "phase-2-spring-boot-basics/AOP — Aspect Oriented Programming/AOP-Interview-QA.md",
+            "fileName": "AOP-Interview-QA.md",
+            "title": "AOP Interview QA",
+            "sizeBytes": 19238
+          }
+        ]
+      },
+      {
+        "name": "Database Migrations",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/Database Migrations/01-Flyway.md",
+            "fileName": "01-Flyway.md",
+            "title": "Flyway",
+            "sizeBytes": 12597
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Database Migrations/02-Liquibase.md",
+            "fileName": "02-Liquibase.md",
+            "title": "Liquibase",
+            "sizeBytes": 18644
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Database Migrations/03-Migration-Best-Practices.md",
+            "fileName": "03-Migration-Best-Practices.md",
+            "title": "Migration Best Practices",
+            "sizeBytes": 15090
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Database Migrations/Database-Migrations-Interview-QA.md",
+            "fileName": "Database-Migrations-Interview-QA.md",
+            "title": "Database Migrations Interview QA",
+            "sizeBytes": 14311
+          }
+        ]
+      },
+      {
+        "name": "REST API Development",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/REST API Development/01-REST-Controllers.md",
+            "fileName": "01-REST-Controllers.md",
+            "title": "REST Controllers",
+            "sizeBytes": 9832
+          },
+          {
+            "id": "phase-2-spring-boot-basics/REST API Development/02-Request-Response-Handling.md",
+            "fileName": "02-Request-Response-Handling.md",
+            "title": "Request Response Handling",
+            "sizeBytes": 10245
+          },
+          {
+            "id": "phase-2-spring-boot-basics/REST API Development/03-DTO-Pattern.md",
+            "fileName": "03-DTO-Pattern.md",
+            "title": "DTO Pattern",
+            "sizeBytes": 14729
+          },
+          {
+            "id": "phase-2-spring-boot-basics/REST API Development/04-Jackson-Configuration.md",
+            "fileName": "04-Jackson-Configuration.md",
+            "title": "Jackson Configuration",
+            "sizeBytes": 13720
+          },
+          {
+            "id": "phase-2-spring-boot-basics/REST API Development/05-Content-Negotiation.md",
+            "fileName": "05-Content-Negotiation.md",
+            "title": "Content Negotiation",
+            "sizeBytes": 9530
+          },
+          {
+            "id": "phase-2-spring-boot-basics/REST API Development/06-HATEOAS-Basics.md",
+            "fileName": "06-HATEOAS-Basics.md",
+            "title": "HATEOAS Basics",
+            "sizeBytes": 11362
+          },
+          {
+            "id": "phase-2-spring-boot-basics/REST API Development/REST-API-Development-Interview-QA.md",
+            "fileName": "REST-API-Development-Interview-QA.md",
+            "title": "REST API Development Interview QA",
+            "sizeBytes": 15678
+          }
+        ]
+      },
+      {
+        "name": "Spring Boot Actuator & Monitoring",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Actuator & Monitoring/01-Actuator-Endpoints.md",
+            "fileName": "01-Actuator-Endpoints.md",
+            "title": "Actuator Endpoints",
+            "sizeBytes": 16550
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Actuator & Monitoring/02-Health-Indicators.md",
+            "fileName": "02-Health-Indicators.md",
+            "title": "Health Indicators",
+            "sizeBytes": 14330
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Actuator & Monitoring/03-Metrics-with-Micrometer.md",
+            "fileName": "03-Metrics-with-Micrometer.md",
+            "title": "Metrics with Micrometer",
+            "sizeBytes": 19384
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Actuator & Monitoring/04-Logging.md",
+            "fileName": "04-Logging.md",
+            "title": "Logging",
+            "sizeBytes": 17687
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Actuator & Monitoring/Spring-Boot-Actuator-Monitoring-Interview-QA.md",
+            "fileName": "Spring-Boot-Actuator-Monitoring-Interview-QA.md",
+            "title": "Spring Boot Actuator Monitoring Interview QA",
+            "sizeBytes": 17224
+          }
+        ]
+      },
+      {
+        "name": "Spring Boot Project Setup",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Project Setup/01-Spring-Boot-Project-Structure.md",
+            "fileName": "01-Spring-Boot-Project-Structure.md",
+            "title": "Spring Boot Project Structure",
+            "sizeBytes": 7179
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Project Setup/02-Spring-Initializr.md",
+            "fileName": "02-Spring-Initializr.md",
+            "title": "Spring Initializr",
+            "sizeBytes": 7056
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Project Setup/03-application-properties-yml.md",
+            "fileName": "03-application-properties-yml.md",
+            "title": "application properties yml",
+            "sizeBytes": 11335
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Project Setup/04-Auto-Configuration.md",
+            "fileName": "04-Auto-Configuration.md",
+            "title": "Auto Configuration",
+            "sizeBytes": 8423
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Project Setup/05-Maven-Gradle-Build.md",
+            "fileName": "05-Maven-Gradle-Build.md",
+            "title": "Maven Gradle Build",
+            "sizeBytes": 6969
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Boot Project Setup/Spring-Boot-Project-Setup-Interview-QA.md",
+            "fileName": "Spring-Boot-Project-Setup-Interview-QA.md",
+            "title": "Spring Boot Project Setup Interview QA",
+            "sizeBytes": 38825
+          }
+        ]
+      },
+      {
+        "name": "Spring Data JPA & Hibernate",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/01-JPA-ORM-Concepts.md",
+            "fileName": "01-JPA-ORM-Concepts.md",
+            "title": "JPA ORM Concepts",
+            "sizeBytes": 11249
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/02-Entity-Mapping.md",
+            "fileName": "02-Entity-Mapping.md",
+            "title": "Entity Mapping",
+            "sizeBytes": 12726
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/03-Relationships.md",
+            "fileName": "03-Relationships.md",
+            "title": "Relationships",
+            "sizeBytes": 12807
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/04-Spring-Data-Repositories.md",
+            "fileName": "04-Spring-Data-Repositories.md",
+            "title": "Spring Data Repositories",
+            "sizeBytes": 13518
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/05-JPQL-Native-Queries.md",
+            "fileName": "05-JPQL-Native-Queries.md",
+            "title": "JPQL Native Queries",
+            "sizeBytes": 10303
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/06-Pagination-Sorting.md",
+            "fileName": "06-Pagination-Sorting.md",
+            "title": "Pagination Sorting",
+            "sizeBytes": 13698
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/07-Projections.md",
+            "fileName": "07-Projections.md",
+            "title": "Projections",
+            "sizeBytes": 11463
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/08-N+1-Problem-Fetch.md",
+            "fileName": "08-N+1-Problem-Fetch.md",
+            "title": "N+1 Problem Fetch",
+            "sizeBytes": 12553
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/09-Transactions.md",
+            "fileName": "09-Transactions.md",
+            "title": "Transactions",
+            "sizeBytes": 19227
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Spring Data JPA & Hibernate/Spring-Data-JPA-Hibernate-Interview-QA.md",
+            "fileName": "Spring-Data-JPA-Hibernate-Interview-QA.md",
+            "title": "Spring Data JPA Hibernate Interview QA",
+            "sizeBytes": 25143
+          }
+        ]
+      },
+      {
+        "name": "spring-core ",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /01-Spring-Framework-overview.md",
+            "fileName": "01-Spring-Framework-overview.md",
+            "title": "Spring Framework overview",
+            "sizeBytes": 16780
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /02-IoC-Container.md",
+            "fileName": "02-IoC-Container.md",
+            "title": "IoC Container",
+            "sizeBytes": 10035
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /03-Dependency-Injection.md",
+            "fileName": "03-Dependency-Injection.md",
+            "title": "Dependency Injection",
+            "sizeBytes": 17563
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /04-Bean-Definition.md",
+            "fileName": "04-Bean-Definition.md",
+            "title": "Bean Definition",
+            "sizeBytes": 16706
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /05-Bean-Lifecycle.md",
+            "fileName": "05-Bean-Lifecycle.md",
+            "title": "Bean Lifecycle",
+            "sizeBytes": 16680
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /06-Bean-Scopes.md",
+            "fileName": "06-Bean-Scopes.md",
+            "title": "Bean Scopes",
+            "sizeBytes": 7453
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /07-Spring-Configuration.md",
+            "fileName": "07-Spring-Configuration.md",
+            "title": "Spring Configuration",
+            "sizeBytes": 9334
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /08-Spring-Profiles.md",
+            "fileName": "08-Spring-Profiles.md",
+            "title": "Spring Profiles",
+            "sizeBytes": 9137
+          },
+          {
+            "id": "phase-2-spring-boot-basics/spring-core /Spring-Core-Interview-QA.md",
+            "fileName": "Spring-Core-Interview-QA.md",
+            "title": "Spring Core Interview QA",
+            "sizeBytes": 18382
+          }
+        ]
+      },
+      {
+        "name": "Validation",
+        "docs": [
+          {
+            "id": "phase-2-spring-boot-basics/Validation/01-Bean-Validation-JSR-380.md",
+            "fileName": "01-Bean-Validation-JSR-380.md",
+            "title": "Bean Validation JSR 380",
+            "sizeBytes": 14456
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Validation/02-Valid-vs-Validated.md",
+            "fileName": "02-Valid-vs-Validated.md",
+            "title": "Valid vs Validated",
+            "sizeBytes": 11910
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Validation/03-Custom-Validators.md",
+            "fileName": "03-Custom-Validators.md",
+            "title": "Custom Validators",
+            "sizeBytes": 15382
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Validation/04-Error-Handling.md",
+            "fileName": "04-Error-Handling.md",
+            "title": "Error Handling",
+            "sizeBytes": 22452
+          },
+          {
+            "id": "phase-2-spring-boot-basics/Validation/Validation-Interview-QA.md",
+            "fileName": "Validation-Interview-QA.md",
+            "title": "Validation Interview QA",
+            "sizeBytes": 16270
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "phase-3-intermediate-spring",
+    "label": "Phase 3: Intermediate Spring",
+    "topics": [
+      {
+        "name": "Async & Scheduling",
+        "docs": [
+          {
+            "id": "phase-3-intermediate-spring/Async & Scheduling/01-Async.md",
+            "fileName": "01-Async.md",
+            "title": "Async",
+            "sizeBytes": 12979
+          },
+          {
+            "id": "phase-3-intermediate-spring/Async & Scheduling/02-Scheduled.md",
+            "fileName": "02-Scheduled.md",
+            "title": "Scheduled",
+            "sizeBytes": 10286
+          },
+          {
+            "id": "phase-3-intermediate-spring/Async & Scheduling/03-Spring-Events.md",
+            "fileName": "03-Spring-Events.md",
+            "title": "Spring Events",
+            "sizeBytes": 15027
+          },
+          {
+            "id": "phase-3-intermediate-spring/Async & Scheduling/04-Task-Execution.md",
+            "fileName": "04-Task-Execution.md",
+            "title": "Task Execution",
+            "sizeBytes": 14836
+          },
+          {
+            "id": "phase-3-intermediate-spring/Async & Scheduling/Async-Scheduling-Interview-QA.md",
+            "fileName": "Async-Scheduling-Interview-QA.md",
+            "title": "Async Scheduling Interview QA",
+            "sizeBytes": 15122
+          }
+        ]
+      },
+      {
+        "name": "Caching",
+        "docs": [
+          {
+            "id": "phase-3-intermediate-spring/Caching/01-Spring-Cache-Abstraction.md",
+            "fileName": "01-Spring-Cache-Abstraction.md",
+            "title": "Spring Cache Abstraction",
+            "sizeBytes": 10953
+          },
+          {
+            "id": "phase-3-intermediate-spring/Caching/02-Redis-Integration.md",
+            "fileName": "02-Redis-Integration.md",
+            "title": "Redis Integration",
+            "sizeBytes": 16911
+          },
+          {
+            "id": "phase-3-intermediate-spring/Caching/03-Cache-Strategies.md",
+            "fileName": "03-Cache-Strategies.md",
+            "title": "Cache Strategies",
+            "sizeBytes": 16556
+          },
+          {
+            "id": "phase-3-intermediate-spring/Caching/04-EhCache-Caffeine.md",
+            "fileName": "04-EhCache-Caffeine.md",
+            "title": "EhCache Caffeine",
+            "sizeBytes": 14539
+          },
+          {
+            "id": "phase-3-intermediate-spring/Caching/Caching-Interview-QA.md",
+            "fileName": "Caching-Interview-QA.md",
+            "title": "Caching Interview QA",
+            "sizeBytes": 14496
+          }
+        ]
+      },
+      {
+        "name": "Spring Security",
+        "docs": [
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/01-Security-Architecture.md",
+            "fileName": "01-Security-Architecture.md",
+            "title": "Security Architecture",
+            "sizeBytes": 37087
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/02-Authentication.md",
+            "fileName": "02-Authentication.md",
+            "title": "Authentication",
+            "sizeBytes": 46492
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/03-Authorization.md",
+            "fileName": "03-Authorization.md",
+            "title": "Authorization",
+            "sizeBytes": 22203
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/04-JWT-Implementation.md",
+            "fileName": "04-JWT-Implementation.md",
+            "title": "JWT Implementation",
+            "sizeBytes": 30364
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/05-Password-Encoding.md",
+            "fileName": "05-Password-Encoding.md",
+            "title": "Password Encoding",
+            "sizeBytes": 18896
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/06-CORS-Configuration.md",
+            "fileName": "06-CORS-Configuration.md",
+            "title": "CORS Configuration",
+            "sizeBytes": 16345
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/07-CSRF-Protection.md",
+            "fileName": "07-CSRF-Protection.md",
+            "title": "CSRF Protection",
+            "sizeBytes": 18250
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/08-OAuth2-OpenID-Connect.md",
+            "fileName": "08-OAuth2-OpenID-Connect.md",
+            "title": "OAuth2 OpenID Connect",
+            "sizeBytes": 35523
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/09-Security-Best-Practices.md",
+            "fileName": "09-Security-Best-Practices.md",
+            "title": "Security Best Practices",
+            "sizeBytes": 31043
+          },
+          {
+            "id": "phase-3-intermediate-spring/Spring Security/Spring-Security-Interview-QA.md",
+            "fileName": "Spring-Security-Interview-QA.md",
+            "title": "Spring Security Interview QA",
+            "sizeBytes": 42466
+          }
+        ]
+      },
+      {
+        "name": "Testing",
+        "docs": [
+          {
+            "id": "phase-3-intermediate-spring/Testing/01-JUnit-5-Basics.md",
+            "fileName": "01-JUnit-5-Basics.md",
+            "title": "JUnit 5 Basics",
+            "sizeBytes": 25639
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/02-Assertions.md",
+            "fileName": "02-Assertions.md",
+            "title": "Assertions",
+            "sizeBytes": 18507
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/03-Mockito.md",
+            "fileName": "03-Mockito.md",
+            "title": "Mockito",
+            "sizeBytes": 23607
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/04-Spring-Boot-Test-Slices.md",
+            "fileName": "04-Spring-Boot-Test-Slices.md",
+            "title": "Spring Boot Test Slices",
+            "sizeBytes": 23287
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/05-MockMvc.md",
+            "fileName": "05-MockMvc.md",
+            "title": "MockMvc",
+            "sizeBytes": 17510
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/06-Integration-Testing.md",
+            "fileName": "06-Integration-Testing.md",
+            "title": "Integration Testing",
+            "sizeBytes": 20828
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/07-Testcontainers.md",
+            "fileName": "07-Testcontainers.md",
+            "title": "Testcontainers",
+            "sizeBytes": 20766
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/08-Test-Coverage.md",
+            "fileName": "08-Test-Coverage.md",
+            "title": "Test Coverage",
+            "sizeBytes": 19848
+          },
+          {
+            "id": "phase-3-intermediate-spring/Testing/Testing-Interview-QA.md",
+            "fileName": "Testing-Interview-QA.md",
+            "title": "Testing Interview QA",
+            "sizeBytes": 17797
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "phase-4-advanced-topics",
+    "label": "Phase 4: Advanced Topics",
+    "topics": [
+      {
+        "name": "Design Patterns in Java",
+        "docs": [
+          {
+            "id": "phase-4-advanced-topics/Design Patterns in Java/01-Creational-Patterns.md",
+            "fileName": "01-Creational-Patterns.md",
+            "title": "Creational Patterns",
+            "sizeBytes": 23005
+          },
+          {
+            "id": "phase-4-advanced-topics/Design Patterns in Java/02-Structural-Patterns.md",
+            "fileName": "02-Structural-Patterns.md",
+            "title": "Structural Patterns",
+            "sizeBytes": 21094
+          },
+          {
+            "id": "phase-4-advanced-topics/Design Patterns in Java/03-Behavioral-Patterns.md",
+            "fileName": "03-Behavioral-Patterns.md",
+            "title": "Behavioral Patterns",
+            "sizeBytes": 32115
+          },
+          {
+            "id": "phase-4-advanced-topics/Design Patterns in Java/04-Spring-Specific-Patterns.md",
+            "fileName": "04-Spring-Specific-Patterns.md",
+            "title": "Spring Specific Patterns",
+            "sizeBytes": 28894
+          },
+          {
+            "id": "phase-4-advanced-topics/Design Patterns in Java/Design-Patterns-Interview-QA.md",
+            "fileName": "Design-Patterns-Interview-QA.md",
+            "title": "Design Patterns Interview QA",
+            "sizeBytes": 16145
+          },
+          {
+            "id": "phase-4-advanced-topics/Design Patterns in Java/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 11701
+          }
+        ]
+      },
+      {
+        "name": "Docker & Containerization",
+        "docs": [
+          {
+            "id": "phase-4-advanced-topics/Docker & Containerization/01-Docker-Fundamentals.md",
+            "fileName": "01-Docker-Fundamentals.md",
+            "title": "Docker Fundamentals",
+            "sizeBytes": 11156
+          },
+          {
+            "id": "phase-4-advanced-topics/Docker & Containerization/02-Spring-Boot-and-Docker.md",
+            "fileName": "02-Spring-Boot-and-Docker.md",
+            "title": "Spring Boot and Docker",
+            "sizeBytes": 9655
+          },
+          {
+            "id": "phase-4-advanced-topics/Docker & Containerization/03-Docker-Compose.md",
+            "fileName": "03-Docker-Compose.md",
+            "title": "Docker Compose",
+            "sizeBytes": 8834
+          },
+          {
+            "id": "phase-4-advanced-topics/Docker & Containerization/04-Container-Best-Practices.md",
+            "fileName": "04-Container-Best-Practices.md",
+            "title": "Container Best Practices",
+            "sizeBytes": 8566
+          },
+          {
+            "id": "phase-4-advanced-topics/Docker & Containerization/Docker-Containerization-Interview-QA.md",
+            "fileName": "Docker-Containerization-Interview-QA.md",
+            "title": "Docker Containerization Interview QA",
+            "sizeBytes": 12281
+          },
+          {
+            "id": "phase-4-advanced-topics/Docker & Containerization/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 4137
+          }
+        ]
+      },
+      {
+        "name": "Messaging — Kafka",
+        "docs": [
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/01-Kafka-Fundamentals.md",
+            "fileName": "01-Kafka-Fundamentals.md",
+            "title": "Kafka Fundamentals",
+            "sizeBytes": 24842
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/02-Spring-Kafka.md",
+            "fileName": "02-Spring-Kafka.md",
+            "title": "Spring Kafka",
+            "sizeBytes": 28483
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/03-Serialization.md",
+            "fileName": "03-Serialization.md",
+            "title": "Serialization",
+            "sizeBytes": 25393
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/04-Producer-Configuration.md",
+            "fileName": "04-Producer-Configuration.md",
+            "title": "Producer Configuration",
+            "sizeBytes": 19043
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/05-Consumer-Configuration.md",
+            "fileName": "05-Consumer-Configuration.md",
+            "title": "Consumer Configuration",
+            "sizeBytes": 20000
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/06-Kafka-Patterns.md",
+            "fileName": "06-Kafka-Patterns.md",
+            "title": "Kafka Patterns",
+            "sizeBytes": 23610
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/Kafka-Interview-QA.md",
+            "fileName": "Kafka-Interview-QA.md",
+            "title": "Kafka Interview QA",
+            "sizeBytes": 14770
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — Kafka/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 13088
+          }
+        ]
+      },
+      {
+        "name": "Messaging — RabbitMQ",
+        "docs": [
+          {
+            "id": "phase-4-advanced-topics/Messaging — RabbitMQ/01-RabbitMQ-Concepts.md",
+            "fileName": "01-RabbitMQ-Concepts.md",
+            "title": "RabbitMQ Concepts",
+            "sizeBytes": 29776
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — RabbitMQ/02-Spring-AMQP.md",
+            "fileName": "02-Spring-AMQP.md",
+            "title": "Spring AMQP",
+            "sizeBytes": 31145
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — RabbitMQ/03-RabbitMQ-vs-Kafka.md",
+            "fileName": "03-RabbitMQ-vs-Kafka.md",
+            "title": "RabbitMQ vs Kafka",
+            "sizeBytes": 18385
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — RabbitMQ/RabbitMQ-Interview-QA.md",
+            "fileName": "RabbitMQ-Interview-QA.md",
+            "title": "RabbitMQ Interview QA",
+            "sizeBytes": 13871
+          },
+          {
+            "id": "phase-4-advanced-topics/Messaging — RabbitMQ/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 9850
+          }
+        ]
+      },
+      {
+        "name": "Microservices Architecture",
+        "docs": [
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/01-Microservices-Principles.md",
+            "fileName": "01-Microservices-Principles.md",
+            "title": "Microservices Principles",
+            "sizeBytes": 79805
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/02-API-Gateway-Pattern.md",
+            "fileName": "02-API-Gateway-Pattern.md",
+            "title": "API Gateway Pattern",
+            "sizeBytes": 29289
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/03-Service-Communication.md",
+            "fileName": "03-Service-Communication.md",
+            "title": "Service Communication",
+            "sizeBytes": 47395
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/04-Service-Discovery.md",
+            "fileName": "04-Service-Discovery.md",
+            "title": "Service Discovery",
+            "sizeBytes": 29144
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/05-Resilience-Patterns.md",
+            "fileName": "05-Resilience-Patterns.md",
+            "title": "Resilience Patterns",
+            "sizeBytes": 42262
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/06-Distributed-Tracing.md",
+            "fileName": "06-Distributed-Tracing.md",
+            "title": "Distributed Tracing",
+            "sizeBytes": 94929
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/07-Saga-Pattern.md",
+            "fileName": "07-Saga-Pattern.md",
+            "title": "Saga Pattern",
+            "sizeBytes": 49661
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/08-Event-Driven-Architecture.md",
+            "fileName": "08-Event-Driven-Architecture.md",
+            "title": "Event Driven Architecture",
+            "sizeBytes": 70440
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/Microservices-Architecture-Interview-QA.md",
+            "fileName": "Microservices-Architecture-Interview-QA.md",
+            "title": "Microservices Architecture Interview QA",
+            "sizeBytes": 16755
+          },
+          {
+            "id": "phase-4-advanced-topics/Microservices Architecture/phase-4-important.md",
+            "fileName": "phase-4-important.md",
+            "title": "phase 4 important",
+            "sizeBytes": 72679
+          }
+        ]
+      },
+      {
+        "name": "Performance & Optimization",
+        "docs": [
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/01-JVM-Performance-Tuning.md",
+            "fileName": "01-JVM-Performance-Tuning.md",
+            "title": "JVM Performance Tuning",
+            "sizeBytes": 19372
+          },
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/02-Connection-Pool-Tuning.md",
+            "fileName": "02-Connection-Pool-Tuning.md",
+            "title": "Connection Pool Tuning",
+            "sizeBytes": 18137
+          },
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/03-Query-Optimization.md",
+            "fileName": "03-Query-Optimization.md",
+            "title": "Query Optimization",
+            "sizeBytes": 20429
+          },
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/04-Application-Level-Caching.md",
+            "fileName": "04-Application-Level-Caching.md",
+            "title": "Application Level Caching",
+            "sizeBytes": 24276
+          },
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/05-Profiling-and-APM.md",
+            "fileName": "05-Profiling-and-APM.md",
+            "title": "Profiling and APM",
+            "sizeBytes": 19785
+          },
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/06-Load-Testing.md",
+            "fileName": "06-Load-Testing.md",
+            "title": "Load Testing",
+            "sizeBytes": 20486
+          },
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/Performance-Optimization-Interview-QA.md",
+            "fileName": "Performance-Optimization-Interview-QA.md",
+            "title": "Performance Optimization Interview QA",
+            "sizeBytes": 13297
+          },
+          {
+            "id": "phase-4-advanced-topics/Performance & Optimization/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 17736
+          }
+        ]
+      },
+      {
+        "name": "Spring Cloud",
+        "docs": [
+          {
+            "id": "phase-4-advanced-topics/Spring Cloud/01-Spring-Cloud-Config.md",
+            "fileName": "01-Spring-Cloud-Config.md",
+            "title": "Spring Cloud Config",
+            "sizeBytes": 35545
+          },
+          {
+            "id": "phase-4-advanced-topics/Spring Cloud/02-Spring-Cloud-Gateway.md",
+            "fileName": "02-Spring-Cloud-Gateway.md",
+            "title": "Spring Cloud Gateway",
+            "sizeBytes": 35831
+          },
+          {
+            "id": "phase-4-advanced-topics/Spring Cloud/03-OpenFeign.md",
+            "fileName": "03-OpenFeign.md",
+            "title": "OpenFeign",
+            "sizeBytes": 31976
+          },
+          {
+            "id": "phase-4-advanced-topics/Spring Cloud/04-Spring-Cloud-LoadBalancer.md",
+            "fileName": "04-Spring-Cloud-LoadBalancer.md",
+            "title": "Spring Cloud LoadBalancer",
+            "sizeBytes": 24888
+          },
+          {
+            "id": "phase-4-advanced-topics/Spring Cloud/README.md",
+            "fileName": "README.md",
+            "title": "README",
+            "sizeBytes": 10424
+          },
+          {
+            "id": "phase-4-advanced-topics/Spring Cloud/Spring-Cloud-Interview-QA.md",
+            "fileName": "Spring-Cloud-Interview-QA.md",
+            "title": "Spring Cloud Interview QA",
+            "sizeBytes": 15762
+          }
+        ]
+      }
+    ]
+  }
+]
