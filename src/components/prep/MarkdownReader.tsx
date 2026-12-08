@@ -3,6 +3,23 @@
 import { Fragment, useMemo, type ReactNode } from 'react'
 import CodeBlock from './CodeBlock'
 
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink'
+
+export type ReadingHighlight = {
+  id: string
+  docId: string
+  text: string
+  color: HighlightColor
+  createdAt: number
+}
+
+const HL_CLASSES: Record<HighlightColor, string> = {
+  yellow: 'bg-amber-200/80 dark:bg-amber-500/35 text-foreground rounded px-0.5',
+  green: 'bg-emerald-200/80 dark:bg-emerald-500/35 text-foreground rounded px-0.5',
+  blue: 'bg-sky-200/80 dark:bg-sky-500/35 text-foreground rounded px-0.5',
+  pink: 'bg-rose-200/80 dark:bg-rose-500/35 text-foreground rounded px-0.5',
+}
+
 type Block =
   | { kind: 'heading'; level: number; id: string; text: string }
   | { kind: 'hr' }
@@ -201,7 +218,35 @@ function parseMarkdown(md: string): Block[] {
   return blocks
 }
 
-function renderInline(text: string): ReactNode[] {
+function applyHighlights(segment: string, highlights: ReadingHighlight[], keyPrefix: string): ReactNode {
+  if (!segment || highlights.length === 0) return segment
+  // Find earliest matching highlight in this plain text segment
+  let bestIdx = -1
+  let bestHl: ReadingHighlight | null = null
+  for (const hl of highlights) {
+    if (!hl.text || hl.text.length < 2) continue
+    const idx = segment.indexOf(hl.text)
+    if (idx !== -1 && (bestIdx === -1 || idx < bestIdx)) {
+      bestIdx = idx
+      bestHl = hl
+    }
+  }
+  if (bestIdx === -1 || !bestHl) return segment
+  const before = segment.slice(0, bestIdx)
+  const matched = segment.slice(bestIdx, bestIdx + bestHl.text.length)
+  const after = segment.slice(bestIdx + bestHl.text.length)
+  return (
+    <>
+      {before}
+      <mark key={`${keyPrefix}-${bestHl.id}`} className={HL_CLASSES[bestHl.color] ?? HL_CLASSES.yellow}>
+        {matched}
+      </mark>
+      {applyHighlights(after, highlights, `${keyPrefix}r`)}
+    </>
+  )
+}
+
+function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactNode[] {
   const parts: ReactNode[] = []
   const rx = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g
   let last = 0
@@ -209,7 +254,13 @@ function renderInline(text: string): ReactNode[] {
   let k = 0
 
   while ((m = rx.exec(text)) !== null) {
-    if (m.index > last) parts.push(text.slice(last, m.index))
+    if (m.index > last) {
+      parts.push(
+        <Fragment key={`t-${k++}`}>
+          {applyHighlights(text.slice(last, m.index), highlights, `h-${k}`)}
+        </Fragment>
+      )
+    }
     const tok = m[0]
     if (tok.startsWith('`')) {
       parts.push(
@@ -223,13 +274,13 @@ function renderInline(text: string): ReactNode[] {
     } else if (tok.startsWith('**')) {
       parts.push(
         <strong key={k++} className="font-semibold text-foreground">
-          {tok.slice(2, -2)}
+          {applyHighlights(tok.slice(2, -2), highlights, `b-${k}`)}
         </strong>
       )
     } else if (tok.startsWith('*')) {
       parts.push(
         <em key={k++} className="italic">
-          {tok.slice(1, -1)}
+          {applyHighlights(tok.slice(1, -1), highlights, `e-${k}`)}
         </em>
       )
     } else if (tok.startsWith('[')) {
@@ -252,16 +303,24 @@ function renderInline(text: string): ReactNode[] {
     }
     last = m.index + tok.length
   }
-  if (last < text.length) parts.push(text.slice(last))
+  if (last < text.length) {
+    parts.push(
+      <Fragment key={`end-${k++}`}>
+        {applyHighlights(text.slice(last), highlights, `hend-${k}`)}
+      </Fragment>
+    )
+  }
   return parts
 }
 
 export default function MarkdownReader({
   content,
   fontSize = 'md',
+  highlights = [],
 }: {
   content: string
   fontSize?: 'sm' | 'md' | 'lg'
+  highlights?: ReadingHighlight[]
 }) {
   const blocks = useMemo(() => parseMarkdown(content), [content])
   const sizeClass =
@@ -283,9 +342,9 @@ export default function MarkdownReader({
               <h1
                 key={idx}
                 id={b.id}
-                className="text-xl sm:text-2xl font-bold tracking-tight text-foreground pt-2 pb-1 border-b border-border scroll-mt-24"
+                className="text-xl sm:text-2xl font-bold tracking-tight text-foreground pt-2 pb-1.5 border-b border-border scroll-mt-24"
               >
-                {renderInline(b.text)}
+                {renderInline(b.text, highlights)}
               </h1>
             )
           }
@@ -294,9 +353,10 @@ export default function MarkdownReader({
               <h2
                 key={idx}
                 id={b.id}
-                className="text-lg sm:text-xl font-bold text-foreground pt-4 pb-1 border-b border-border/60 scroll-mt-24"
+                className="text-lg sm:text-xl font-bold text-foreground pt-4 pb-1 border-b border-border/60 scroll-mt-24 flex items-center gap-2"
               >
-                {renderInline(b.text)}
+                <span className="inline-block h-4 w-1 rounded-full bg-emerald-500 shrink-0" />
+                <span>{renderInline(b.text, highlights)}</span>
               </h2>
             )
           }
@@ -306,7 +366,7 @@ export default function MarkdownReader({
               id={b.id}
               className="text-base font-semibold text-emerald-700 dark:text-emerald-400 pt-2 scroll-mt-24"
             >
-              {renderInline(b.text)}
+              {renderInline(b.text, highlights)}
             </h3>
           )
         }
@@ -324,26 +384,35 @@ export default function MarkdownReader({
           )
         }
         if (b.kind === 'blockquote') {
+          const joined = b.lines.join(' ').toUpperCase()
+          const isWarn = joined.includes('WARNING') || joined.includes('TRAP') || joined.includes('PITFALL')
+          const isNote = joined.includes('NOTE') || joined.includes('IMPORTANT')
           return (
             <blockquote
               key={idx}
-              className="rounded-r-lg border-l-4 border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 px-4 py-2.5 text-sm space-y-1"
+              className={`rounded-r-lg border-l-4 px-4 py-2.5 text-sm space-y-1 ${
+                isWarn
+                  ? 'border-rose-500 bg-rose-50/60 dark:bg-rose-950/25'
+                  : isNote
+                    ? 'border-sky-500 bg-sky-50/60 dark:bg-sky-950/25'
+                    : 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20'
+              }`}
             >
               {b.lines.map((l, li) => (
-                <p key={li}>{renderInline(l)}</p>
+                <p key={li}>{renderInline(l, highlights)}</p>
               ))}
             </blockquote>
           )
         }
         if (b.kind === 'table') {
           return (
-            <div key={idx} className="overflow-x-auto rounded-lg border">
+            <div key={idx} className="overflow-x-auto rounded-lg border shadow-xs">
               <table className="w-full text-left text-xs sm:text-sm border-collapse">
-                <thead className="bg-muted/60">
+                <thead className="bg-muted/70">
                   <tr>
                     {b.header.map((h, hi) => (
                       <th key={hi} className="border-b px-3 py-2 font-semibold text-foreground">
-                        {renderInline(h)}
+                        {renderInline(h, highlights)}
                       </th>
                     ))}
                   </tr>
@@ -353,7 +422,7 @@ export default function MarkdownReader({
                     <tr key={ri} className="border-b last:border-b-0 even:bg-muted/20">
                       {r.map((c, ci) => (
                         <td key={ci} className="px-3 py-2 align-top">
-                          {renderInline(c)}
+                          {renderInline(c, highlights)}
                         </td>
                       ))}
                     </tr>
@@ -368,7 +437,7 @@ export default function MarkdownReader({
             <ul key={idx} className="space-y-1.5 pl-5 list-disc">
               {b.items.map((it, ii) => (
                 <li key={ii} style={{ marginLeft: `${it.indent * 16}px` }}>
-                  {renderInline(it.text)}
+                  {renderInline(it.text, highlights)}
                 </li>
               ))}
             </ul>
@@ -378,7 +447,7 @@ export default function MarkdownReader({
           return (
             <ol key={idx} className="space-y-1.5 pl-5 list-decimal">
               {b.items.map((it, ii) => (
-                <li key={ii}>{renderInline(it.text)}</li>
+                <li key={ii}>{renderInline(it.text, highlights)}</li>
               ))}
             </ol>
           )
@@ -388,7 +457,7 @@ export default function MarkdownReader({
             {b.text.split('\n').map((line, li) => (
               <Fragment key={li}>
                 {li > 0 && <br />}
-                {renderInline(line)}
+                {renderInline(line, highlights)}
               </Fragment>
             ))}
           </p>

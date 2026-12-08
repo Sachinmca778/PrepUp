@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpenText,
   CheckCircle2,
@@ -8,16 +8,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
+  Clock,
   FolderOpen,
+  Highlighter,
   ListTree,
   Loader2,
+  Maximize2,
+  Minimize2,
   Search,
+  Trash2,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import MarkdownReader, { extractHeadings } from './MarkdownReader'
+import MarkdownReader, {
+  extractHeadings,
+  type HighlightColor,
+  type ReadingHighlight,
+} from './MarkdownReader'
 import { setStudyContext } from './study-context'
 
 type DocMeta = {
@@ -40,6 +49,14 @@ type PhaseMeta = {
 
 const READ_STORAGE_KEY = 'prepup_reading_done_v1'
 const LAST_DOC_KEY = 'prepup_reading_last_doc_v1'
+const HIGHLIGHTS_KEY = 'prepup_reading_highlights_v1'
+
+const HL_DOT_COLORS: { color: HighlightColor; label: string; cls: string }[] = [
+  { color: 'yellow', label: 'Yellow', cls: 'bg-amber-400 hover:ring-amber-300' },
+  { color: 'green', label: 'Green', cls: 'bg-emerald-400 hover:ring-emerald-300' },
+  { color: 'blue', label: 'Blue', cls: 'bg-sky-400 hover:ring-sky-300' },
+  { color: 'pink', label: 'Pink', cls: 'bg-rose-400 hover:ring-rose-300' },
+]
 
 export default function ReadingHub() {
   const [phases, setPhases] = useState<PhaseMeta[]>([])
@@ -54,12 +71,18 @@ export default function ReadingHub() {
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md')
   const [showToc, setShowToc] = useState(false)
   const [showSidebarMobile, setShowSidebarMobile] = useState(true)
+  const [focusMode, setFocusMode] = useState(false)
+  const [highlights, setHighlights] = useState<ReadingHighlight[]>([])
+  const [showHighlights, setShowHighlights] = useState(false)
+  const [selectedText, setSelectedText] = useState<string>('')
+  const [scrollPct, setScrollPct] = useState(0)
+  const articleRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setStudyContext({ source: 'reading' })
   }, [])
 
-  // Load read progress
+  // Load read progress & highlights
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
@@ -68,12 +91,31 @@ export default function ReadingHub() {
           const parsed = JSON.parse(raw)
           if (Array.isArray(parsed)) setReadIds(parsed.map(String))
         }
+        const rawHl = localStorage.getItem(HIGHLIGHTS_KEY)
+        if (rawHl) {
+          const parsedHl = JSON.parse(rawHl)
+          if (Array.isArray(parsedHl)) setHighlights(parsedHl)
+        }
       } catch {
         /* ignore */
       }
     }, 0)
     return () => window.clearTimeout(id)
   }, [])
+
+  // Track window scroll progress over the article
+  useEffect(() => {
+    const onScroll = () => {
+      const el = articleRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      const total = Math.max(1, el.offsetHeight - window.innerHeight * 0.6)
+      const passed = Math.max(0, -rect.top)
+      setScrollPct(Math.min(100, Math.round((passed / total) * 100)))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [activeDoc])
 
   // Fetch manifest
   useEffect(() => {
@@ -224,6 +266,59 @@ export default function ReadingHub() {
 
   const headings = useMemo(() => extractHeadings(content), [content])
 
+  const docHighlights = useMemo(
+    () => (activeDoc ? highlights.filter((h) => h.docId === activeDoc.doc.id) : []),
+    [highlights, activeDoc]
+  )
+
+  const readTimeMin = useMemo(() => {
+    const words = content.trim().split(/\s+/).filter(Boolean).length
+    return Math.max(1, Math.ceil(words / 180))
+  }, [content])
+
+  const addHighlight = useCallback(
+    (color: HighlightColor) => {
+      const text = selectedText.trim()
+      if (!activeDoc || text.length < 2) return
+      const nextItem: ReadingHighlight = {
+        id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        docId: activeDoc.doc.id,
+        text,
+        color,
+        createdAt: Date.now(),
+      }
+      setHighlights((prev) => {
+        const next = [nextItem, ...prev]
+        try {
+          localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(next))
+        } catch {
+          /* ignore */
+        }
+        return next
+      })
+      setSelectedText('')
+      window.getSelection()?.removeAllRanges()
+    },
+    [activeDoc, selectedText]
+  )
+
+  const removeHighlight = useCallback((id: string) => {
+    setHighlights((prev) => {
+      const next = prev.filter((h) => h.id !== id)
+      try {
+        localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }, [])
+
+  const handleSelectionCheck = () => {
+    const sel = window.getSelection()?.toString().trim() ?? ''
+    setSelectedText(sel.length >= 2 && sel.length <= 400 ? sel : '')
+  }
+
   const currentIndex = useMemo(
     () => (activeDoc ? flatDocs.findIndex((x) => x.doc.id === activeDoc.doc.id) : -1),
     [flatDocs, activeDoc]
@@ -306,8 +401,9 @@ export default function ReadingHub() {
       </div>
 
       {/* Main 2-Pane Layout */}
-      <div className="grid lg:grid-cols-[310px_1fr] gap-4 items-start">
+      <div className={focusMode ? 'max-w-4xl mx-auto' : 'grid lg:grid-cols-[310px_1fr] gap-4 items-start'}>
         {/* Sidebar: Topics & Chapters */}
+        {!focusMode && (
         <aside
           className={`rounded-xl border bg-card p-3 space-y-2.5 lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto ${
             showSidebarMobile ? 'block' : 'hidden lg:block'
@@ -394,16 +490,28 @@ export default function ReadingHub() {
             })}
           </div>
         </aside>
+        )}
 
         {/* Reader Pane */}
         <section className="rounded-xl border bg-card p-4 sm:p-6 min-w-0 space-y-4">
           {activeDoc ? (
             <>
+              {/* Scroll Progress Bar */}
+              <div className="h-1 w-full rounded-full bg-muted overflow-hidden -mt-1">
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-150"
+                  style={{ width: `${scrollPct}%` }}
+                />
+              </div>
+
               {/* Reader Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b">
                 <div className="min-w-0">
-                  <div className="text-[11px] text-muted-foreground truncate">
-                    {activeDoc.phaseLabel} · {activeDoc.topicName}
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className="truncate">{activeDoc.phaseLabel} · {activeDoc.topicName}</span>
+                    <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                      <Clock className="h-3 w-3" />~{readTimeMin} min read
+                    </span>
                   </div>
                   <h3 className="font-bold text-base sm:text-lg truncate">
                     {activeDoc.doc.fileName}
@@ -427,6 +535,16 @@ export default function ReadingHub() {
                     ))}
                   </div>
 
+                  <Button
+                    size="sm"
+                    variant={showHighlights ? 'default' : 'outline'}
+                    onClick={() => setShowHighlights((v) => !v)}
+                    className="h-7 text-xs gap-1"
+                  >
+                    <Highlighter className="h-3.5 w-3.5 text-amber-500" />
+                    Highlights ({docHighlights.length})
+                  </Button>
+
                   {headings.length > 0 && (
                     <Button
                       size="sm"
@@ -441,6 +559,17 @@ export default function ReadingHub() {
 
                   <Button
                     size="sm"
+                    variant="outline"
+                    onClick={() => setFocusMode((v) => !v)}
+                    title={focusMode ? 'Show chapter sidebar' : 'Focus mode (hide sidebar)'}
+                    className="hidden lg:inline-flex h-7 text-xs gap-1"
+                  >
+                    {focusMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                    {focusMode ? 'Sidebar' : 'Focus'}
+                  </Button>
+
+                  <Button
+                    size="sm"
                     variant={readSet.has(activeDoc.doc.id) ? 'default' : 'outline'}
                     onClick={() => toggleRead(activeDoc.doc.id)}
                     className={`h-7 text-xs gap-1 ${
@@ -452,6 +581,72 @@ export default function ReadingHub() {
                   </Button>
                 </div>
               </div>
+
+              {/* Floating Selection Highlight Bar */}
+              {selectedText && (
+                <div className="sticky top-28 z-30 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/70 bg-background/95 backdrop-blur px-3 py-2 shadow-md text-xs">
+                  <span className="truncate max-w-md text-muted-foreground">
+                    Highlight: <strong className="text-foreground">&ldquo;{selectedText}&rdquo;</strong>
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {HL_DOT_COLORS.map((c) => (
+                      <button
+                        key={c.color}
+                        type="button"
+                        onClick={() => addHighlight(c.color)}
+                        title={`Highlight ${c.label}`}
+                        className={`h-5 w-5 rounded-full ${c.cls} ring-2 ring-transparent transition-all`}
+                      />
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedText('')}
+                      className="ml-1 text-muted-foreground hover:text-foreground"
+                      aria-label="Cancel highlight"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Saved Highlights Panel */}
+              {showHighlights && (
+                <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Saved Highlights in This Chapter ({docHighlights.length})
+                    </p>
+                    <span className="text-[11px] text-muted-foreground">
+                      Tip: Select any text below to highlight it
+                    </span>
+                  </div>
+                  {docHighlights.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      No highlights yet. Select any phrase or line in the notes below and pick a color!
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-52 overflow-y-auto">
+                      {docHighlights.map((hl) => (
+                        <div
+                          key={hl.id}
+                          className="flex items-start justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="line-clamp-2">{hl.text}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeHighlight(hl.id)}
+                            className="text-muted-foreground hover:text-rose-500 shrink-0 p-0.5"
+                            aria-label="Delete highlight"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Collapsible Table of Contents */}
               {showToc && headings.length > 0 && (
@@ -480,8 +675,13 @@ export default function ReadingHub() {
                   Loading chapter…
                 </div>
               ) : (
-                <div className="max-w-4xl">
-                  <MarkdownReader content={content} fontSize={fontSize} />
+                <div
+                  ref={articleRef}
+                  onMouseUp={handleSelectionCheck}
+                  onKeyUp={handleSelectionCheck}
+                  className="max-w-4xl"
+                >
+                  <MarkdownReader content={content} fontSize={fontSize} highlights={docHighlights} />
                 </div>
               )}
 
