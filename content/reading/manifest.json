@@ -1765,6 +1765,12 @@
             "sizeBytes": 23837
           },
           {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/19-AWS-RDS-Multi-AZ-and-Read-Replicas.md",
+            "fileName": "19-AWS-RDS-Multi-AZ-and-Read-Replicas.md",
+            "title": "AWS RDS Multi AZ and Read Replicas",
+            "sizeBytes": 27557
+          },
+          {
             "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/AWS-Cloud-Platform-Interview-QA.md",
             "fileName": "AWS-Cloud-Platform-Interview-QA.md",
             "title": "AWS Cloud Platform Interview QA",
