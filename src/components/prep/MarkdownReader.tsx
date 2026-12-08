@@ -1,6 +1,21 @@
 'use client'
 
 import { Fragment, useMemo, type ReactNode } from 'react'
+import {
+  Activity,
+  Bell,
+  CheckCircle2,
+  Clock,
+  Cpu,
+  Database,
+  FileText,
+  Globe,
+  Layers,
+  Network,
+  Server,
+  ShieldCheck,
+  Zap,
+} from 'lucide-react'
 import CodeBlock from './CodeBlock'
 
 export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink'
@@ -21,6 +36,12 @@ const HL_CLASSES: Record<HighlightColor, string> = {
   pink: 'bg-rose-200/80 dark:bg-rose-500/35 text-foreground rounded px-0.5',
 }
 
+type OlItem = {
+  text: string
+  num: string
+  subItems?: string[]
+}
+
 type Block =
   | { kind: 'heading'; level: number; id: string; text: string }
   | { kind: 'hr' }
@@ -29,7 +50,7 @@ type Block =
   | { kind: 'blockquote'; lines: string[] }
   | { kind: 'table'; header: string[]; rows: string[][] }
   | { kind: 'ul'; items: { text: string; indent: number }[] }
-  | { kind: 'ol'; items: { text: string; num: string }[] }
+  | { kind: 'ol'; items: OlItem[] }
   | { kind: 'para'; text: string }
 
 const CODE_LANGS = new Set([
@@ -190,13 +211,25 @@ function parseMarkdown(md: string): Block[] {
       continue
     }
 
-    // Ordered list
+    // Ordered list (with optional indented sub-bullets)
     if (/^\s*\d+\.\s+/.test(line)) {
-      const items: { text: string; num: string }[] = []
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        const m = lines[i].match(/^\s*(\d+)\.\s+(.+)$/)
-        if (m) items.push({ num: m[1], text: m[2] })
-        i++
+      const items: OlItem[] = []
+      while (i < lines.length) {
+        const cur = lines[i]
+        const m = cur.match(/^\s*(\d+)\.\s+(.+)$/)
+        if (m) {
+          const item: OlItem = { num: m[1], text: m[2], subItems: [] }
+          i++
+          // Collect indented sub-bullets belonging to this ordered item
+          while (i < lines.length && /^\s{2,}[-*+]\s+/.test(lines[i])) {
+            const sub = lines[i].match(/^\s+[-*+]\s+(.+)$/)
+            if (sub) item.subItems!.push(sub[1])
+            i++
+          }
+          items.push(item)
+        } else {
+          break
+        }
       }
       blocks.push({ kind: 'ol', items })
       continue
@@ -339,6 +372,66 @@ function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactN
     )
   }
   return parts
+}
+
+const CARD_PALETTE = [
+  { icon: Activity, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/12 border-emerald-500/25' },
+  { icon: FileText, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-500/12 border-sky-500/25' },
+  { icon: Bell, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/12 border-amber-500/25' },
+  { icon: Layers, color: 'text-violet-600 dark:text-violet-400', bg: 'bg-violet-500/12 border-violet-500/25' },
+  { icon: Zap, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-500/12 border-orange-500/25' },
+  { icon: CheckCircle2, color: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-500/12 border-teal-500/25' },
+]
+
+function pickCardVisual(text: string, idx: number) {
+  const t = text.toLowerCase()
+  if (/\b(metric|cpu|monitor|stat|chart|performance|throughput|latency)\b/.test(t)) {
+    return { icon: Activity, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/12 border-emerald-500/25' }
+  }
+  if (/\b(log|stream|event|record|audit|trace|file)\b/.test(t)) {
+    return { icon: FileText, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-500/12 border-sky-500/25' }
+  }
+  if (/\b(alarm|alert|threshold|notify|warning|error|fail)\b/.test(t)) {
+    return { icon: Bell, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/12 border-amber-500/25' }
+  }
+  if (/\b(database|rds|mysql|mongo|sql|storage|cache|redis)\b/.test(t)) {
+    return { icon: Database, color: 'text-cyan-600 dark:text-cyan-400', bg: 'bg-cyan-500/12 border-cyan-500/25' }
+  }
+  if (/\b(security|ssl|tls|https|cert|iam|auth|jwt|role)\b/.test(t)) {
+    return { icon: ShieldCheck, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/12 border-emerald-500/25' }
+  }
+  if (/\b(network|alb|elb|load|route|dns|vpc|ip|traffic|listener)\b/.test(t)) {
+    return { icon: Network, color: 'text-violet-600 dark:text-violet-400', bg: 'bg-violet-500/12 border-violet-500/25' }
+  }
+  if (/\b(server|ec2|instance|host|node|container|pod)\b/.test(t)) {
+    return { icon: Server, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-500/12 border-indigo-500/25' }
+  }
+  if (/\b(scale|auto|capacity|warm|cooldown|schedule|time|period)\b/.test(t)) {
+    return { icon: Clock, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-500/12 border-orange-500/25' }
+  }
+  if (/\b(api|web|http|client|user|domain|gateway)\b/.test(t)) {
+    return { icon: Globe, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-500/12 border-sky-500/25' }
+  }
+  if (/\b(cpu|compute|memory|heap|thread)\b/.test(t)) {
+    return { icon: Cpu, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-500/12 border-rose-500/25' }
+  }
+  return CARD_PALETTE[idx % CARD_PALETTE.length]
+}
+
+function parseStructuredOlItem(item: OlItem): { title: string; desc: string } | null {
+  const m = item.text.match(/^\*\*([^*]+)\*\*\s*(?:—|–|-|:)\s*(.+)$/)
+  if (m) {
+    const title = m[1].trim()
+    if (title.endsWith('?')) return null
+    return { title, desc: m[2].trim() }
+  }
+  const mOnly = item.text.match(/^\*\*([^*]+)\*\*$/)
+  if (mOnly && item.subItems && item.subItems.length > 0) {
+    const title = mOnly[1].trim()
+    if (title.endsWith('?')) return null
+    return { title, desc: '' }
+  }
+  return null
 }
 
 export default function MarkdownReader({
@@ -497,10 +590,73 @@ export default function MarkdownReader({
           )
         }
         if (b.kind === 'ol') {
+          const parsedCards = b.items.map(parseStructuredOlItem)
+          const structuredCount = parsedCards.filter(Boolean).length
+          const isCardList =
+            b.items.length >= 2 &&
+            b.items.length <= 8 &&
+            structuredCount >= 2 &&
+            structuredCount === b.items.length
+
+          if (isCardList) {
+            return (
+              <div
+                key={idx}
+                className="my-4 rounded-xl border border-border/80 bg-card/60 dark:bg-zinc-900/75 divide-y divide-border/60 overflow-hidden shadow-xs"
+              >
+                {b.items.map((it, ii) => {
+                  const card = parsedCards[ii]!
+                  const vis = pickCardVisual(`${card.title} ${card.desc}`, ii)
+                  const Icon = vis.icon
+                  return (
+                    <div
+                      key={ii}
+                      className="flex items-start gap-3.5 px-4 py-3.5 sm:px-5 sm:py-4 transition-colors hover:bg-muted/30"
+                    >
+                      <div
+                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${vis.bg}`}
+                      >
+                        <Icon className={`h-4 w-4 ${vis.color}`} />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="font-semibold text-[15px] text-foreground leading-snug">
+                          {it.num}. {renderInline(card.title, highlights)}
+                        </div>
+                        {card.desc && (
+                          <div className="text-sm text-muted-foreground leading-relaxed">
+                            {renderInline(card.desc, highlights)}
+                          </div>
+                        )}
+                        {it.subItems && it.subItems.length > 0 && (
+                          <div className="space-y-0.5 pt-0.5">
+                            {it.subItems.map((sub, si) => (
+                              <div key={si} className="text-sm text-foreground/90 leading-relaxed">
+                                {renderInline(sub, highlights)}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          }
+
           return (
             <ol key={idx} className="space-y-1.5 pl-5 list-decimal">
               {b.items.map((it, ii) => (
-                <li key={ii}>{renderInline(it.text, highlights)}</li>
+                <li key={ii}>
+                  <div>{renderInline(it.text, highlights)}</div>
+                  {it.subItems && it.subItems.length > 0 && (
+                    <ul className="mt-1 space-y-1 pl-5 list-disc">
+                      {it.subItems.map((sub, si) => (
+                        <li key={si}>{renderInline(sub, highlights)}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
               ))}
             </ol>
           )
