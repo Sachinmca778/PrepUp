@@ -316,7 +316,7 @@ export default function ReadingHub() {
 
   const handleSelectionCheck = () => {
     const sel = window.getSelection()?.toString().trim() ?? ''
-    setSelectedText(sel.length >= 2 && sel.length <= 400 ? sel : '')
+    setSelectedText(sel.length >= 2 && sel.length <= 2000 ? sel : '')
   }
 
   const currentIndex = useMemo(

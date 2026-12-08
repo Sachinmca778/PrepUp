@@ -3,10 +3,52 @@
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { Check, Copy } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
-export default function CodeBlock({ code, language = 'java' }: { code: string; language?: string }) {
+type CodeHighlight = {
+  id: string
+  text: string
+  color: 'yellow' | 'green' | 'blue' | 'pink'
+}
+
+const LINE_HL_STYLES: Record<CodeHighlight['color'], { bg: string; border: string }> = {
+  yellow: { bg: 'rgba(250, 204, 21, 0.18)', border: '#eab308' },
+  green: { bg: 'rgba(52, 211, 153, 0.18)', border: '#10b981' },
+  blue: { bg: 'rgba(56, 189, 248, 0.18)', border: '#0ea5e9' },
+  pink: { bg: 'rgba(251, 113, 133, 0.18)', border: '#f43f5e' },
+}
+
+export default function CodeBlock({
+  code,
+  language = 'java',
+  highlights = [],
+}: {
+  code: string
+  language?: string
+  highlights?: CodeHighlight[]
+}) {
   const [copied, setCopied] = useState(false)
+
+  const highlightedLineColors = useMemo(() => {
+    const map = new Map<number, CodeHighlight['color']>()
+    if (!highlights.length) return map
+    const lines = code.split('\n')
+    for (let i = 0; i < lines.length; i++) {
+      const lineTrim = lines[i].trim()
+      if (lineTrim.length < 2) continue
+      for (const hl of highlights) {
+        const hlLines = hl.text
+          .split('\n')
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 2)
+        if (hlLines.some((part) => lineTrim.includes(part) || part.includes(lineTrim))) {
+          map.set(i + 1, hl.color)
+          break
+        }
+      }
+    }
+    return map
+  }, [code, highlights])
 
   const handleCopy = async () => {
     try {
@@ -46,6 +88,21 @@ export default function CodeBlock({ code, language = 'java' }: { code: string; l
           fontSize: '0.8rem',
           background: '#18181b',
           maxHeight: '480px',
+        }}
+        wrapLines={highlightedLineColors.size > 0}
+        lineProps={(lineNumber: number) => {
+          const color = highlightedLineColors.get(lineNumber)
+          if (!color) return {}
+          const st = LINE_HL_STYLES[color] ?? LINE_HL_STYLES.yellow
+          return {
+            style: {
+              display: 'block',
+              backgroundColor: st.bg,
+              borderLeft: `3px solid ${st.border}`,
+              paddingLeft: '6px',
+              marginLeft: '-9px',
+            },
+          }
         }}
         wrapLongLines={false}
       >

@@ -268,7 +268,7 @@ function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactN
           key={k++}
           className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.88em] text-emerald-700 dark:text-emerald-300"
         >
-          {tok.slice(1, -1)}
+          {applyHighlights(tok.slice(1, -1), highlights, `c-${k}`)}
         </code>
       )
     } else if (tok.startsWith('**')) {
@@ -372,14 +372,14 @@ export default function MarkdownReader({
         }
         if (b.kind === 'code') {
           if (CODE_LANGS.has(b.lang)) {
-            return <CodeBlock key={idx} code={b.text} language={b.lang} />
+            return <CodeBlock key={idx} code={b.text} language={b.lang} highlights={highlights} />
           }
           return (
             <pre
               key={idx}
               className="rounded-lg border bg-muted/50 p-3.5 font-mono text-xs sm:text-[13px] overflow-x-auto leading-relaxed whitespace-pre"
             >
-              {b.text}
+              {applyHighlights(b.text, highlights, `pre-${idx}`)}
             </pre>
           )
         }
