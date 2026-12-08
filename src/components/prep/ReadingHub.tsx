@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   BookOpenText,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   ChevronRight,
   Circle,
   Clock,
+  Copy,
   FolderOpen,
   Highlighter,
   ListTree,
@@ -76,6 +78,7 @@ export default function ReadingHub() {
   const [showHighlights, setShowHighlights] = useState(false)
   const [selectedText, setSelectedText] = useState<string>('')
   const [selectedBlockKey, setSelectedBlockKey] = useState<string | undefined>(undefined)
+  const [selPos, setSelPos] = useState<{ top: number; left: number } | null>(null)
   const [scrollPct, setScrollPct] = useState(0)
   const articleRef = useRef<HTMLDivElement>(null)
 
@@ -300,6 +303,7 @@ export default function ReadingHub() {
       })
       setSelectedText('')
       setSelectedBlockKey(undefined)
+      setSelPos(null)
       window.getSelection()?.removeAllRanges()
     },
     [activeDoc, selectedText, selectedBlockKey]
@@ -320,15 +324,21 @@ export default function ReadingHub() {
   const handleSelectionCheck = () => {
     const selection = window.getSelection()
     const sel = selection?.toString().trim() ?? ''
-    if (sel.length >= 2 && sel.length <= 2000) {
-      const anchor = selection?.anchorNode
+    if (sel.length >= 2 && sel.length <= 2000 && selection && selection.rangeCount > 0) {
+      const anchor = selection.anchorNode
       const el = anchor instanceof Element ? anchor : anchor?.parentElement
       const bk = el?.closest('[data-hl-block]')?.getAttribute('data-hl-block') ?? undefined
+      const rect = selection.getRangeAt(0).getBoundingClientRect()
       setSelectedText(sel)
       setSelectedBlockKey(bk)
+      setSelPos({
+        top: Math.max(12, rect.top - 46),
+        left: Math.min(window.innerWidth - 130, Math.max(130, rect.left + rect.width / 2)),
+      })
     } else {
       setSelectedText('')
       setSelectedBlockKey(undefined)
+      setSelPos(null)
     }
   }
 
@@ -592,33 +602,59 @@ export default function ReadingHub() {
                 </div>
               </div>
 
-              {/* Floating Selection Highlight Bar */}
-              {selectedText && (
-                <div className="sticky top-28 z-30 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/70 bg-background/95 backdrop-blur px-3 py-2 shadow-md text-xs">
-                  <span className="truncate max-w-md text-muted-foreground">
-                    Highlight: <strong className="text-foreground">&ldquo;{selectedText}&rdquo;</strong>
-                  </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
+              {/* Floating Selection Highlight Popover (Right above the selected text) */}
+              {selectedText &&
+                selPos &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                  <div
+                    style={{
+                      position: 'fixed',
+                      top: selPos.top,
+                      left: selPos.left,
+                      transform: 'translateX(-50%)',
+                      zIndex: 90,
+                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    className="flex items-center gap-1.5 rounded-full border border-border bg-popover/95 backdrop-blur px-3 py-1.5 shadow-xl text-xs"
+                  >
+                    <Highlighter className="h-3.5 w-3.5 text-amber-500 mr-0.5" />
                     {HL_DOT_COLORS.map((c) => (
                       <button
                         key={c.color}
                         type="button"
                         onClick={() => addHighlight(c.color)}
                         title={`Highlight ${c.label}`}
-                        className={`h-5 w-5 rounded-full ${c.cls} ring-2 ring-transparent transition-all`}
+                        className={`h-5 w-5 rounded-full ${c.cls} ring-2 ring-transparent transition-transform hover:scale-110`}
                       />
                     ))}
+                    <span className="h-3.5 w-px bg-border mx-0.5" />
                     <button
                       type="button"
-                      onClick={() => setSelectedText('')}
-                      className="ml-1 text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(selectedText)
+                        setSelectedText('')
+                        setSelPos(null)
+                      }}
+                      title="Copy selected text"
+                      className="text-muted-foreground hover:text-foreground p-0.5"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedText('')
+                        setSelPos(null)
+                      }}
+                      className="text-muted-foreground hover:text-foreground p-0.5"
                       aria-label="Cancel highlight"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
-                  </div>
-                </div>
-              )}
+                  </div>,
+                  document.body
+                )}
 
               {/* Saved Highlights Panel */}
               {showHighlights && (

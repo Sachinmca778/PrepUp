@@ -1,9 +1,9 @@
 'use client'
 
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { Prism as SyntaxHighlighter, createElement } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { Check, Copy, Highlighter } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 
 type CodeHighlight = {
   id: string
@@ -12,11 +12,110 @@ type CodeHighlight = {
   blockKey?: string
 }
 
-const LINE_HL_STYLES: Record<CodeHighlight['color'], { bg: string; border: string; ring: string }> = {
-  yellow: { bg: 'rgba(250, 204, 21, 0.38)', border: '#facc15', ring: 'rgba(250, 204, 21, 0.55)' },
-  green: { bg: 'rgba(52, 211, 153, 0.35)', border: '#34d399', ring: 'rgba(52, 211, 153, 0.55)' },
-  blue: { bg: 'rgba(56, 189, 248, 0.35)', border: '#38bdf8', ring: 'rgba(56, 189, 248, 0.55)' },
-  pink: { bg: 'rgba(251, 113, 133, 0.35)', border: '#fb7185', ring: 'rgba(251, 113, 133, 0.55)' },
+const MARK_STYLES: Record<CodeHighlight['color'], string> = {
+  yellow: 'rounded-[2px] bg-amber-300/45 text-amber-50 ring-1 ring-amber-400/60 px-0.5',
+  green: 'rounded-[2px] bg-emerald-400/40 text-emerald-50 ring-1 ring-emerald-400/60 px-0.5',
+  blue: 'rounded-[2px] bg-sky-400/40 text-sky-50 ring-1 ring-sky-400/60 px-0.5',
+  pink: 'rounded-[2px] bg-rose-400/40 text-rose-50 ring-1 ring-rose-400/60 px-0.5',
+}
+
+type AstNode = {
+  type: string
+  value?: string
+  tagName?: string
+  properties?: Record<string, unknown>
+  children?: AstNode[]
+}
+
+function getAstText(node: AstNode): string {
+  if (node.type === 'text') return node.value ?? ''
+  if (!node.children) return ''
+  return node.children.map(getAstText).join('')
+}
+
+type SpanRange = { start: number; end: number; color: CodeHighlight['color'] }
+
+function findLineRanges(lineText: string, scoped: CodeHighlight[]): SpanRange[] {
+  const ranges: SpanRange[] = []
+  for (const hl of scoped) {
+    const parts = hl.text
+      .split('\n')
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2)
+    for (const part of parts) {
+      let from = 0
+      while (from < lineText.length) {
+        const idx = lineText.indexOf(part, from)
+        if (idx === -1) break
+        ranges.push({ start: idx, end: idx + part.length, color: hl.color })
+        from = idx + part.length
+      }
+    }
+  }
+  ranges.sort((a, b) => a.start - b.start)
+  return ranges
+}
+
+function renderTextWithRanges(
+  text: string,
+  baseOffset: number,
+  ranges: SpanRange[],
+  keyPrefix: string
+): ReactNode {
+  const endOffset = baseOffset + text.length
+  const overlapping = ranges.filter((r) => r.end > baseOffset && r.start < endOffset)
+  if (overlapping.length === 0) return text
+
+  const out: ReactNode[] = []
+  let cursor = baseOffset
+  let k = 0
+  for (const r of overlapping) {
+    const s = Math.max(cursor, r.start)
+    const e = Math.min(endOffset, r.end)
+    if (s >= e) continue
+    if (s > cursor) out.push(text.slice(cursor - baseOffset, s - baseOffset))
+    out.push(
+      <mark key={`${keyPrefix}-${k++}`} className={MARK_STYLES[r.color] ?? MARK_STYLES.yellow}>
+        {text.slice(s - baseOffset, e - baseOffset)}
+      </mark>
+    )
+    cursor = e
+  }
+  if (cursor < endOffset) out.push(text.slice(cursor - baseOffset))
+  return <>{out}</>
+}
+
+function renderHighlightedAst(
+  node: AstNode,
+  stylesheet: Record<string, React.CSSProperties>,
+  ranges: SpanRange[],
+  cursorRef: { pos: number },
+  key: string
+): ReactNode {
+  if (node.type === 'text') {
+    const val = node.value ?? ''
+    const start = cursorRef.pos
+    cursorRef.pos += val.length
+    return <Fragment key={key}>{renderTextWithRanges(val, start, ranges, key)}</Fragment>
+  }
+
+  const children = (node.children ?? []).map((child, idx) =>
+    renderHighlightedAst(child, stylesheet, ranges, cursorRef, `${key}-${idx}`)
+  )
+
+  const classNames = Array.isArray(node.properties?.className)
+    ? (node.properties!.className as string[])
+    : []
+  const inlineStyle: React.CSSProperties = {}
+  for (const cls of classNames) {
+    if (stylesheet[cls]) Object.assign(inlineStyle, stylesheet[cls])
+  }
+
+  return (
+    <span key={key} style={inlineStyle} className={classNames.join(' ')}>
+      {children}
+    </span>
+  )
 }
 
 export default function CodeBlock({
@@ -32,27 +131,20 @@ export default function CodeBlock({
 }) {
   const [copied, setCopied] = useState(false)
 
-  const highlightedLineColors = useMemo(() => {
-    const map = new Map<number, CodeHighlight['color']>()
-    const scoped = highlights.filter((hl) => !hl.blockKey || !blockKey || hl.blockKey === blockKey)
-    if (!scoped.length) return map
-    const lines = code.split('\n')
-    for (let i = 0; i < lines.length; i++) {
-      const lineTrim = lines[i].trim()
-      if (lineTrim.length < 2) continue
-      for (const hl of scoped) {
-        const hlLines = hl.text
-          .split('\n')
-          .map((s) => s.trim())
-          .filter((s) => s.length >= 3)
-        if (hlLines.some((part) => lineTrim.includes(part))) {
-          map.set(i + 1, hl.color)
-          break
-        }
-      }
-    }
-    return map
-  }, [code, highlights, blockKey])
+  const scopedHighlights = useMemo(
+    () => highlights.filter((hl) => !hl.blockKey || !blockKey || hl.blockKey === blockKey),
+    [highlights, blockKey]
+  )
+
+  const matchedCount = useMemo(() => {
+    if (!scopedHighlights.length) return 0
+    return scopedHighlights.filter((hl) =>
+      hl.text
+        .split('\n')
+        .map((s) => s.trim())
+        .some((p) => p.length >= 2 && code.includes(p))
+    ).length
+  }, [code, scopedHighlights])
 
   const handleCopy = async () => {
     try {
@@ -69,10 +161,10 @@ export default function CodeBlock({
       <div className="flex items-center justify-between bg-zinc-900 px-4 py-2 border-b border-zinc-700/50">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-emerald-400 uppercase tracking-wider">{language}</span>
-          {highlightedLineColors.size > 0 && (
+          {matchedCount > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
               <Highlighter className="h-2.5 w-2.5" />
-              {highlightedLineColors.size} {highlightedLineColors.size === 1 ? 'line' : 'lines'} highlighted
+              {matchedCount} highlighted
             </span>
           )}
         </div>
@@ -103,25 +195,24 @@ export default function CodeBlock({
           maxHeight: '480px',
         }}
         wrapLines={true}
-        lineProps={(lineNumber: number) => {
-          const color = highlightedLineColors.get(lineNumber)
-          if (!color) return { style: { display: 'block' } }
-          const st = LINE_HL_STYLES[color] ?? LINE_HL_STYLES.yellow
-          return {
-            style: {
-              display: 'block',
-              width: '100%',
-              backgroundColor: st.bg,
-              borderLeft: `4px solid ${st.border}`,
-              boxShadow: `inset 0 0 0 1px ${st.ring}`,
-              borderRadius: '3px',
-              paddingLeft: '8px',
-              marginLeft: '-12px',
-              paddingRight: '8px',
-            },
-          }
-        }}
         wrapLongLines={false}
+        renderer={({ rows, stylesheet, useInlineStyles }) =>
+          rows.map((row, idx) => {
+            if (!scopedHighlights.length) {
+              return createElement({ node: row, stylesheet, useInlineStyles, key: `r-${idx}` })
+            }
+            const lineText = getAstText(row as AstNode)
+            const ranges = findLineRanges(lineText, scopedHighlights)
+            if (ranges.length === 0) {
+              return createElement({ node: row, stylesheet, useInlineStyles, key: `r-${idx}` })
+            }
+            return (
+              <Fragment key={`r-${idx}`}>
+                {renderHighlightedAst(row as AstNode, stylesheet, ranges, { pos: 0 }, `hl-${idx}`)}
+              </Fragment>
+            )
+          })
+        }
       >
         {code}
       </SyntaxHighlighter>
