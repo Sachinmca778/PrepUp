@@ -1759,6 +1759,12 @@
             "sizeBytes": 38094
           },
           {
+            "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/18-AWS-CloudWatch-and-Auto-Scaling-Policies.md",
+            "fileName": "18-AWS-CloudWatch-and-Auto-Scaling-Policies.md",
+            "title": "AWS CloudWatch and Auto Scaling Policies",
+            "sizeBytes": 23837
+          },
+          {
             "id": "mysql_aws_mongodb/AWS — Cloud Platform for Backend Engineers/AWS-Cloud-Platform-Interview-QA.md",
             "fileName": "AWS-Cloud-Platform-Interview-QA.md",
             "title": "AWS Cloud Platform Interview QA",
