@@ -15,6 +15,7 @@ import {
   Copy,
   FolderOpen,
   Highlighter,
+  ImagePlus,
   ListTree,
   Loader2,
   Maximize2,
@@ -84,8 +85,12 @@ export default function ReadingHub() {
   const [editDraft, setEditDraft] = useState('')
   const [editView, setEditView] = useState<'edit' | 'split'>('split')
   const [savingDoc, setSavingDoc] = useState(false)
+  const [uploadingImg, setUploadingImg] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'read' | 'highlighted'>('all')
+  const editorTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const pendingInsertLineRef = useRef<number | null>(null)
   const [lengthFilter, setLengthFilter] = useState<'all' | 'quick' | 'deep'>('all')
   const [readIds, setReadIds] = useState<string[]>([])
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md')
@@ -309,6 +314,66 @@ export default function ReadingHub() {
   )
 
   const hasUnsavedChanges = isEditing && editDraft !== content
+
+  const uploadAndInsertImage = useCallback(
+    async (file: File) => {
+      if (!activeDoc) return
+      setUploadingImg(true)
+      setSaveFeedback(null)
+      try {
+        const fd = new FormData()
+        fd.append('file', file)
+        const res = await fetch('/api/reading/upload', { method: 'POST', body: fd })
+        const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
+        if (!res.ok || !data.url) {
+          setSaveFeedback(data.error ?? 'Image upload failed')
+          return
+        }
+        const alt = file.name.replace(/\.[^.]+$/, '') || 'diagram'
+        const mdSnippet = `\n![${alt}](${data.url})\n`
+
+        if (isEditing) {
+          const ta = editorTextareaRef.current
+          const start = ta?.selectionStart ?? editDraft.length
+          const end = ta?.selectionEnd ?? editDraft.length
+          setEditDraft((prev) => prev.slice(0, start) + mdSnippet + prev.slice(end))
+          setSaveFeedback('Image inserted (save to persist)')
+          window.setTimeout(() => setSaveFeedback(null), 2600)
+        } else {
+          const lines = content.replace(/\r\n/g, '\n').split('\n')
+          const targetLine = pendingInsertLineRef.current
+          const insertAt =
+            targetLine !== null && targetLine >= 0 && targetLine < lines.length ? targetLine + 1 : lines.length
+          lines.splice(insertAt, 0, '', `![${alt}](${data.url})`, '')
+          const nextContent = lines.join('\n')
+
+          const saveRes = await fetch('/api/reading', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: activeDoc.doc.id, content: nextContent }),
+          })
+          if (saveRes.ok) {
+            setContent(nextContent)
+            try {
+              sessionStorage.setItem(`prepup_rd_${activeDoc.doc.id}`, nextContent)
+            } catch {
+              /* ignore */
+            }
+            setSaveFeedback('Image added & saved')
+            window.setTimeout(() => setSaveFeedback(null), 2400)
+          } else {
+            setSaveFeedback('Failed to save image into chapter')
+          }
+        }
+      } catch {
+        setSaveFeedback('Image upload failed')
+      } finally {
+        pendingInsertLineRef.current = null
+        setUploadingImg(false)
+      }
+    },
+    [activeDoc, content, editDraft.length, isEditing]
+  )
 
   const handleSaveDoc = useCallback(async () => {
     if (!activeDoc || savingDoc) return
@@ -1199,6 +1264,25 @@ export default function ReadingHub() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={uploadingImg}
+                        onClick={() => {
+                          pendingInsertLineRef.current = null
+                          imageInputRef.current?.click()
+                        }}
+                        className="h-7 text-xs gap-1"
+                        title="Upload image at cursor (or paste/drop in editor)"
+                      >
+                        {uploadingImg ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ImagePlus className="h-3.5 w-3.5 text-emerald-500" />
+                        )}
+                        Image
+                      </Button>
+
                       <div className="inline-flex rounded-md border overflow-hidden">
                         <button
                           type="button"
@@ -1248,11 +1332,31 @@ export default function ReadingHub() {
                   {/* Editor + Optional Live Preview */}
                   <div className={editView === 'split' ? 'grid lg:grid-cols-2 gap-4 items-start' : ''}>
                     <textarea
+                      ref={editorTextareaRef}
                       value={editDraft}
                       onChange={(e) => setEditDraft(e.target.value)}
+                      onPaste={(e) => {
+                        const items = Array.from(e.clipboardData?.items ?? [])
+                        const imgItem = items.find((it) => it.type.startsWith('image/'))
+                        const file = imgItem?.getAsFile()
+                        if (file) {
+                          e.preventDefault()
+                          void uploadAndInsertImage(file)
+                        }
+                      }}
+                      onDragOver={(e) => {
+                        if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+                      }}
+                      onDrop={(e) => {
+                        const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type.startsWith('image/'))
+                        if (file) {
+                          e.preventDefault()
+                          void uploadAndInsertImage(file)
+                        }
+                      }}
                       spellCheck={false}
                       className="w-full min-h-[65vh] rounded-xl border bg-background p-3.5 font-mono text-xs sm:text-[13px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40 resize-y"
-                      placeholder="Write or edit Markdown content here..."
+                      placeholder="Write or edit Markdown content here... (Paste or drop images directly)"
                     />
                     {editView === 'split' && (
                       <div className="rounded-xl border bg-background/60 p-4 max-h-[65vh] overflow-y-auto">
@@ -1280,9 +1384,37 @@ export default function ReadingHub() {
                     fontSize={fontSize}
                     highlights={docHighlights}
                     searchQuery={showDocSearch ? docSearch : ''}
+                    onInsertImageAfterLine={(endLine) => {
+                      pendingInsertLineRef.current = endLine
+                      imageInputRef.current?.click()
+                    }}
                   />
+                  {uploadingImg && (
+                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-500" />
+                      Uploading image…
+                    </div>
+                  )}
+                  {!isEditing && saveFeedback && (
+                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-600 dark:text-emerald-400">
+                      {saveFeedback}
+                    </div>
+                  )}
                 </div>
               )}
+
+              {/* Hidden File Input for Local Image Uploads */}
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) void uploadAndInsertImage(file)
+                }}
+              />
 
               {/* Prev / Next Navigation */}
               <div className="flex items-center justify-between gap-2 pt-4 border-t">

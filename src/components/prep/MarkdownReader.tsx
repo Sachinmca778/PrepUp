@@ -10,6 +10,7 @@ import {
   Database,
   FileText,
   Globe,
+  ImagePlus,
   Layers,
   Network,
   Server,
@@ -52,6 +53,8 @@ type Block =
   | { kind: 'ul'; items: { text: string; indent: number }[] }
   | { kind: 'ol'; items: OlItem[] }
   | { kind: 'para'; text: string }
+
+type ParsedBlock = Block & { endLine: number }
 
 const CODE_LANGS = new Set([
   'java', 'sql', 'xml', 'yaml', 'yml', 'json', 'properties', 'bash', 'shell',
@@ -117,9 +120,9 @@ export function extractHeadings(md: string): { level: number; id: string; text: 
   return headings
 }
 
-function parseMarkdown(md: string): Block[] {
+function parseMarkdown(md: string): ParsedBlock[] {
   const lines = md.replace(/\r\n/g, '\n').split('\n')
-  const blocks: Block[] = []
+  const blocks: ParsedBlock[] = []
   const seenIds = new Map<string, number>()
   let i = 0
 
@@ -142,21 +145,21 @@ function parseMarkdown(md: string): Block[] {
         i++
       }
       if (i < lines.length) i++ // skip closing ```
-      blocks.push({ kind: 'code', lang, text: codeLines.join('\n') })
+      blocks.push({ kind: 'code', lang, text: codeLines.join('\n'), endLine: i - 1 })
       continue
     }
 
     // Standalone image: ![alt](url)
     const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/)
     if (imgMatch) {
-      blocks.push({ kind: 'image', alt: imgMatch[1], src: imgMatch[2] })
+      blocks.push({ kind: 'image', alt: imgMatch[1], src: imgMatch[2], endLine: i })
       i++
       continue
     }
 
     // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      blocks.push({ kind: 'hr' })
+      blocks.push({ kind: 'hr', endLine: i })
       i++
       continue
     }
@@ -170,7 +173,7 @@ function parseMarkdown(md: string): Block[] {
       const count = seenIds.get(base) ?? 0
       seenIds.set(base, count + 1)
       const id = count === 0 ? base : `${base}-${count}`
-      blocks.push({ kind: 'heading', level, id, text })
+      blocks.push({ kind: 'heading', level, id, text, endLine: i })
       i++
       continue
     }
@@ -184,7 +187,7 @@ function parseMarkdown(md: string): Block[] {
         rows.push(splitRow(lines[i]))
         i++
       }
-      blocks.push({ kind: 'table', header, rows })
+      blocks.push({ kind: 'table', header, rows, endLine: i - 1 })
       continue
     }
 
@@ -195,7 +198,7 @@ function parseMarkdown(md: string): Block[] {
         qLines.push(lines[i].trim().replace(/^>\s?/, ''))
         i++
       }
-      blocks.push({ kind: 'blockquote', lines: qLines })
+      blocks.push({ kind: 'blockquote', lines: qLines, endLine: i - 1 })
       continue
     }
 
@@ -207,7 +210,7 @@ function parseMarkdown(md: string): Block[] {
         if (m) items.push({ indent: Math.min(2, Math.floor(m[1].length / 2)), text: m[2] })
         i++
       }
-      blocks.push({ kind: 'ul', items })
+      blocks.push({ kind: 'ul', items, endLine: i - 1 })
       continue
     }
 
@@ -231,7 +234,7 @@ function parseMarkdown(md: string): Block[] {
           break
         }
       }
-      blocks.push({ kind: 'ol', items })
+      blocks.push({ kind: 'ol', items, endLine: i - 1 })
       continue
     }
 
@@ -252,7 +255,7 @@ function parseMarkdown(md: string): Block[] {
       i++
     }
     if (pLines.length > 0) {
-      blocks.push({ kind: 'para', text: pLines.join('\n') })
+      blocks.push({ kind: 'para', text: pLines.join('\n'), endLine: i - 1 })
     } else {
       i++
     }
@@ -472,11 +475,13 @@ export default function MarkdownReader({
   fontSize = 'md',
   highlights = [],
   searchQuery = '',
+  onInsertImageAfterLine,
 }: {
   content: string
   fontSize?: 'sm' | 'md' | 'lg'
   highlights?: ReadingHighlight[]
   searchQuery?: string
+  onInsertImageAfterLine?: (endLine: number) => void
 }) {
   const inline = (t: string) => renderInline(t, highlights, searchQuery)
   const blocks = useMemo(() => parseMarkdown(content), [content])
@@ -487,9 +492,7 @@ export default function MarkdownReader({
         ? 'text-[16px] leading-loose'
         : 'text-[14.5px] leading-7'
 
-  return (
-    <div className={`space-y-4 text-foreground/90 ${sizeClass}`}>
-      {blocks.map((b, idx) => {
+  const renderBlockNode = (b: ParsedBlock, idx: number): ReactNode => {
         if (b.kind === 'hr') {
           return <hr key={idx} className="border-border my-5" />
         }
@@ -706,6 +709,27 @@ export default function MarkdownReader({
               </Fragment>
             ))}
           </p>
+        )
+  }
+
+  return (
+    <div className={`space-y-4 text-foreground/90 ${sizeClass}`}>
+      {blocks.map((b, idx) => {
+        const node = renderBlockNode(b, idx)
+        if (!onInsertImageAfterLine || b.kind === 'hr') return node
+        return (
+          <div key={idx} className="group relative">
+            {node}
+            <button
+              type="button"
+              onClick={() => onInsertImageAfterLine(b.endLine)}
+              title="Add image below this block"
+              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity absolute right-1 top-1 z-10 inline-flex items-center gap-1 rounded-md border bg-background/90 backdrop-blur px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground shadow-xs"
+            >
+              <ImagePlus className="h-3 w-3 text-emerald-500" />
+              + Image
+            </button>
+          </div>
         )
       })}
     </div>
