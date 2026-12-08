@@ -20,9 +20,15 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  Pause,
   Pencil,
+  Play,
+  RotateCcw,
   Save,
   Search,
+  SlidersHorizontal,
+  Star,
+  Timer,
   Trash2,
   X,
 } from 'lucide-react'
@@ -55,8 +61,20 @@ type PhaseMeta = {
 }
 
 const READ_STORAGE_KEY = 'prepup_reading_done_v1'
+const STARRED_STORAGE_KEY = 'prepup_reading_starred_v1'
+const TIME_STORAGE_KEY = 'prepup_reading_time_v1'
 const LAST_DOC_KEY = 'prepup_reading_last_doc_v1'
 const HIGHLIGHTS_KEY = 'prepup_reading_highlights_v1'
+
+function formatStopwatch(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec))
+  const hrs = Math.floor(s / 3600)
+  const mins = Math.floor((s % 3600) / 60)
+  const secs = s % 60
+  const mm = String(mins).padStart(2, '0')
+  const ss = String(secs).padStart(2, '0')
+  return hrs > 0 ? `${hrs}:${mm}:${ss}` : `${mm}:${ss}`
+}
 
 const HL_DOT_COLORS: { color: HighlightColor; label: string; cls: string }[] = [
   { color: 'yellow', label: 'Yellow', cls: 'bg-amber-400 hover:ring-amber-300' },
@@ -87,7 +105,12 @@ export default function ReadingHub() {
   const [savingDoc, setSavingDoc] = useState(false)
   const [uploadingImg, setUploadingImg] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null)
-  const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'read' | 'highlighted'>('all')
+  const [showSidebarFilters, setShowSidebarFilters] = useState(true)
+  const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'read' | 'starred' | 'highlighted'>('all')
+  const [starredIds, setStarredIds] = useState<string[]>([])
+  const [timeByDoc, setTimeByDoc] = useState<Record<string, number>>({})
+  const [sessionSeconds, setSessionSeconds] = useState(0)
+  const [timerRunning, setTimerRunning] = useState(false)
   const editorTextareaRef = useRef<HTMLTextAreaElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const pendingInsertLineRef = useRef<number | null>(null)
@@ -123,12 +146,41 @@ export default function ReadingHub() {
           const parsedHl = JSON.parse(rawHl)
           if (Array.isArray(parsedHl)) setHighlights(parsedHl)
         }
+        const rawStar = localStorage.getItem(STARRED_STORAGE_KEY)
+        if (rawStar) {
+          const parsedStar = JSON.parse(rawStar)
+          if (Array.isArray(parsedStar)) setStarredIds(parsedStar.map(String))
+        }
+        const rawTime = localStorage.getItem(TIME_STORAGE_KEY)
+        if (rawTime) {
+          const parsedTime = JSON.parse(rawTime)
+          if (parsedTime && typeof parsedTime === 'object') setTimeByDoc(parsedTime)
+        }
       } catch {
         /* ignore */
       }
     }, 0)
     return () => window.clearTimeout(id)
   }, [])
+
+  // Reading Stopwatch ticker (tracks session & total time per chapter)
+  useEffect(() => {
+    if (!timerRunning || !activeDoc) return
+    const docId = activeDoc.doc.id
+    const timer = window.setInterval(() => {
+      setSessionSeconds((s) => s + 1)
+      setTimeByDoc((prev) => {
+        const next = { ...prev, [docId]: (prev[docId] ?? 0) + 1 }
+        try {
+          localStorage.setItem(TIME_STORAGE_KEY, JSON.stringify(next))
+        } catch {
+          /* ignore */
+        }
+        return next
+      })
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [timerRunning, activeDoc])
 
   // Track window scroll progress over the article
   useEffect(() => {
@@ -439,6 +491,8 @@ export default function ReadingHub() {
       }
       setIsEditing(false)
       setSaveFeedback(null)
+      setTimerRunning(false)
+      setSessionSeconds(0)
       setActiveDoc(next)
       return true
     },
@@ -446,6 +500,19 @@ export default function ReadingHub() {
   )
 
   const readSet = useMemo(() => new Set(readIds), [readIds])
+  const starredSet = useMemo(() => new Set(starredIds), [starredIds])
+
+  const toggleStar = useCallback((docId: string) => {
+    setStarredIds((prev) => {
+      const next = prev.includes(docId) ? prev.filter((x) => x !== docId) : [...prev, docId]
+      try {
+        localStorage.setItem(STARRED_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }, [])
 
   const toggleRead = useCallback((docId: string) => {
     setReadIds((prev) => {
@@ -521,6 +588,7 @@ export default function ReadingHub() {
           }
           if (statusFilter === 'read' && !readSet.has(d.id)) return false
           if (statusFilter === 'unread' && readSet.has(d.id)) return false
+          if (statusFilter === 'starred' && !starredSet.has(d.id)) return false
           if (statusFilter === 'highlighted' && (highlightCountByDoc.get(d.id) ?? 0) === 0) return false
           if (lengthFilter === 'quick' && d.sizeBytes > 6500) return false
           if (lengthFilter === 'deep' && d.sizeBytes <= 6500) return false
@@ -529,7 +597,7 @@ export default function ReadingHub() {
         return { ...tp, docs }
       })
       .filter((tp) => tp.docs.length > 0)
-  }, [selectedPhaseId, phases, currentPhase, search, searchMode, contentMatches, statusFilter, lengthFilter, readSet, highlightCountByDoc])
+  }, [selectedPhaseId, phases, currentPhase, search, searchMode, contentMatches, statusFilter, lengthFilter, readSet, starredSet, highlightCountByDoc])
 
   const filteredDocCount = useMemo(
     () => filteredTopics.reduce((sum, tp) => sum + tp.docs.length, 0),
@@ -711,114 +779,152 @@ export default function ReadingHub() {
             showSidebarMobile ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="space-y-1.5">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={
-                  searchMode === 'content'
-                    ? 'Search inside chapter notes (2+ chars)...'
-                    : selectedPhaseId === 'all'
-                      ? 'Search all 280+ chapters...'
-                      : 'Filter chapters or topics...'
-                }
-                className="h-8 pl-8 pr-14 text-xs"
+          {/* Collapsible Filter Header */}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSidebarFilters((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 hover:bg-muted px-2.5 py-1 text-xs font-medium transition-colors"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-500" />
+              <span>Filters</span>
+              {hasActiveFilters && (
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              )}
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${
+                  showSidebarFilters ? 'rotate-180' : ''
+                }`}
               />
-              {searchingContent && (
-                <Loader2 className="absolute right-7 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-emerald-500" />
-              )}
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between gap-1 text-[10px]">
-              <span className="text-muted-foreground">Search in:</span>
-              <div className="inline-flex rounded-md border overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setSearchMode('title')}
-                  className={`px-2 py-0.5 font-medium ${
-                    searchMode === 'title' ? 'bg-emerald-600 text-white' : 'bg-muted/40 text-muted-foreground hover:bg-muted'
-                  }`}
-                >
-                  Title
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSearchMode('content')}
-                  className={`px-2 py-0.5 font-medium ${
-                    searchMode === 'content' ? 'bg-emerald-600 text-white' : 'bg-muted/40 text-muted-foreground hover:bg-muted'
-                  }`}
-                >
-                  Full Content
-                </button>
-              </div>
-            </div>
+            </button>
+            <span className="font-mono text-[10px] text-muted-foreground">
+              {filteredDocCount} shown
+            </span>
           </div>
 
-          {/* Status & Length Filters */}
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-4 gap-1">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'unread', label: 'Unread' },
-                  { id: 'read', label: 'Read' },
-                  { id: 'highlighted', label: `HL (${highlightCountByDoc.size})` },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setStatusFilter(f.id)}
-                  className={`rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors border ${
-                    statusFilter === f.id
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-muted/40 text-muted-foreground border-border/60 hover:bg-muted'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+          {showSidebarFilters && (
+            <div className="space-y-2.5 pt-0.5">
+              <div className="space-y-1.5">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={
+                      searchMode === 'content'
+                        ? 'Search inside chapter notes (2+ chars)...'
+                        : selectedPhaseId === 'all'
+                          ? 'Search all 280+ chapters...'
+                          : 'Filter chapters or topics...'
+                    }
+                    className="h-8 pl-8 pr-14 text-xs"
+                  />
+                  {searchingContent && (
+                    <Loader2 className="absolute right-7 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-emerald-500" />
+                  )}
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
 
-            <div className="flex items-center justify-between gap-1.5 text-[11px]">
-              <div className="flex items-center gap-1">
-                {(
-                  [
-                    { id: 'all', label: 'Any size' },
-                    { id: 'quick', label: 'Quick' },
-                    { id: 'deep', label: 'Deep' },
-                  ] as const
-                ).map((lf) => (
-                  <button
-                    key={lf.id}
-                    type="button"
-                    onClick={() => setLengthFilter(lf.id)}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
-                      lengthFilter === lf.id
-                        ? 'bg-foreground text-background'
-                        : 'bg-muted/50 text-muted-foreground hover:bg-muted'
-                    }`}
-                  >
-                    {lf.label}
-                  </button>
-                ))}
+                <div className="flex items-center justify-between gap-1 text-[10px]">
+                  <span className="text-muted-foreground">Search in:</span>
+                  <div className="inline-flex rounded-md border overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setSearchMode('title')}
+                      className={`px-2 py-0.5 font-medium ${
+                        searchMode === 'title' ? 'bg-emerald-600 text-white' : 'bg-muted/40 text-muted-foreground hover:bg-muted'
+                      }`}
+                    >
+                      Title
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSearchMode('content')}
+                      className={`px-2 py-0.5 font-medium ${
+                        searchMode === 'content' ? 'bg-emerald-600 text-white' : 'bg-muted/40 text-muted-foreground hover:bg-muted'
+                      }`}
+                    >
+                      Full Content
+                    </button>
+                  </div>
+                </div>
               </div>
-              <span className="font-mono text-[10px] text-muted-foreground">
-                {filteredDocCount} shown
-              </span>
+
+              {/* Status & Length Filters */}
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-5 gap-1">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'unread', label: 'Unread' },
+                      { id: 'read', label: 'Read' },
+                      { id: 'starred', label: `★ ${starredIds.length}` },
+                      { id: 'highlighted', label: `HL ${highlightCountByDoc.size}` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setStatusFilter(f.id)}
+                      className={`rounded-md px-1 py-1 text-[10.5px] font-medium transition-colors border truncate ${
+                        statusFilter === f.id
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-muted/40 text-muted-foreground border-border/60 hover:bg-muted'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between gap-1.5 text-[11px]">
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'all', label: 'Any size' },
+                        { id: 'quick', label: 'Quick' },
+                        { id: 'deep', label: 'Deep' },
+                      ] as const
+                    ).map((lf) => (
+                      <button
+                        key={lf.id}
+                        type="button"
+                        onClick={() => setLengthFilter(lf.id)}
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                          lengthFilter === lf.id
+                            ? 'bg-foreground text-background'
+                            : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+                        }`}
+                      >
+                        {lf.label}
+                      </button>
+                    ))}
+                  </div>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('')
+                        setStatusFilter('all')
+                        setLengthFilter('all')
+                      }}
+                      className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="space-y-1">
             {filteredTopics.length === 0 ? (
@@ -868,64 +974,81 @@ export default function ReadingHub() {
                         {tp.docs.map((d) => {
                           const isActive = activeDoc?.doc.id === d.id
                           const isRead = readSet.has(d.id)
+                          const isStarred = starredSet.has(d.id)
                           const hlCount = highlightCountByDoc.get(d.id) ?? 0
                           const cMatch = searchMode === 'content' ? contentMatches.get(d.id) : undefined
                           return (
-                            <button
+                            <div
                               key={d.id}
-                              type="button"
-                              onClick={() => {
-                                if (
-                                  !openDocSafely({
-                                    phaseLabel: tp.phaseLabel,
-                                    topicName: tp.name,
-                                    doc: d,
-                                  })
-                                ) {
-                                  return
-                                }
-                                if (searchMode === 'content' && search.trim().length >= 2) {
-                                  setShowDocSearch(true)
-                                  setDocSearch(search.trim())
-                                }
-                                setShowSidebarMobile(false)
-                                window.scrollTo({ top: 0, behavior: 'smooth' })
-                              }}
-                              className={`w-full flex flex-col gap-0.5 px-2.5 py-2 text-xs text-left transition-colors ${
+                              className={`group flex items-start gap-1 px-2.5 py-2 transition-colors ${
                                 isActive
                                   ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold'
                                   : 'hover:bg-muted/50'
                               }`}
                             >
-                              <div className="w-full flex items-center justify-between gap-2">
-                                <span className="flex items-center gap-2 min-w-0">
-                                  {isRead ? (
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                                  ) : (
-                                    <Circle className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
-                                  )}
-                                  <span className="truncate">{d.title}</span>
-                                </span>
-                                <span className="flex items-center gap-1 shrink-0">
-                                  {cMatch && (
-                                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-mono text-sky-600 dark:text-sky-400">
-                                      {cMatch.count}x
-                                    </span>
-                                  )}
-                                  {hlCount > 0 && (
-                                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-600 dark:text-amber-400">
-                                      <Highlighter className="h-2.5 w-2.5" />
-                                      {hlCount}
-                                    </span>
-                                  )}
-                                </span>
-                              </div>
-                              {cMatch?.snippet && (
-                                <span className="pl-5.5 text-[10px] font-normal text-muted-foreground line-clamp-1">
-                                  {cMatch.snippet}
-                                </span>
-                              )}
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (
+                                    !openDocSafely({
+                                      phaseLabel: tp.phaseLabel,
+                                      topicName: tp.name,
+                                      doc: d,
+                                    })
+                                  ) {
+                                    return
+                                  }
+                                  if (searchMode === 'content' && search.trim().length >= 2) {
+                                    setShowDocSearch(true)
+                                    setDocSearch(search.trim())
+                                  }
+                                  setShowSidebarMobile(false)
+                                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                                }}
+                                className="flex-1 min-w-0 flex flex-col gap-0.5 text-xs text-left"
+                              >
+                                <div className="w-full flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-2 min-w-0">
+                                    {isRead ? (
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                    ) : (
+                                      <Circle className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+                                    )}
+                                    <span className="truncate">{d.title}</span>
+                                  </span>
+                                  <span className="flex items-center gap-1 shrink-0">
+                                    {cMatch && (
+                                      <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-mono text-sky-600 dark:text-sky-400">
+                                        {cMatch.count}x
+                                      </span>
+                                    )}
+                                    {hlCount > 0 && (
+                                      <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-600 dark:text-amber-400">
+                                        <Highlighter className="h-2.5 w-2.5" />
+                                        {hlCount}
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                                {cMatch?.snippet && (
+                                  <span className="pl-5.5 text-[10px] font-normal text-muted-foreground line-clamp-1">
+                                    {cMatch.snippet}
+                                  </span>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleStar(d.id)}
+                                title={isStarred ? 'Remove star' : 'Star chapter'}
+                                className={`mt-0.5 shrink-0 p-0.5 rounded transition-opacity ${
+                                  isStarred
+                                    ? 'opacity-100 text-amber-400'
+                                    : 'opacity-0 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-amber-400'
+                                }`}
+                              >
+                                <Star className={`h-3.5 w-3.5 ${isStarred ? 'fill-amber-400' : ''}`} />
+                              </button>
+                            </div>
                           )
                         })}
                       </div>
@@ -958,6 +1081,11 @@ export default function ReadingHub() {
                     <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
                       <Clock className="h-3 w-3" />~{readTimeMin} min read
                     </span>
+                    {(timeByDoc[activeDoc.doc.id] ?? 0) > 0 && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-sky-600 dark:text-sky-400">
+                        · Studied {formatStopwatch(timeByDoc[activeDoc.doc.id] ?? 0)}
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-bold text-base sm:text-lg truncate">
                     {activeDoc.doc.fileName}
@@ -1042,6 +1170,59 @@ export default function ReadingHub() {
                   >
                     {focusMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                     {focusMode ? 'Sidebar' : 'Focus'}
+                  </Button>
+
+                  {/* Reading Stopwatch */}
+                  <div
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 h-7 text-xs ${
+                      timerRunning
+                        ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-muted/30 text-muted-foreground'
+                    }`}
+                    title="Reading Stopwatch (tracks how long you read this chapter)"
+                  >
+                    <Timer className="h-3.5 w-3.5 shrink-0" />
+                    <span className="font-mono text-[11px] font-semibold tabular-nums">
+                      {formatStopwatch(sessionSeconds)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTimerRunning((v) => !v)}
+                      title={timerRunning ? 'Pause stopwatch' : 'Start stopwatch'}
+                      className="rounded p-0.5 hover:bg-muted text-foreground"
+                    >
+                      {timerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    </button>
+                    {sessionSeconds > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTimerRunning(false)
+                          setSessionSeconds(0)
+                        }}
+                        title="Reset session stopwatch"
+                        className="rounded p-0.5 hover:bg-muted text-muted-foreground hover:text-foreground"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant={starredSet.has(activeDoc.doc.id) ? 'default' : 'outline'}
+                    onClick={() => toggleStar(activeDoc.doc.id)}
+                    title={starredSet.has(activeDoc.doc.id) ? 'Unstar chapter' : 'Star chapter'}
+                    className={`h-7 text-xs gap-1 ${
+                      starredSet.has(activeDoc.doc.id)
+                        ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500'
+                        : ''
+                    }`}
+                  >
+                    <Star
+                      className={`h-3.5 w-3.5 ${starredSet.has(activeDoc.doc.id) ? 'fill-white' : 'text-amber-500'}`}
+                    />
+                    {starredSet.has(activeDoc.doc.id) ? 'Starred' : 'Star'}
                   </Button>
 
                   <Button
