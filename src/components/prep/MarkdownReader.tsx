@@ -24,6 +24,7 @@ const HL_CLASSES: Record<HighlightColor, string> = {
 type Block =
   | { kind: 'heading'; level: number; id: string; text: string }
   | { kind: 'hr' }
+  | { kind: 'image'; alt: string; src: string }
   | { kind: 'code'; lang: string; text: string }
   | { kind: 'blockquote'; lines: string[] }
   | { kind: 'table'; header: string[]; rows: string[][] }
@@ -121,6 +122,14 @@ function parseMarkdown(md: string): Block[] {
       }
       if (i < lines.length) i++ // skip closing ```
       blocks.push({ kind: 'code', lang, text: codeLines.join('\n') })
+      continue
+    }
+
+    // Standalone image: ![alt](url)
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/)
+    if (imgMatch) {
+      blocks.push({ kind: 'image', alt: imgMatch[1], src: imgMatch[2] })
+      i++
       continue
     }
 
@@ -249,7 +258,7 @@ function applyHighlights(segment: string, highlights: ReadingHighlight[], keyPre
 
 function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactNode[] {
   const parts: ReactNode[] = []
-  const rx = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g
+  const rx = /(!\[[^\]]*\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g
   let last = 0
   let m: RegExpExecArray | null
   let k = 0
@@ -263,7 +272,25 @@ function renderInline(text: string, highlights: ReadingHighlight[] = []): ReactN
       )
     }
     const tok = m[0]
-    if (tok.startsWith('`')) {
+    if (tok.startsWith('![')) {
+      const im = tok.match(/^!\[([^\]]*)\]\(([^)]+)\)$/)
+      if (im) {
+        parts.push(
+          <img
+            key={k++}
+            src={im[2]}
+            alt={im[1]}
+            loading="lazy"
+            onError={(e) => {
+              ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+            }}
+            className="inline-block rounded-md border max-h-80 w-auto object-contain my-1"
+          />
+        )
+      } else {
+        parts.push(tok)
+      }
+    } else if (tok.startsWith('`')) {
       parts.push(
         <code
           key={k++}
@@ -336,6 +363,28 @@ export default function MarkdownReader({
       {blocks.map((b, idx) => {
         if (b.kind === 'hr') {
           return <hr key={idx} className="border-border my-5" />
+        }
+        if (b.kind === 'image') {
+          return (
+            <figure key={idx} className="my-4 rounded-xl border bg-muted/20 p-2 sm:p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={b.src}
+                alt={b.alt}
+                loading="lazy"
+                onError={(e) => {
+                  const fig = e.currentTarget.closest('figure')
+                  if (fig) (fig as HTMLElement).style.display = 'none'
+                }}
+                className="mx-auto max-h-[440px] w-auto rounded-lg object-contain"
+              />
+              {b.alt && (
+                <figcaption className="mt-2 text-center text-[11px] text-muted-foreground">
+                  {b.alt}
+                </figcaption>
+              )}
+            </figure>
+          )
         }
         if (b.kind === 'heading') {
           if (b.level === 1) {
