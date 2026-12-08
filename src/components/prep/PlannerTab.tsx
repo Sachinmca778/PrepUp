@@ -14,6 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
+import HabitRhythm from '@/components/prep/HabitRhythm'
 import type { Topic } from '@/components/prep/types'
 
 type PlanItem = {
@@ -420,6 +421,9 @@ export default function PlannerTab({
           </Button>
         </div>
       </div>
+
+      {/* LIFE & DEV RHYTHM (DAY / WEEK / MONTH) */}
+      <HabitRhythm />
 
       <div className="grid lg:grid-cols-[1fr_400px] gap-4 items-start">
         {/* CALENDAR GRID */}

@@ -19,17 +19,27 @@ export async function GET(req: NextRequest) {
     const user = await getSessionUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const [goal, examDate, myTopicIds, archivedTopicIds, archivedQuestionIds, allowedModules] = await Promise.all([
+    const [goal, examDate, habitRhythmRow, myTopicIds, archivedTopicIds, archivedQuestionIds, allowedModules] = await Promise.all([
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'dailyGoal' } } }),
       db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'examDate' } } }),
+      db.setting.findUnique({ where: { userId_key: { userId: user.id, key: 'habitRhythm' } } }),
       getUserSelectedTopicIds(user.id),
       getUserArchivedTopicIds(user.id),
       getUserArchivedQuestionIds(user.id),
       getUserAllowedModules(user.id),
     ])
+    let habitRhythm: unknown = null
+    if (habitRhythmRow?.value) {
+      try {
+        habitRhythm = JSON.parse(habitRhythmRow.value)
+      } catch {
+        habitRhythm = null
+      }
+    }
     return NextResponse.json({
       dailyGoal: Number(goal?.value ?? 10),
       examDate: examDate?.value ?? '',
+      habitRhythm,
       myTopicIds,
       archivedTopicIds,
       archivedQuestionIds,
@@ -81,6 +91,18 @@ export async function PUT(req: NextRequest) {
     if (body.archivedQuestionIds !== undefined) {
       const nextIds = Array.isArray(body.archivedQuestionIds) ? body.archivedQuestionIds : []
       out.archivedQuestionIds = await saveUserArchivedQuestionIds(user.id, nextIds)
+    }
+
+    if (body.habitRhythm !== undefined && body.habitRhythm !== null) {
+      const serialized = JSON.stringify(body.habitRhythm)
+      if (serialized.length <= 100_000) {
+        await db.setting.upsert({
+          where: { userId_key: { userId: user.id, key: 'habitRhythm' } },
+          create: { userId: user.id, key: 'habitRhythm', value: serialized },
+          update: { value: serialized },
+        })
+        out.habitRhythm = body.habitRhythm
+      }
     }
 
     return NextResponse.json(out)
