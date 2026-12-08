@@ -77,7 +77,14 @@ export async function GET(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const body = (await req.json()) as { id?: unknown; content?: unknown }
+    const rawBody = await req.text()
+    let body: { id?: unknown; content?: unknown }
+    try {
+      body = JSON.parse(rawBody) as { id?: unknown; content?: unknown }
+    } catch (parseErr) {
+      const msg = parseErr instanceof Error ? parseErr.message : String(parseErr)
+      return NextResponse.json({ error: `Invalid request body: ${msg}` }, { status: 400 })
+    }
     const id = typeof body.id === 'string' ? body.id : ''
     const content = typeof body.content === 'string' ? body.content : null
     if (!id || content === null) {
@@ -124,6 +131,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ ok: true, id, sizeBytes })
   } catch (err) {
     console.error('reading PUT error:', err)
-    return NextResponse.json({ error: 'Failed to save reading content' }, { status: 500 })
+    const detail = err instanceof Error ? err.message : String(err)
+    return NextResponse.json({ error: `Failed to save reading content: ${detail}` }, { status: 500 })
   }
 }
