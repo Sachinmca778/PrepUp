@@ -556,7 +556,16 @@ export default function MarkdownReader({
           const bk = `code-${idx}`
           const blockHls = highlights.filter((h) => !h.blockKey || h.blockKey === bk)
           if (CODE_LANGS.has(b.lang)) {
-            return <CodeBlock key={idx} code={b.text} language={b.lang} highlights={blockHls} blockKey={bk} />
+            return (
+              <CodeBlock
+                key={idx}
+                code={b.text}
+                language={b.lang}
+                highlights={blockHls}
+                blockKey={bk}
+                searchQuery={searchQuery}
+              />
+            )
           }
           return (
             <pre

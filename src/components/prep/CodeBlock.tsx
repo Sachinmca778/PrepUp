@@ -33,9 +33,9 @@ function getAstText(node: AstNode): string {
   return node.children.map(getAstText).join('')
 }
 
-type SpanRange = { start: number; end: number; color: CodeHighlight['color'] }
+type SpanRange = { start: number; end: number; color: CodeHighlight['color']; isSearch?: boolean }
 
-function findLineRanges(lineText: string, scoped: CodeHighlight[]): SpanRange[] {
+function findLineRanges(lineText: string, scoped: CodeHighlight[], searchQuery = ''): SpanRange[] {
   const ranges: SpanRange[] = []
   for (const hl of scoped) {
     const parts = hl.text
@@ -50,6 +50,18 @@ function findLineRanges(lineText: string, scoped: CodeHighlight[]): SpanRange[] 
         ranges.push({ start: idx, end: idx + part.length, color: hl.color })
         from = idx + part.length
       }
+    }
+  }
+  const q = searchQuery.trim()
+  if (q.length >= 2) {
+    const lowerLine = lineText.toLowerCase()
+    const lowerQ = q.toLowerCase()
+    let from = 0
+    while (from < lowerLine.length) {
+      const idx = lowerLine.indexOf(lowerQ, from)
+      if (idx === -1) break
+      ranges.push({ start: idx, end: idx + q.length, color: 'yellow', isSearch: true })
+      from = idx + q.length
     }
   }
   ranges.sort((a, b) => a.start - b.start)
@@ -75,7 +87,15 @@ function renderTextWithRanges(
     if (s >= e) continue
     if (s > cursor) out.push(text.slice(cursor - baseOffset, s - baseOffset))
     out.push(
-      <mark key={`${keyPrefix}-${k++}`} className={MARK_STYLES[r.color] ?? MARK_STYLES.yellow}>
+      <mark
+        key={`${keyPrefix}-${k++}`}
+        data-search-match={r.isSearch ? 'true' : undefined}
+        className={
+          r.isSearch
+            ? 'rounded-[2px] bg-yellow-300/85 text-zinc-950 font-semibold ring-1 ring-amber-400 px-0.5'
+            : (MARK_STYLES[r.color] ?? MARK_STYLES.yellow)
+        }
+      >
         {text.slice(s - baseOffset, e - baseOffset)}
       </mark>
     )
@@ -123,11 +143,13 @@ export default function CodeBlock({
   language = 'java',
   highlights = [],
   blockKey,
+  searchQuery = '',
 }: {
   code: string
   language?: string
   highlights?: CodeHighlight[]
   blockKey?: string
+  searchQuery?: string
 }) {
   const [copied, setCopied] = useState(false)
 
@@ -198,11 +220,11 @@ export default function CodeBlock({
         wrapLongLines={false}
         renderer={({ rows, stylesheet, useInlineStyles }) =>
           rows.map((row, idx) => {
-            if (!scopedHighlights.length) {
+            if (!scopedHighlights.length && searchQuery.trim().length < 2) {
               return createElement({ node: row, stylesheet, useInlineStyles, key: `r-${idx}` })
             }
             const lineText = getAstText(row as AstNode)
-            const ranges = findLineRanges(lineText, scopedHighlights)
+            const ranges = findLineRanges(lineText, scopedHighlights, searchQuery)
             if (ranges.length === 0) {
               return createElement({ node: row, stylesheet, useInlineStyles, key: `r-${idx}` })
             }
