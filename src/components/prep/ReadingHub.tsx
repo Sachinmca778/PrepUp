@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Circle,
   Clock,
+  Columns2,
   Copy,
   FolderOpen,
   Highlighter,
@@ -18,6 +19,8 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  Pencil,
+  Save,
   Search,
   Trash2,
   X,
@@ -77,6 +80,11 @@ export default function ReadingHub() {
   const [docSearch, setDocSearch] = useState('')
   const [docMatchCount, setDocMatchCount] = useState(0)
   const [docMatchIdx, setDocMatchIdx] = useState(0)
+  const [isEditing, setIsEditing] = useState(false)
+  const [editDraft, setEditDraft] = useState('')
+  const [editView, setEditView] = useState<'edit' | 'split'>('split')
+  const [savingDoc, setSavingDoc] = useState(false)
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'read' | 'highlighted'>('all')
   const [lengthFilter, setLengthFilter] = useState<'all' | 'quick' | 'deep'>('all')
   const [readIds, setReadIds] = useState<string[]>([])
@@ -300,6 +308,78 @@ export default function ReadingHub() {
     [docMatchIdx]
   )
 
+  const hasUnsavedChanges = isEditing && editDraft !== content
+
+  const handleSaveDoc = useCallback(async () => {
+    if (!activeDoc || savingDoc) return
+    setSavingDoc(true)
+    setSaveFeedback(null)
+    try {
+      const res = await fetch('/api/reading', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: activeDoc.doc.id, content: editDraft }),
+      })
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string }
+        setSaveFeedback(err.error ?? 'Save failed')
+        setSavingDoc(false)
+        return
+      }
+      const data = (await res.json()) as { sizeBytes?: number }
+      setContent(editDraft)
+      try {
+        sessionStorage.setItem(`prepup_rd_${activeDoc.doc.id}`, editDraft)
+      } catch {
+        /* ignore */
+      }
+      if (typeof data.sizeBytes === 'number') {
+        const newSize = data.sizeBytes
+        setPhases((prev) =>
+          prev.map((ph) => ({
+            ...ph,
+            topics: ph.topics.map((tp) => ({
+              ...tp,
+              docs: tp.docs.map((d) => (d.id === activeDoc.doc.id ? { ...d, sizeBytes: newSize } : d)),
+            })),
+          }))
+        )
+      }
+      setSaveFeedback('Saved')
+      window.setTimeout(() => setSaveFeedback(null), 2200)
+    } catch {
+      setSaveFeedback('Save failed')
+    } finally {
+      setSavingDoc(false)
+    }
+  }, [activeDoc, editDraft, savingDoc])
+
+  // Cmd/Ctrl + S shortcut in Editor Mode
+  useEffect(() => {
+    if (!isEditing) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void handleSaveDoc()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isEditing, handleSaveDoc])
+
+  const openDocSafely = useCallback(
+    (next: { phaseLabel: string; topicName: string; doc: DocMeta }) => {
+      if (hasUnsavedChanges && !window.confirm('You have unsaved edits. Discard and switch chapter?')) {
+        return false
+      }
+      setIsEditing(false)
+      setSaveFeedback(null)
+      setActiveDoc(next)
+      return true
+    },
+    [hasUnsavedChanges]
+  )
+
   const readSet = useMemo(() => new Set(readIds), [readIds])
 
   const toggleRead = useCallback((docId: string) => {
@@ -476,9 +556,9 @@ export default function ReadingHub() {
   const openByIndex = (idx: number) => {
     const item = flatDocs[idx]
     if (!item) return
+    if (!openDocSafely({ phaseLabel: item.phaseLabel, topicName: item.topicName, doc: item.doc })) return
     setSelectedPhaseId(item.phaseId)
     setExpandedTopics((prev) => ({ ...prev, [`${item.phaseId}::${item.topicName}`]: true }))
-    setActiveDoc({ phaseLabel: item.phaseLabel, topicName: item.topicName, doc: item.doc })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -730,11 +810,15 @@ export default function ReadingHub() {
                               key={d.id}
                               type="button"
                               onClick={() => {
-                                setActiveDoc({
-                                  phaseLabel: tp.phaseLabel,
-                                  topicName: tp.name,
-                                  doc: d,
-                                })
+                                if (
+                                  !openDocSafely({
+                                    phaseLabel: tp.phaseLabel,
+                                    topicName: tp.name,
+                                    doc: d,
+                                  })
+                                ) {
+                                  return
+                                }
                                 if (searchMode === 'content' && search.trim().length >= 2) {
                                   setShowDocSearch(true)
                                   setDocSearch(search.trim())
@@ -831,6 +915,26 @@ export default function ReadingHub() {
                       </button>
                     ))}
                   </div>
+
+                  <Button
+                    size="sm"
+                    variant={isEditing ? 'default' : 'outline'}
+                    onClick={() => {
+                      if (isEditing) {
+                        if (hasUnsavedChanges && !window.confirm('Discard unsaved edits?')) return
+                        setIsEditing(false)
+                        setSaveFeedback(null)
+                      } else {
+                        setEditDraft(content)
+                        setIsEditing(true)
+                        setSaveFeedback(null)
+                      }
+                    }}
+                    className={`h-7 text-xs gap-1 ${isEditing ? 'bg-sky-600 hover:bg-sky-700 text-white' : ''}`}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {isEditing ? 'Exit Edit' : 'Edit'}
+                  </Button>
 
                   <Button
                     size="sm"
@@ -1068,11 +1172,101 @@ export default function ReadingHub() {
                 </div>
               )}
 
-              {/* Document Body */}
+              {/* Document Body / Editor Mode */}
               {loadingDoc ? (
                 <div className="py-12 flex items-center justify-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Loading chapter…
+                </div>
+              ) : isEditing ? (
+                <div className="space-y-3">
+                  {/* Editor Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-semibold text-foreground">Markdown Editor</span>
+                      {hasUnsavedChanges ? (
+                        <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400">
+                          Unsaved changes
+                        </Badge>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">All changes saved</span>
+                      )}
+                      {saveFeedback && (
+                        <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                          {saveFeedback}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="inline-flex rounded-md border overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setEditView('edit')}
+                          className={`px-2 py-1 text-[11px] font-medium ${
+                            editView === 'edit' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/40'
+                          }`}
+                        >
+                          Edit Only
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditView('split')}
+                          className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium ${
+                            editView === 'split' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/40'
+                          }`}
+                        >
+                          <Columns2 className="h-3 w-3" />
+                          Split Preview
+                        </button>
+                      </div>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (hasUnsavedChanges && !window.confirm('Discard unsaved edits?')) return
+                          setIsEditing(false)
+                          setSaveFeedback(null)
+                        }}
+                        className="h-7 text-xs"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={savingDoc || !hasUnsavedChanges}
+                        onClick={() => void handleSaveDoc()}
+                        className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        {savingDoc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                        {savingDoc ? 'Saving…' : 'Save (⌘S)'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Editor + Optional Live Preview */}
+                  <div className={editView === 'split' ? 'grid lg:grid-cols-2 gap-4 items-start' : ''}>
+                    <textarea
+                      value={editDraft}
+                      onChange={(e) => setEditDraft(e.target.value)}
+                      spellCheck={false}
+                      className="w-full min-h-[65vh] rounded-xl border bg-background p-3.5 font-mono text-xs sm:text-[13px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40 resize-y"
+                      placeholder="Write or edit Markdown content here..."
+                    />
+                    {editView === 'split' && (
+                      <div className="rounded-xl border bg-background/60 p-4 max-h-[65vh] overflow-y-auto">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3 pb-1.5 border-b">
+                          Live Preview
+                        </div>
+                        <MarkdownReader
+                          content={editDraft}
+                          fontSize={fontSize}
+                          highlights={docHighlights}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div

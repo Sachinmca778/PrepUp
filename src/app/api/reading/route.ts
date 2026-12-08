@@ -74,3 +74,56 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to load reading content' }, { status: 500 })
   }
 }
+
+export async function PUT(req: NextRequest) {
+  try {
+    const body = (await req.json()) as { id?: unknown; content?: unknown }
+    const id = typeof body.id === 'string' ? body.id : ''
+    const content = typeof body.content === 'string' ? body.content : null
+    if (!id || content === null) {
+      return NextResponse.json({ error: 'Missing id or content' }, { status: 400 })
+    }
+
+    const resolved = path.resolve(READING_ROOT, id)
+    if (!resolved.startsWith(READING_ROOT + path.sep) || !resolved.endsWith('.md')) {
+      return NextResponse.json({ error: 'Invalid document path' }, { status: 400 })
+    }
+    if (!fs.existsSync(resolved)) {
+      return NextResponse.json({ error: 'Document not found' }, { status: 404 })
+    }
+
+    fs.writeFileSync(resolved, content, 'utf-8')
+    const sizeBytes = fs.statSync(resolved).size
+
+    // Update sizeBytes in manifest.json
+    const manifestPath = path.join(READING_ROOT, 'manifest.json')
+    if (fs.existsSync(manifestPath)) {
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
+          topics: { docs: { id: string; sizeBytes: number }[] }[]
+        }[]
+        let changed = false
+        for (const ph of manifest) {
+          for (const tp of ph.topics) {
+            for (const d of tp.docs) {
+              if (d.id === id) {
+                d.sizeBytes = sizeBytes
+                changed = true
+              }
+            }
+          }
+        }
+        if (changed) {
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf-8')
+        }
+      } catch {
+        /* ignore manifest sync error */
+      }
+    }
+
+    return NextResponse.json({ ok: true, id, sizeBytes })
+  } catch (err) {
+    console.error('reading PUT error:', err)
+    return NextResponse.json({ error: 'Failed to save reading content' }, { status: 500 })
+  }
+}
