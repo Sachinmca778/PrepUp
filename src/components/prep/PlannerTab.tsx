@@ -13,8 +13,14 @@ import { Badge } from '@/components/ui/badge'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
-import HabitRhythm from '@/components/prep/HabitRhythm'
+import HabitRhythm, { type HabitRhythmState } from '@/components/prep/HabitRhythm'
 import type { Topic } from '@/components/prep/types'
 
 type PlanItem = {
@@ -148,6 +154,7 @@ export default function PlannerTab({
   })
 
   const { toast } = useToast()
+  const [dateModalOpen, setDateModalOpen] = useState(false)
 
   const syncReviewFor = useCallback((nextData: PlannerData | null, dateStr: string) => {
     if (!nextData) return
@@ -494,7 +501,10 @@ export default function PlannerTab({
               return (
                 <button
                   key={cell.date}
-                  onClick={() => selectDate(cell.date!)}
+                  onClick={() => {
+                    selectDate(cell.date!)
+                    setDateModalOpen(true)
+                  }}
                   className={`min-h-[96px] sm:min-h-[118px] border-b border-r p-1.5 text-left align-top transition-colors relative flex flex-col
                     ${isFuture ? 'bg-muted/10' : dayColor(cell.date)}
                     ${isSelected ? 'ring-2 ring-inset ring-violet-500 bg-violet-500/5' : 'hover:bg-muted/40'}
@@ -903,6 +913,212 @@ export default function PlannerTab({
           </div>
         </div>
       </div>
+
+      {/* DATE DETAIL POPUP (COMPLETED VS NOT COMPLETED) */}
+      <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-6">
+              <span className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-violet-500" />
+                {selectedDateLabel}
+              </span>
+              {dayAgg && dayAgg.studySec > 0 && (
+                <Badge variant="secondary" className="text-xs font-mono">
+                  <Clock className="h-3 w-3 mr-1 text-sky-500" />
+                  {fmtMin(dayAgg.studySec)} studied
+                </Badge>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+
+          {(() => {
+            const doneTasks = dayItems.filter((it) => effStatus(it) === 'DONE')
+            const pendingOrMissed = dayItems.filter((it) => effStatus(it) !== 'DONE')
+            const modalReview = data?.reviews?.find((r) => r.date === selected)
+
+            let habitDoneList: string[] = []
+            let habitMissedList: string[] = []
+            if (typeof window !== 'undefined') {
+              try {
+                const raw = localStorage.getItem('prepup_habit_rhythm_v1')
+                if (raw) {
+                  const parsed = JSON.parse(raw) as HabitRhythmState
+                  const dayHabits = (parsed.habits ?? []).filter((h) => h.cycle === 'day')
+                  const counts =
+                    parsed.logs?.day?.periodKey === selected
+                      ? parsed.logs.day.counts
+                      : parsed.dayHistory?.[selected] ?? null
+                  if (counts) {
+                    habitDoneList = dayHabits.filter((h) => (counts[h.id] ?? 0) >= h.target).map((h) => h.title)
+                    habitMissedList = dayHabits.filter((h) => (counts[h.id] ?? 0) < h.target).map((h) => h.title)
+                  }
+                }
+              } catch {
+                /* ignore */
+              }
+            }
+
+            return (
+              <div className="space-y-4 text-sm">
+                {/* Summary Pills */}
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-0">
+                    ✓ {doneTasks.length} Completed
+                  </Badge>
+                  <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-0">
+                    ○ {pendingOrMissed.length} Not Completed
+                  </Badge>
+                  {dayAgg?.topicNames && dayAgg.topicNames.length > 0 && (
+                    <Badge variant="outline">
+                      📖 {dayAgg.topicNames.length} Topic(s) Studied
+                    </Badge>
+                  )}
+                </div>
+
+                {/* Completed Study Tasks */}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                    Completed Tasks ({doneTasks.length})
+                  </p>
+                  {doneTasks.length === 0 ? (
+                    <p className="text-xs text-muted-foreground rounded-lg border border-dashed p-2.5">
+                      No planner tasks marked completed on this date.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {doneTasks.map((it) => (
+                        <div
+                          key={it.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20 px-3 py-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                            <span className="truncate font-medium">
+                              {it.topic ? `${it.topic.name}: ` : ''}
+                              {it.title}
+                            </span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => setItemStatus(it, 'PENDING')}
+                          >
+                            Reopen
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Not Completed / Pending / Missed */}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">
+                    Not Completed / Pending ({pendingOrMissed.length})
+                  </p>
+                  {pendingOrMissed.length === 0 ? (
+                    <p className="text-xs text-muted-foreground rounded-lg border border-dashed p-2.5">
+                      Nothing pending on this date.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {pendingOrMissed.map((it) => {
+                        const st = effStatus(it)
+                        return (
+                          <div
+                            key={it.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {st === 'MISSED' ? (
+                                <XCircle className="h-4 w-4 text-rose-500 shrink-0" />
+                              ) : (
+                                <Circle className="h-4 w-4 text-sky-500 shrink-0" />
+                              )}
+                              <span className="truncate">
+                                {it.topic ? `${it.topic.name}: ` : ''}
+                                {it.title}
+                              </span>
+                              <Badge variant="outline" className="text-[10px] shrink-0">
+                                {st}
+                              </Badge>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 px-2 text-[11px] text-emerald-600 hover:text-emerald-700"
+                              onClick={() => setItemStatus(it, 'DONE')}
+                            >
+                              Mark Done
+                            </Button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Daily Habits Snapshot */}
+                {(habitDoneList.length > 0 || habitMissedList.length > 0) && (
+                  <div className="space-y-1.5 pt-2 border-t">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Daily Habits ({habitDoneList.length}/{habitDoneList.length + habitMissedList.length})
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-1.5 text-xs">
+                      {habitDoneList.map((title) => (
+                        <div key={`hd-${title}`} className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{title}</span>
+                        </div>
+                      ))}
+                      {habitMissedList.map((title) => (
+                        <div key={`hm-${title}`} className="flex items-center gap-1.5 text-muted-foreground">
+                          <Circle className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{title}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Topics Studied */}
+                {dayAgg?.topicNames && dayAgg.topicNames.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Topics Studied
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {dayAgg.topicNames.map((tn) => (
+                        <Badge key={tn} variant="secondary" className="text-[11px]">
+                          📖 {tn}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Day Review */}
+                {modalReview && (modalReview.win || modalReview.miss) && (
+                  <div className="rounded-lg border bg-muted/30 p-3 space-y-1 text-xs">
+                    {modalReview.win && (
+                      <p>
+                        <span className="font-semibold text-emerald-600">Win:</span> {modalReview.win}
+                      </p>
+                    )}
+                    {modalReview.miss && (
+                      <p>
+                        <span className="font-semibold text-rose-600">Missed:</span> {modalReview.miss}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

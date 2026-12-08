@@ -36,6 +36,7 @@ type CycleLog = {
 export type HabitRhythmState = {
   habits: HabitDef[]
   logs: Record<Cycle, CycleLog>
+  dayHistory?: Record<string, Record<string, number>>
 }
 
 const STORAGE_KEY = 'prepup_habit_rhythm_v1'
@@ -115,6 +116,7 @@ function normalizeState(raw?: Partial<HabitRhythmState> | null): HabitRhythmStat
       week: normLog('week'),
       month: normLog('month'),
     },
+    dayHistory: raw?.dayHistory ?? {},
   }
 }
 
@@ -223,15 +225,27 @@ export default function HabitRhythm() {
     } else {
       nextVal = cur >= h.target ? 0 : h.target
     }
+    const nextCounts = { ...activeLog.counts, [h.id]: nextVal }
+    const nextHistory = { ...(state.dayHistory ?? {}) }
+    if (cycle === 'day') {
+      nextHistory[activeLog.periodKey] = nextCounts
+      // Keep at most 45 recent daily snapshots
+      const keys = Object.keys(nextHistory).sort()
+      while (keys.length > 45) {
+        const oldest = keys.shift()
+        if (oldest) delete nextHistory[oldest]
+      }
+    }
     persist({
       ...state,
       logs: {
         ...state.logs,
         [cycle]: {
           ...activeLog,
-          counts: { ...activeLog.counts, [h.id]: nextVal },
+          counts: nextCounts,
         },
       },
+      dayHistory: nextHistory,
     })
   }
 
