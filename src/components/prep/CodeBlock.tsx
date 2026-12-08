@@ -2,7 +2,7 @@
 
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, Highlighter } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 type CodeHighlight = {
@@ -11,11 +11,11 @@ type CodeHighlight = {
   color: 'yellow' | 'green' | 'blue' | 'pink'
 }
 
-const LINE_HL_STYLES: Record<CodeHighlight['color'], { bg: string; border: string }> = {
-  yellow: { bg: 'rgba(250, 204, 21, 0.18)', border: '#eab308' },
-  green: { bg: 'rgba(52, 211, 153, 0.18)', border: '#10b981' },
-  blue: { bg: 'rgba(56, 189, 248, 0.18)', border: '#0ea5e9' },
-  pink: { bg: 'rgba(251, 113, 133, 0.18)', border: '#f43f5e' },
+const LINE_HL_STYLES: Record<CodeHighlight['color'], { bg: string; border: string; ring: string }> = {
+  yellow: { bg: 'rgba(250, 204, 21, 0.32)', border: '#facc15', ring: 'rgba(250, 204, 21, 0.45)' },
+  green: { bg: 'rgba(52, 211, 153, 0.30)', border: '#34d399', ring: 'rgba(52, 211, 153, 0.45)' },
+  blue: { bg: 'rgba(56, 189, 248, 0.30)', border: '#38bdf8', ring: 'rgba(56, 189, 248, 0.45)' },
+  pink: { bg: 'rgba(251, 113, 133, 0.30)', border: '#fb7185', ring: 'rgba(251, 113, 133, 0.45)' },
 }
 
 export default function CodeBlock({
@@ -63,7 +63,15 @@ export default function CodeBlock({
   return (
     <div className="relative group rounded-lg overflow-hidden border border-zinc-700/50">
       <div className="flex items-center justify-between bg-zinc-900 px-4 py-2 border-b border-zinc-700/50">
-        <span className="text-xs font-medium text-emerald-400 uppercase tracking-wider">{language}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-emerald-400 uppercase tracking-wider">{language}</span>
+          {highlightedLineColors.size > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+              <Highlighter className="h-2.5 w-2.5" />
+              {highlightedLineColors.size} {highlightedLineColors.size === 1 ? 'line' : 'lines'} highlighted
+            </span>
+          )}
+        </div>
         <button
           onClick={handleCopy}
           className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-emerald-400 transition-colors px-2 py-1 rounded"
@@ -89,18 +97,22 @@ export default function CodeBlock({
           background: '#18181b',
           maxHeight: '480px',
         }}
-        wrapLines={highlightedLineColors.size > 0}
+        wrapLines={true}
         lineProps={(lineNumber: number) => {
           const color = highlightedLineColors.get(lineNumber)
-          if (!color) return {}
+          if (!color) return { style: { display: 'block' } }
           const st = LINE_HL_STYLES[color] ?? LINE_HL_STYLES.yellow
           return {
             style: {
               display: 'block',
+              width: '100%',
               backgroundColor: st.bg,
-              borderLeft: `3px solid ${st.border}`,
-              paddingLeft: '6px',
-              marginLeft: '-9px',
+              borderLeft: `4px solid ${st.border}`,
+              boxShadow: `inset 0 0 0 1px ${st.ring}`,
+              borderRadius: '3px',
+              paddingLeft: '8px',
+              marginLeft: '-12px',
+              paddingRight: '8px',
             },
           }
         }}
