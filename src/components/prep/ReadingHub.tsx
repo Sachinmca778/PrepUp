@@ -20,6 +20,8 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pause,
   Pencil,
   Play,
@@ -41,6 +43,7 @@ import MarkdownReader, {
   type ReadingHighlight,
 } from './MarkdownReader'
 import { setStudyContext } from './study-context'
+import { htmlToMarkdown } from '@/lib/html-to-markdown'
 
 type DocMeta = {
   id: string
@@ -723,14 +726,46 @@ export default function ReadingHub() {
             </div>
           </div>
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="lg:hidden h-8 text-xs"
-            onClick={() => setShowSidebarMobile((v) => !v)}
-          >
-            {showSidebarMobile ? 'Hide Chapters' : 'Browse Chapters'}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              className="hidden lg:inline-flex h-8 text-xs gap-1.5"
+              onClick={() => setFocusMode((v) => !v)}
+              title={focusMode ? 'Open sidebar' : 'Hide sidebar'}
+            >
+              {focusMode ? (
+                <>
+                  <PanelLeftOpen className="h-3.5 w-3.5 text-emerald-500" />
+                  Show Sidebar
+                </>
+              ) : (
+                <>
+                  <PanelLeftClose className="h-3.5 w-3.5" />
+                  Hide Sidebar
+                </>
+              )}
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              className="lg:hidden h-8 text-xs gap-1.5"
+              onClick={() => setShowSidebarMobile((v) => !v)}
+            >
+              {showSidebarMobile ? (
+                <>
+                  <PanelLeftClose className="h-3.5 w-3.5" />
+                  Hide Sidebar
+                </>
+              ) : (
+                <>
+                  <PanelLeftOpen className="h-3.5 w-3.5 text-emerald-500" />
+                  Show Sidebar
+                </>
+              )}
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -797,9 +832,22 @@ export default function ReadingHub() {
                 }`}
               />
             </button>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              {filteredDocCount} shown
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {filteredDocCount} shown
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusMode(true)
+                  setShowSidebarMobile(false)
+                }}
+                title="Close sidebar"
+                className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted"
+              >
+                <PanelLeftClose className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
           {showSidebarFilters && (
@@ -1523,6 +1571,27 @@ export default function ReadingHub() {
                         if (file) {
                           e.preventDefault()
                           void uploadAndInsertImage(file)
+                          return
+                        }
+                        const html = e.clipboardData?.getData('text/html') ?? ''
+                        const plain = e.clipboardData?.getData('text/plain') ?? ''
+                        let converted = ''
+                        if (html && /<(h[1-4]|table|pre|ul|ol|strong|b|img|code|blockquote)\b/i.test(html)) {
+                          converted = htmlToMarkdown(html)
+                        } else if (plain && /\[[^\]]+\]\(https?:\/\/images\.openai\.com\/[^)]+\)/i.test(plain)) {
+                          converted = plain.replace(
+                            /(?<!!)\[([^\]]+)\]\((https?:\/\/images\.openai\.com\/[^)]+)\)/gi,
+                            '![$1]($2)'
+                          )
+                        }
+                        if (converted) {
+                          e.preventDefault()
+                          const ta = editorTextareaRef.current
+                          const start = ta?.selectionStart ?? editDraft.length
+                          const end = ta?.selectionEnd ?? editDraft.length
+                          setEditDraft((prev) => prev.slice(0, start) + converted + prev.slice(end))
+                          setSaveFeedback('Formatted Markdown pasted')
+                          window.setTimeout(() => setSaveFeedback(null), 2200)
                         }
                       }}
                       onDragOver={(e) => {
