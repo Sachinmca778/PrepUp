@@ -48,6 +48,19 @@ export function htmlToMarkdown(html: string): string {
       return inner ? `*${inner}*` : ''
     }
     if (tag === 'a') {
+      const imgs = el.querySelectorAll('img')
+      if (imgs.length > 0) {
+        let imgMd = ''
+        imgs.forEach((im) => {
+          imgMd += convertInline(im)
+        })
+        const caption = el.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+        const href = el.getAttribute('href')?.trim() ?? ''
+        if (caption && href) {
+          return `${imgMd}[${caption}](${href})\n\n`
+        }
+        return imgMd
+      }
       const href = el.getAttribute('href')?.trim() ?? ''
       const text = inlineChildren(el).replace(/\s+/g, ' ').trim()
       if (!href) return text
@@ -55,6 +68,15 @@ export function htmlToMarkdown(html: string): string {
         return `\n\n![${text || 'image'}](${href})\n\n`
       }
       return `[${text || href}](${href})`
+    }
+    if (tag === 'button') {
+      const imgs = el.querySelectorAll('img')
+      if (imgs.length === 0) return ''
+      let imgMd = ''
+      imgs.forEach((im) => {
+        imgMd += convertInline(im)
+      })
+      return imgMd
     }
     return inlineChildren(el)
   }
@@ -122,7 +144,29 @@ export function htmlToMarkdown(html: string): string {
     const el = node as HTMLElement
     const tag = el.tagName.toLowerCase()
 
-    if (tag === 'script' || tag === 'style' || tag === 'button' || tag === 'svg') return ''
+    if (tag === 'script' || tag === 'style' || tag === 'svg') return ''
+    if (tag === 'button') {
+      const imgs = el.querySelectorAll('img')
+      if (imgs.length === 0) return ''
+      let imgMd = ''
+      imgs.forEach((im) => {
+        imgMd += convertInline(im)
+      })
+      return imgMd
+    }
+    if (tag === 'figure') {
+      const im = el.querySelector('img')
+      if (im) {
+        const src = im.getAttribute('src')?.trim() ?? ''
+        if (src) {
+          const cap =
+            el.querySelector('figcaption')?.textContent?.replace(/\s+/g, ' ').trim() ||
+            im.getAttribute('alt')?.replace(/[\[\]]/g, '').trim() ||
+            'image'
+          return `\n\n![${cap}](${src})\n\n`
+        }
+      }
+    }
     if (tag === 'hr') return '\n\n---\n\n'
     if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
       const level = '#'.repeat(Number(tag[1]))
