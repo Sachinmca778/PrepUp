@@ -350,6 +350,7 @@ function renderInline(text: string, highlights: ReadingHighlight[] = [], searchQ
             src={im[2]}
             alt={im[1]}
             loading="lazy"
+            referrerPolicy="no-referrer"
             onError={(e) => {
               ;(e.currentTarget as HTMLImageElement).style.display = 'none'
             }}
@@ -504,9 +505,18 @@ export default function MarkdownReader({
                 src={b.src}
                 alt={b.alt}
                 loading="lazy"
+                referrerPolicy="no-referrer"
                 onError={(e) => {
-                  const fig = e.currentTarget.closest('figure')
-                  if (fig) (fig as HTMLElement).style.display = 'none'
+                  const img = e.currentTarget as HTMLImageElement
+                  img.style.display = 'none'
+                  const fig = img.closest('figure')
+                  if (fig && !fig.querySelector('[data-img-fallback]')) {
+                    const note = document.createElement('div')
+                    note.setAttribute('data-img-fallback', 'true')
+                    note.className = 'py-3 text-center text-[11px] text-muted-foreground'
+                    note.textContent = 'External image expired or blocked by host'
+                    fig.prepend(note)
+                  }
                 }}
                 className="mx-auto max-h-[440px] w-auto rounded-lg object-contain"
               />

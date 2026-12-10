@@ -1578,13 +1578,17 @@ export default function ReadingHub() {
                         let converted = ''
                         if (html && /<(h[1-4]|table|pre|ul|ol|strong|b|img|code|blockquote)\b/i.test(html)) {
                           converted = htmlToMarkdown(html)
-                        } else if (plain && /\[[^\]]+\]\(https?:\/\/images\.openai\.com\/[^)]+\)/i.test(plain)) {
-                          converted = plain.replace(
-                            /(?<!!)\[([^\]]+)\]\((https?:\/\/images\.openai\.com\/[^)]+)\)/gi,
-                            '![$1]($2)'
+                        } else if (plain) {
+                          converted = plain
+                        }
+                        if (converted && /https?:\/\/images\.openai\.com\//i.test(converted)) {
+                          converted = converted.replace(
+                            /(!?)\[([^\]]+)\]\((https?:\/\/images\.openai\.com\/[^)]+)\)/gi,
+                            (_m, bang: string, alt: string, url: string) =>
+                              bang ? _m : `\n\n![${alt}](${url})\n\n`
                           )
                         }
-                        if (converted) {
+                        if (converted && (html || converted !== plain)) {
                           e.preventDefault()
                           const ta = editorTextareaRef.current
                           const start = ta?.selectionStart ?? editDraft.length
